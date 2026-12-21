@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Sun, Moon } from 'lucide-react';
 import { UserRole, Project, InventoryItem } from '../types';
 import { FieldLang, VoiceAperture, speakInLanguage } from './VoiceAperture';
@@ -257,6 +257,18 @@ export const UserShell: React.FC<UserShellProps> = ({
   const [toast, setToast] = useState<string | null>(null);
   const [stamping, setStamping] = useState(false);
   const [activeNav, setActiveNav] = useState('home');
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   const notify = (message: string) => {
     setToast(message);
@@ -444,8 +456,14 @@ export const UserShell: React.FC<UserShellProps> = ({
                 </span>
               </div>
               <div className="flex items-center gap-2 mt-1 text-xs truncate" style={{ color: 'var(--vt-muted)' }}>
-                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: 'var(--vt-ok)' }} />
-                <span className="truncate">{activeSiteName}</span>
+                <span
+                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                  style={{ backgroundColor: isOnline ? 'var(--vt-ok)' : 'var(--vt-warn)' }}
+                />
+                <span className="truncate">
+                  {activeSiteName}
+                  {!isOnline ? ' · Offline (saved locally)' : ''}
+                </span>
               </div>
             </div>
           </div>

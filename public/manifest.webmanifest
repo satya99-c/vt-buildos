@@ -1,0 +1,31 @@
+{
+  "name": "VT BuildOS — Construction Operations",
+  "short_name": "VT BuildOS",
+  "description": "Voice-first field studio and executive command suite for VT Developers.",
+  "start_url": "/?mode=user",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f8f5ef",
+  "theme_color": "#16302b",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Field Studio",
+      "short_name": "Field",
+      "url": "/?mode=user"
+    },
+    {
+      "name": "Command Brief",
+      "short_name": "Command",
+      "url": "/?mode=command"
+    }
+  ]
+}

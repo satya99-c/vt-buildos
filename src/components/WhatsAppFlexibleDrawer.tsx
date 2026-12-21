@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
 import { parseVoiceCommand } from '../lib/voiceRollParser';
 import { stampProofPhoto } from '../lib/proofStamper';
@@ -41,6 +41,15 @@ export const WhatsAppFlexibleDrawer: React.FC<WhatsAppFlexibleDrawerProps> = ({
       ],
     },
   ]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 

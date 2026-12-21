@@ -29,6 +29,12 @@ export function validatePaymentClaim(
 ): PaymentCheckResult {
   const reasons: string[] = [];
 
+  // Lock 0: Positive amount required
+  if (!Number.isFinite(claim.amount) || claim.amount <= 0) {
+    reasons.push('Amount must be greater than ₹0');
+    return { valid: false, level: 'blocked', reasons };
+  }
+
   // Lock 1: Duplicate UTR / transaction reference
   if (claim.utrNumber) {
     const normalized = claim.utrNumber.trim().toUpperCase();

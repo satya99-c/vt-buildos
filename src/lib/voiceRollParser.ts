@@ -120,9 +120,12 @@ export function parseVoiceCommand(
         halfCount > 0 ? `${halfCount} Half` : '',
         offCount > 0 ? `${offCount} Off` : '',
       ].filter(Boolean);
+      const hasExceptionCue = /\b(except|but|only|leave|absent|half|tappa|chhod)\b/i.test(lower);
+      const unmatchedWarning =
+        hasExceptionCue && mentionedWorkers.length === 0 ? ' (check spelling — name not found)' : '';
       return {
         type: 'crew-roll',
-        summary: `Crew roll: ${parts.join(', ')}`,
+        summary: `Crew roll: ${parts.join(', ')}${unmatchedWarning}`,
         updates,
       };
     }

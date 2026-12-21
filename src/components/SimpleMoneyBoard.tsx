@@ -44,6 +44,7 @@ export const SimpleMoneyBoard: React.FC = () => {
   const [utr, setUtr] = useState('');
   const [hasProof, setHasProof] = useState(true);
   const [hasPo, setHasPo] = useState(true);
+  const [formError, setFormError] = useState('');
 
   const moneyIn = 10400000;
   const moneyOut = claims.reduce((sum, c) => {
@@ -53,10 +54,19 @@ export const SimpleMoneyBoard: React.FC = () => {
 
   const handleAddClaim = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!payee.trim()) return;
+    const numericAmount = Number(amount);
+    if (!payee.trim()) {
+      setFormError('Enter a vendor or payee name.');
+      return;
+    }
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setFormError('Amount must be greater than ₹0.');
+      return;
+    }
+    setFormError('');
     const next: PaymentClaim = {
       id: `clm-${Date.now()}`,
-      amount: Math.max(0, Number(amount) || 0),
+      amount: numericAmount,
       vendorOrPayee: payee.trim(),
       requestedBy: 'Storekeeper',
       hasOrderRef: hasPo,
@@ -134,7 +144,7 @@ export const SimpleMoneyBoard: React.FC = () => {
           type="text"
           value={utr}
           onChange={(e) => setUtr(e.target.value)}
-          placeholder="UTR reference (optional)"
+          placeholder="UTR (optional)"
           className="sm:col-span-3 min-h-[42px] rounded-xl px-3 text-xs vt-num focus:outline-none border"
           style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
         />
@@ -154,6 +164,11 @@ export const SimpleMoneyBoard: React.FC = () => {
             <input type="checkbox" checked={hasProof} onChange={(e) => setHasProof(e.target.checked)} />
             <span>GPS-Stamped Proof Photo</span>
           </label>
+          {formError && (
+            <span className="font-semibold" style={{ color: 'var(--vt-danger)' }}>
+              {formError}
+            </span>
+          )}
         </div>
       </form>
 

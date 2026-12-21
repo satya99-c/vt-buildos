@@ -359,14 +359,14 @@ export const fieldOpsActions = {
       approvals: [
         {
           id: `apr-${Date.now()}`,
-          kind: 'Photo',
+          kind: 'Photo' as const,
           title: `Task proof: ${target.title}`,
           detail: `Stamped proof attached for ${target.block} · ${gpsLabel}`,
           from: `${actor} · Work Checklist`,
           site: state.siteName,
           createdAt: new Date().toISOString(),
           urgent: false,
-          status: 'pending',
+          status: 'pending' as const,
           photoDataUrl,
           gpsLabel,
         },

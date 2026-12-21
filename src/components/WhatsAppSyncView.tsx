@@ -145,7 +145,7 @@ export const WhatsAppSyncView: React.FC<WhatsAppSyncViewProps> = ({
         botReply = `✅ *New Project Created Successfully!*\n\n• *Code:* ${createdProj.code}\n• *Name:* ${createdProj.name}\n• *Location:* ${createdProj.location}\n• *Floors:* G+${floors - 1} (${floors} Floors)\n• *Budget:* ₹${(budgetVal / 10000000).toFixed(2)} Cr\n• *Live Status:* Active on VT BuildOS Web Dashboard!`;
         actionTag = `Created ${createdProj.code} in Supabase Database`;
       } else if (lower.includes('status') || lower.includes('progress') || lower.includes('skyline') || lower.includes('villa')) {
-        const p = projects[0] || { name: 'VT Grandeur Luxury Towers', progress: 68, budget: 310000000, spent: 198400000, cpi: 1.04 };
+        const p = projects[0] || { name: 'VT Grandeur Luxury Towers', progress: 68, budget: 310000000, contractAmount: 345000000, spent: 198400000, cpi: 1.04 };
         botReply = `📊 *Site Status Report: ${p.name}*\n\n• *Physical Progress:* ${p.progress}% Completed\n• *Contract Value:* ₹${(p.contractAmount ? p.contractAmount / 10000000 : 34.5).toFixed(2)} Cr\n• *Actual Spent:* ₹${(p.spent / 10000000).toFixed(2)} Cr\n• *Earned Value (CPI):* ${p.cpi || '1.02'} (Under Budget)\n• *Active Milestone:* 14th Floor Slab Casting in progress.`;
         actionTag = 'Queried WBS telemetry from PostgreSQL';
       } else if (lower.includes('stock') || lower.includes('cement')) {

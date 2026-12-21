@@ -4,6 +4,7 @@ import { UserRole, Project, InventoryItem } from '../types';
 import { FieldLang, VoiceAperture, speakInLanguage } from './VoiceAperture';
 import { SafetyReportModal } from './SafetyReportModal';
 import { MyWorkTodayView } from './MyWorkTodayView';
+import { DeliveryCheckInPanel } from './DeliveryCheckInPanel';
 import { WhatsAppFlexibleDrawer } from './WhatsAppFlexibleDrawer';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
 import { parseVoiceCommand } from '../lib/voiceRollParser';
@@ -975,6 +976,9 @@ export const UserShell: React.FC<UserShellProps> = ({
             </div>
           </section>
         </div>
+
+        {/* Delivery Check-In (Issue #15) */}
+        <DeliveryCheckInPanel lang={lang} actor={`${role}`} onNotify={notify} />
 
         {/* My Work Today Daily Checklist (Issue #14) */}
         <MyWorkTodayView lang={lang} actor={`${role}`} onNotify={notify} />

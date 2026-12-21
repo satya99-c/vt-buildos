@@ -55,12 +55,12 @@ export const WhatsAppSyncView: React.FC<WhatsAppSyncViewProps> = ({
   const [isSendingLive, setIsSendingLive] = useState(false);
   const [liveSendResult, setLiveSendResult] = useState<{ success: boolean; message: string; details?: any } | null>(null);
 
-  // Meta Credentials
-  const META_PHONE_NUMBER = '+1 (555) 180-2984';
-  const META_PHONE_NUMBER_ID = '1449388134924718';
-  const META_ACCOUNT_ID = '2370283500387581';
-  const WEBHOOK_CALLBACK_URL = 'https://vt-buildos.vercel.app/api/whatsapp';
-  const WEBHOOK_VERIFY_TOKEN = 'vt_buildos_verify_token_2026';
+  // Non-secret display values loaded from env (real secrets stay server-side in api/whatsapp.ts)
+  const META_PHONE_NUMBER = (import.meta as any).env?.VITE_WHATSAPP_DISPLAY_NUMBER || 'Configured in Vercel env';
+  const META_PHONE_NUMBER_ID = 'Set WHATSAPP_PHONE_NUMBER_ID in Vercel';
+  const META_ACCOUNT_ID = 'Server-side only';
+  const WEBHOOK_CALLBACK_URL = (import.meta as any).env?.VITE_WHATSAPP_CALLBACK_URL || 'https://vt-buildos.vercel.app/api/whatsapp';
+  const WEBHOOK_VERIFY_TOKEN = 'Set WHATSAPP_VERIFY_TOKEN in Vercel';
 
   // Live WhatsApp conversation history for simulator
   const [messages, setMessages] = useState<ChatMessage[]>([

@@ -4,6 +4,7 @@ import { UserRole, Project, InventoryItem } from '../types';
 import { FieldLang, VoiceAperture, speakInLanguage } from './VoiceAperture';
 import { SafetyReportModal } from './SafetyReportModal';
 import { MyWorkTodayView } from './MyWorkTodayView';
+import { WhatsAppFlexibleDrawer } from './WhatsAppFlexibleDrawer';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
 import { parseVoiceCommand } from '../lib/voiceRollParser';
 import { stampProofPhoto } from '../lib/proofStamper';
@@ -260,6 +261,7 @@ export const UserShell: React.FC<UserShellProps> = ({
   const [stamping, setStamping] = useState(false);
   const [activeNav, setActiveNav] = useState('home');
   const [showSafetyModal, setShowSafetyModal] = useState(false);
+  const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
 
   useEffect(() => {
@@ -507,6 +509,19 @@ export const UserShell: React.FC<UserShellProps> = ({
               }}
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowWhatsApp(true)}
+              className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap"
+              style={{
+                backgroundColor: 'var(--vt-bg)',
+                border: '1px solid var(--vt-border)',
+                color: 'var(--vt-ink)',
+              }}
+            >
+              WhatsApp
             </button>
 
             <button
@@ -979,6 +994,19 @@ export const UserShell: React.FC<UserShellProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setShowWhatsApp(true)}
+              className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap"
+              style={{
+                backgroundColor: 'var(--vt-bg)',
+                border: '1px solid var(--vt-border)',
+                color: 'var(--vt-ink)',
+              }}
+            >
+              WhatsApp
+            </button>
+
+            <button
+              type="button"
               onClick={onSwitchRole}
               className="vt-tactile min-h-[40px] px-4 rounded-xl font-medium cursor-pointer"
               style={{ border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
@@ -1004,6 +1032,13 @@ export const UserShell: React.FC<UserShellProps> = ({
         reporterLabel={`${role}`}
         lang={lang}
         onSubmitted={(msg) => notify(msg)}
+      />
+
+      <WhatsAppFlexibleDrawer
+        isOpen={showWhatsApp}
+        onClose={() => setShowWhatsApp(false)}
+        actorLabel={`${role}`}
+        onNotify={(msg) => notify(msg)}
       />
 
       {/* Thumb-Friendly Mobile Bottom Navigation Bar */}

@@ -279,20 +279,21 @@ export const VoiceAperture: React.FC<VoiceApertureProps> = ({
           </div>
 
           {(status === 'captured' || status === 'error') && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-wrap sm:flex-nowrap gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={handleConfirm}
-                className="vt-tactile min-h-[48px] rounded-xl font-semibold text-sm cursor-pointer flex items-center justify-center gap-2"
+                className="vt-tactile flex-1 min-h-[48px] px-4 rounded-xl font-semibold text-xs whitespace-nowrap cursor-pointer flex items-center justify-center gap-2"
                 style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }}
               >
                 <svg
-                  width="16"
-                  height="16"
+                  width="15"
+                  height="15"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2.2"
+                  className="shrink-0"
                 >
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
@@ -301,7 +302,7 @@ export const VoiceAperture: React.FC<VoiceApertureProps> = ({
               <button
                 type="button"
                 onClick={handleCancel}
-                className="vt-tactile min-h-[48px] rounded-xl font-medium text-sm cursor-pointer flex items-center justify-center gap-2"
+                className="vt-tactile flex-1 min-h-[48px] px-4 rounded-xl font-medium text-xs whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5"
                 style={{
                   backgroundColor: 'var(--vt-surface)',
                   color: 'var(--vt-ink)',
@@ -309,12 +310,13 @@ export const VoiceAperture: React.FC<VoiceApertureProps> = ({
                 }}
               >
                 <svg
-                  width="15"
-                  height="15"
+                  width="14"
+                  height="14"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="1.9"
+                  className="shrink-0"
                 >
                   <path d="M18 6 6 18M6 6l12 12" />
                 </svg>

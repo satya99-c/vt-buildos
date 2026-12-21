@@ -350,8 +350,8 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
                 </span>
               </div>
 
-              <div className="space-y-1.5 mt-6">
-                <div className="vt-display text-2xl font-medium" style={{ color: 'var(--vt-ink)' }}>
+              <div className="mt-6 space-y-1.5 flex flex-col justify-start min-h-[76px]">
+                <div className="vt-display text-2xl font-medium leading-tight" style={{ color: 'var(--vt-ink)' }}>
                   {r.title}
                 </div>
                 <div className="text-xs leading-relaxed" style={{ color: 'var(--vt-muted)' }}>

@@ -248,7 +248,12 @@ export const UserShell: React.FC<UserShellProps> = ({
   const c = COPY[lang];
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [workers, setWorkers] = useState<WorkerAttendance[]>(demoWorkers.slice(0, 4));
-  const [materials, setMaterials] = useState<InventoryItem[]>(demoInventory.slice(0, 4));
+  const [materials, setMaterials] = useState<InventoryItem[]>([
+    demoInventory[0], // Cement
+    demoInventory[1], // Steel 16mm
+    demoInventory[3], // River Sand
+    demoInventory[4], // Red Bricks
+  ].filter(Boolean));
   const [toast, setToast] = useState<string | null>(null);
   const [photoCount, setPhotoCount] = useState(0);
   const [activeNav, setActiveNav] = useState('home');
@@ -331,7 +336,7 @@ export const UserShell: React.FC<UserShellProps> = ({
 
       <div className="max-w-6xl mx-auto px-4 sm:px-8 py-5 sm:py-7 space-y-6">
         {/* Minimal Editorial Top Bar — zero admin dropdowns or jargon */}
-        <header className="vt-surface rounded-2xl px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+        <header className="vt-surface rounded-2xl px-4 sm:px-6 py-3.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
@@ -361,7 +366,7 @@ export const UserShell: React.FC<UserShellProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
             <div
               className="inline-flex items-center rounded-xl p-1 text-xs font-medium"
               style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)' }}
@@ -520,7 +525,7 @@ export const UserShell: React.FC<UserShellProps> = ({
                 <path d="m3 17 9 5 9-5" />
               </svg>
               <span className="vt-num text-xs" style={{ color: 'var(--vt-muted)' }}>
-                {cementStock} bags
+                {cementStock} {lang === 'te' ? 'బస్తాలు' : lang === 'hi' ? 'बैग' : 'bags'}
               </span>
             </div>
             <div>
@@ -544,7 +549,7 @@ export const UserShell: React.FC<UserShellProps> = ({
                 <circle cx="12" cy="13" r="3" />
               </svg>
               <span className="vt-num text-xs" style={{ color: 'var(--vt-muted)' }}>
-                {photoCount > 0 ? `${photoCount} sent` : '01 Tap'}
+                {photoCount > 0 ? `${photoCount}` : lang === 'te' ? '1 ట్యాప్' : lang === 'hi' ? '1 टैप' : '01 Tap'}
               </span>
             </div>
             <div>
@@ -732,12 +737,24 @@ export const UserShell: React.FC<UserShellProps> = ({
                   m.category === 'Cement'
                     ? 'Cement'
                     : m.category === 'Steel'
-                    ? 'Rebar Steel'
+                    ? m.name.includes('12mm')
+                      ? 'Steel 12mm'
+                      : 'Steel 16mm'
                     : m.category === 'Aggregates'
                     ? 'River Sand'
                     : m.category === 'Masonry'
-                    ? 'Bricks'
+                    ? 'Red Bricks'
                     : m.name;
+                const shortUnit =
+                  m.category === 'Cement'
+                    ? 'bags'
+                    : m.category === 'Steel'
+                    ? 'MT'
+                    : m.category === 'Aggregates'
+                    ? 'loads'
+                    : m.category === 'Masonry'
+                    ? 'pcs'
+                    : m.unit.split(' ')[0];
                 const step = m.category === 'Cement' ? 10 : m.category === 'Masonry' ? 500 : 1;
 
                 return (
@@ -754,7 +771,7 @@ export const UserShell: React.FC<UserShellProps> = ({
                         <div className="vt-num text-2xl font-semibold mt-1" style={{ color: 'var(--vt-ink)' }}>
                           {m.closingStock.toLocaleString('en-IN')}{' '}
                           <span className="text-xs font-sans font-normal" style={{ color: 'var(--vt-muted)' }}>
-                            {m.unit.split(' ')[0]}
+                            {shortUnit}
                           </span>
                         </div>
                       </div>

@@ -3,6 +3,7 @@ import { Sun, Moon } from 'lucide-react';
 import { UserRole, Project, InventoryItem } from '../types';
 import { FieldLang, VoiceAperture, speakInLanguage } from './VoiceAperture';
 import { SafetyReportModal } from './SafetyReportModal';
+import { ProofCaptureModal } from './ProofCaptureModal';
 import { MyWorkTodayView } from './MyWorkTodayView';
 import { DeliveryCheckInPanel } from './DeliveryCheckInPanel';
 import { WhatsAppFlexibleDrawer } from './WhatsAppFlexibleDrawer';
@@ -261,9 +262,23 @@ export const UserShell: React.FC<UserShellProps> = ({
   const [toast, setToast] = useState<string | null>(null);
   const [stamping, setStamping] = useState(false);
   const [activeNav, setActiveNav] = useState('home');
+  const defaultViewForRole = (r: UserRole): 'overview' | 'crew' | 'materials' | 'deliveries' | 'tasks' => {
+    if (r === 'Storekeeper') return 'materials';
+    if (r === 'Supplier') return 'deliveries';
+    return 'overview';
+  };
+
   const [showSafetyModal, setShowSafetyModal] = useState(false);
+  const [showCaptureModal, setShowCaptureModal] = useState(false);
   const [showWhatsApp, setShowWhatsApp] = useState(false);
+  const [fieldSection, setFieldSection] = useState<'overview' | 'crew' | 'materials' | 'deliveries' | 'tasks'>(() =>
+    defaultViewForRole(role)
+  );
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+
+  useEffect(() => {
+    setFieldSection(defaultViewForRole(role));
+  }, [role]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -557,7 +572,45 @@ export const UserShell: React.FC<UserShellProps> = ({
           </div>
         </header>
 
+        {/* Role-Focused Section Switcher */}
+        <div
+          className="inline-flex flex-wrap rounded-xl p-1 text-xs font-semibold"
+          style={{ backgroundColor: 'var(--vt-surface)', border: '1px solid var(--vt-border)' }}
+          role="tablist"
+          aria-label="Field Studio sections"
+        >
+          {(
+            [
+              { id: 'overview', label: 'Overview' },
+              { id: 'crew', label: 'Crew' },
+              { id: 'materials', label: 'Materials' },
+              { id: 'deliveries', label: 'Deliveries' },
+              { id: 'tasks', label: 'My Work' },
+            ] as const
+          ).map((tab) => {
+            const active = fieldSection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFieldSection(tab.id)}
+                className="vt-tactile px-4 py-2 rounded-lg cursor-pointer whitespace-nowrap"
+                style={
+                  active
+                    ? { backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }
+                    : { color: 'var(--vt-muted)' }
+                }
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Editorial Voice Hero */}
+        {fieldSection === 'overview' && (
         <section className="vt-surface rounded-3xl p-6 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center relative overflow-hidden">
           <div className="hidden sm:block absolute top-4 left-4 w-3 h-3 border-t border-l opacity-30" style={{ borderColor: 'var(--vt-muted)' }} />
           <div className="hidden sm:block absolute top-4 right-4 w-3 h-3 border-t border-r opacity-30" style={{ borderColor: 'var(--vt-muted)' }} />
@@ -637,12 +690,13 @@ export const UserShell: React.FC<UserShellProps> = ({
             />
           </div>
         </section>
+        )}
 
         {/* Four Architectural Quick-Action Pillars */}
         <section className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
           <button
             type="button"
-            onClick={() => scrollToSection('crew')}
+            onClick={() => setFieldSection('crew')}
             className="vt-tile rounded-2xl p-5 min-h-[136px] flex flex-col justify-between text-left cursor-pointer"
           >
             <div className="flex items-center justify-between w-full">
@@ -668,7 +722,7 @@ export const UserShell: React.FC<UserShellProps> = ({
 
           <button
             type="button"
-            onClick={() => scrollToSection('materials')}
+            onClick={() => setFieldSection('materials')}
             className="vt-tile rounded-2xl p-5 min-h-[136px] flex flex-col justify-between text-left cursor-pointer"
           >
             <div className="flex items-center justify-between w-full">
@@ -693,7 +747,7 @@ export const UserShell: React.FC<UserShellProps> = ({
 
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => setShowCaptureModal(true)}
             className="vt-tile rounded-2xl p-5 min-h-[136px] flex flex-col justify-between text-left cursor-pointer"
           >
             <div className="flex items-center justify-between w-full">
@@ -748,8 +802,10 @@ export const UserShell: React.FC<UserShellProps> = ({
         </section>
 
         {/* Daily Crew & Textured Material Steppers */}
+        {(fieldSection === 'overview' || fieldSection === 'crew' || fieldSection === 'materials') && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-          <section id="vt-section-crew" className="lg:col-span-6 vt-surface rounded-3xl p-6 space-y-5">
+          {(fieldSection === 'overview' || fieldSection === 'crew') && (
+          <section id="vt-section-crew" className={`${fieldSection === 'crew' ? 'lg:col-span-12' : 'lg:col-span-6'} vt-surface rounded-3xl p-6 space-y-5`}>
             <div className="flex flex-wrap items-end justify-between gap-3 border-b pb-4" style={{ borderColor: 'var(--vt-border)' }}>
               <div>
                 <div className="text-xs uppercase tracking-[0.16em]" style={{ color: 'var(--vt-muted)' }}>
@@ -871,8 +927,10 @@ export const UserShell: React.FC<UserShellProps> = ({
               })}
             </div>
           </section>
+          )}
 
-          <section id="vt-section-materials" className="lg:col-span-6 vt-surface rounded-3xl p-6 space-y-5">
+          {(fieldSection === 'overview' || fieldSection === 'materials') && (
+          <section id="vt-section-materials" className={`${fieldSection === 'materials' ? 'lg:col-span-12' : 'lg:col-span-6'} vt-surface rounded-3xl p-6 space-y-5`}>
             <div className="flex items-end justify-between border-b pb-4" style={{ borderColor: 'var(--vt-border)' }}>
               <div>
                 <div className="text-xs uppercase tracking-[0.16em]" style={{ color: 'var(--vt-muted)' }}>
@@ -975,13 +1033,19 @@ export const UserShell: React.FC<UserShellProps> = ({
               })}
             </div>
           </section>
+          )}
         </div>
+        )}
 
         {/* Delivery Check-In (Issue #15) */}
-        <DeliveryCheckInPanel lang={lang} actor={`${role}`} onNotify={notify} />
+        {(fieldSection === 'overview' || fieldSection === 'materials' || fieldSection === 'deliveries') && (
+          <DeliveryCheckInPanel lang={lang} actor={`${role}`} onNotify={notify} />
+        )}
 
         {/* My Work Today Daily Checklist (Issue #14) */}
-        <MyWorkTodayView lang={lang} actor={`${role}`} onNotify={notify} />
+        {(fieldSection === 'overview' || fieldSection === 'tasks') && (
+          <MyWorkTodayView lang={lang} actor={`${role}`} onNotify={notify} />
+        )}
 
         {/* Quiet Help Strip */}
         <footer
@@ -1028,6 +1092,14 @@ export const UserShell: React.FC<UserShellProps> = ({
           </div>
         </footer>
       </div>
+
+      <ProofCaptureModal
+        isOpen={showCaptureModal}
+        onClose={() => setShowCaptureModal(false)}
+        siteName={activeSiteName}
+        actorLabel={`${role}`}
+        onCaptured={(msg) => notify(msg)}
+      />
 
       <SafetyReportModal
         isOpen={showSafetyModal}

@@ -786,42 +786,49 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 [data-theme="dark"],
 .dark-theme {
   --vt-bg: #050505;
-  --vt-surface: #0e0e0e;
-  --vt-surface-soft: #151515;
-  --vt-ink: #f5f3ef;
-  --vt-muted: #9a968e;
-  --vt-border: rgba(245, 243, 239, 0.11);
-  --vt-border-strong: rgba(245, 243, 239, 0.28);
-  --vt-accent: #f5f3ef;
-  --vt-accent-ink: #090909;
-  --vt-ok: #5bb98c;
+  --vt-surface: #0d0d0d;
+  --vt-surface-soft: #151412;
+  --vt-ink: #f5f2eb;
+  --vt-muted: #9c978d;
+  --vt-border: rgba(245, 242, 235, 0.09);
+  --vt-border-strong: rgba(245, 242, 235, 0.24);
+  --vt-accent: #f5f2eb;
+  --vt-accent-ink: #080808;
+  --vt-brass: #c9a974;
+  --vt-brass-soft: rgba(201, 169, 116, 0.14);
+  --vt-ok: #61be91;
   --vt-warn: #d8a657;
   --vt-danger: #d96b63;
-  --vt-grid: rgba(245, 243, 239, 0.04);
-  --vt-shadow: 0 24px 56px -28px rgba(0, 0, 0, 0.75);
+  --vt-grid: rgba(245, 242, 235, 0.032);
+  --vt-shadow: 0 1px 2px rgba(0, 0, 0, 0.45),
+               0 26px 60px -30px rgba(0, 0, 0, 0.85);
 }
 
 [data-theme="light"],
 .light-theme {
-  --vt-bg: #f8f5ef;
-  --vt-surface: #ffffff;
-  --vt-surface-soft: #f2ede3;
-  --vt-ink: #16302b;
-  --vt-muted: #5c6b66;
-  --vt-border: rgba(22, 48, 43, 0.11);
-  --vt-border-strong: rgba(22, 48, 43, 0.3);
-  --vt-accent: #16302b;
-  --vt-accent-ink: #fcfaf6;
+  --vt-bg: #f6f2ea;
+  --vt-surface: #fffdfa;
+  --vt-surface-soft: #efe9de;
+  --vt-ink: #132925;
+  --vt-muted: #5a6863;
+  --vt-border: rgba(19, 41, 37, 0.095);
+  --vt-border-strong: rgba(19, 41, 37, 0.26);
+  --vt-accent: #132925;
+  --vt-accent-ink: #fcfaf5;
+  --vt-brass: #9e7c47;
+  --vt-brass-soft: rgba(158, 124, 71, 0.12);
   --vt-ok: #1d6f52;
   --vt-warn: #9a6b1f;
-  --vt-danger: #a6342c;
-  --vt-grid: rgba(22, 48, 43, 0.045);
-  --vt-shadow: 0 24px 50px -28px rgba(22, 48, 43, 0.16);
+  --vt-danger: #9f332b;
+  --vt-grid: rgba(19, 41, 37, 0.038);
+  --vt-shadow: 0 1px 2px rgba(19, 41, 37, 0.05),
+               0 22px 48px -28px rgba(19, 41, 37, 0.16);
 }
 
 .vt-display {
   font-family: 'Fraunces', 'Iowan Old Style', Georgia, serif;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.028em;
+  font-optical-sizing: auto;
 }
 
 .vt-num {
@@ -834,15 +841,37 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   background-color: var(--vt-bg);
   color: var(--vt-ink);
   background-image:
+    radial-gradient(ellipse 80% 50% at 50% 0%, var(--vt-brass-soft), transparent 70%),
     linear-gradient(to right, var(--vt-grid) 1px, transparent 1px),
     linear-gradient(to bottom, var(--vt-grid) 1px, transparent 1px);
-  background-size: 40px 40px;
+  background-size: 100% 100%, 44px 44px, 44px 44px;
 }
 
 .vt-surface {
   background-color: var(--vt-surface);
   border: 1px solid var(--vt-border);
   box-shadow: var(--vt-shadow);
+  backdrop-filter: blur(12px);
+}
+
+.vt-eyebrow {
+  color: var(--vt-brass);
+  letter-spacing: 0.18em;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.vt-spotlight {
+  background: radial-gradient(circle at center, var(--vt-brass-soft) 0%, transparent 66%);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--vt-brass);
+  outline-offset: 2px;
 }
 
 .vt-tile {

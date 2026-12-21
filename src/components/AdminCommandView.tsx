@@ -149,10 +149,10 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
           <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5" style={{ borderColor: 'var(--vt-border)' }}>
             <div className="space-y-2">
               <div className="flex items-center gap-3">
-                <span className="text-xs uppercase tracking-[0.18em] font-medium" style={{ color: 'var(--vt-muted)' }}>
+                <span className="vt-eyebrow">
                   7:00 AM Brief · Money &amp; Risk
                 </span>
-                <span className="h-px w-10" style={{ backgroundColor: 'var(--vt-border-strong)' }} />
+                <span className="h-px w-10" style={{ backgroundColor: 'var(--vt-brass)', opacity: 0.55 }} />
               </div>
               <h1 className="vt-display text-3xl sm:text-4xl font-normal" style={{ color: 'var(--vt-ink)' }}>
                 {urgentCount > 0

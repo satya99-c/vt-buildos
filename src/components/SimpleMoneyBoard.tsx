@@ -84,16 +84,22 @@ export const SimpleMoneyBoard: React.FC = () => {
 
       {/* Plain In / Out Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="rounded-2xl p-5 space-y-1 border" style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)' }}>
-          <div className="text-xs uppercase tracking-[0.14em]" style={{ color: 'var(--vt-ok)' }}>
+        <div
+          className="rounded-2xl p-5 space-y-1.5 border"
+          style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)', borderTopWidth: '2px', borderTopColor: 'var(--vt-ok)' }}
+        >
+          <div className="text-[11px] uppercase tracking-[0.14em] font-semibold" style={{ color: 'var(--vt-ok)' }}>
             ↓ Money In (Verified Client Receipts)
           </div>
           <div className="vt-num text-3xl font-semibold" style={{ color: 'var(--vt-ink)' }}>
             ₹{(moneyIn / 10000000).toFixed(2)} Cr
           </div>
         </div>
-        <div className="rounded-2xl p-5 space-y-1 border" style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)' }}>
-          <div className="text-xs uppercase tracking-[0.14em]" style={{ color: 'var(--vt-warn)' }}>
+        <div
+          className="rounded-2xl p-5 space-y-1.5 border"
+          style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)', borderTopWidth: '2px', borderTopColor: 'var(--vt-brass)' }}
+        >
+          <div className="text-[11px] uppercase tracking-[0.14em] font-semibold" style={{ color: 'var(--vt-brass)' }}>
             ↑ Verified Payouts Ready
           </div>
           <div className="vt-num text-3xl font-semibold" style={{ color: 'var(--vt-ink)' }}>
@@ -128,7 +134,7 @@ export const SimpleMoneyBoard: React.FC = () => {
           type="text"
           value={utr}
           onChange={(e) => setUtr(e.target.value)}
-          placeholder="UTR (try UTR9988776655)"
+          placeholder="UTR reference (optional)"
           className="sm:col-span-3 min-h-[42px] rounded-xl px-3 text-xs vt-num focus:outline-none border"
           style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
         />

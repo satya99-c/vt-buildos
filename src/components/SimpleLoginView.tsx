@@ -282,13 +282,10 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
       <main className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 pb-12 pt-4 flex flex-col justify-center gap-10">
         <div className="max-w-2xl space-y-4 vt-reveal">
           <div className="flex items-center gap-3">
-            <span
-              className="text-xs uppercase tracking-[0.18em] font-medium"
-              style={{ color: 'var(--vt-muted)' }}
-            >
+            <span className="vt-eyebrow">
               {c.eyebrow}
             </span>
-            <span className="h-px w-12" style={{ backgroundColor: 'var(--vt-border-strong)' }} />
+            <span className="h-px w-12" style={{ backgroundColor: 'var(--vt-brass)', opacity: 0.55 }} />
           </div>
 
           <div className="flex items-start gap-4">

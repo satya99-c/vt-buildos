@@ -78,26 +78,93 @@ export const App: React.FC = () => {
     }
   });
 
-  // Apply Site Gate QR query params (?role=Supervisor&site=...) on first load
+  const syncBrowserUrl = (
+    nextMode: 'landing' | 'user' | 'command' | 'admin',
+    nextRole: UserRole = currentRole,
+    nextLang: FieldLang = fieldLang,
+    nextTab: string = activeTab
+  ) => {
+    try {
+      const url = new URL(window.location.href);
+      url.search = '';
+      if (nextMode === 'user') {
+        url.searchParams.set('mode', 'user');
+        url.searchParams.set('role', nextRole);
+        url.searchParams.set('lang', nextLang);
+      } else if (nextMode === 'command') {
+        url.searchParams.set('mode', 'command');
+      } else if (nextMode === 'admin') {
+        url.searchParams.set('mode', 'admin');
+        if (nextTab && nextTab !== 'dashboard') {
+          url.searchParams.set('tab', nextTab);
+        }
+      }
+      const nextHref = url.pathname + (url.search ? url.search : '');
+      const currentHref = window.location.pathname + window.location.search;
+      if (nextHref !== currentHref) {
+        window.history.pushState({ mode: nextMode, role: nextRole, lang: nextLang, tab: nextTab }, '', nextHref);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  // Sync browser Back / Forward buttons cleanly across workspaces
+  useEffect(() => {
+    const onPopState = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const urlMode = params.get('mode');
+        const urlRole = params.get('role') as UserRole | null;
+        const urlLang = params.get('lang');
+        const urlTab = params.get('tab');
+
+        if (urlMode === 'user' || urlMode === 'command' || urlMode === 'admin') {
+          setWorkspaceMode(urlMode);
+          localStorage.setItem('vt_workspace_mode', urlMode);
+        } else {
+          setWorkspaceMode('landing');
+          localStorage.setItem('vt_workspace_mode', 'landing');
+        }
+        if (urlRole) setCurrentRole(urlRole);
+        if (urlLang === 'en' || urlLang === 'te' || urlLang === 'hi') setFieldLang(urlLang);
+        if (urlTab) setActiveTab(urlTab);
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Apply initial tab & Site Gate QR query params on first load
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       const urlSite = params.get('site');
       const urlRole = params.get('role') as UserRole | null;
+      const urlTab = params.get('tab');
       if (urlSite) fieldOpsActions.setSiteName(urlSite);
       if (urlRole) setCurrentRole(urlRole);
+      if (urlTab) setActiveTab(urlTab);
     } catch {
       // ignore
     }
   }, []);
 
-  const handleSetWorkspaceMode = (next: 'landing' | 'user' | 'command' | 'admin') => {
+  const handleSetWorkspaceMode = (
+    next: 'landing' | 'user' | 'command' | 'admin',
+    roleOverride?: UserRole
+  ) => {
+    const resolvedRole = roleOverride || currentRole;
+    if (roleOverride) setCurrentRole(roleOverride);
     setWorkspaceMode(next);
     try {
       localStorage.setItem('vt_workspace_mode', next);
     } catch {
       // ignore
     }
+    syncBrowserUrl(next, resolvedRole, fieldLang, activeTab);
   };
 
   const handleSelectFieldLang = (next: FieldLang) => {
@@ -107,11 +174,18 @@ export const App: React.FC = () => {
     } catch {
       // ignore
     }
+    if (workspaceMode === 'user') {
+      syncBrowserUrl('user', currentRole, next, activeTab);
+    }
+  };
+
+  const handleSelectErpTab = (tab: string) => {
+    setActiveTab(tab);
+    syncBrowserUrl('admin', currentRole, fieldLang, tab);
   };
 
   const handlePickWorkspaceRole = (role: UserRole, shell: 'user' | 'admin') => {
-    setCurrentRole(role);
-    handleSetWorkspaceMode(shell === 'admin' ? 'command' : 'user');
+    handleSetWorkspaceMode(shell === 'admin' ? 'command' : 'user', role);
   };
 
   const handleToggleTheme = () => {
@@ -227,10 +301,7 @@ export const App: React.FC = () => {
         lang={fieldLang}
         onSelectLang={handleSelectFieldLang}
         onSwitchRole={() => handleSetWorkspaceMode('landing')}
-        onOpenAdmin={() => {
-          setCurrentRole('Owner');
-          handleSetWorkspaceMode('command');
-        }}
+        onOpenAdmin={() => handleSetWorkspaceMode('command', 'Owner')}
       />
     );
   }
@@ -240,8 +311,8 @@ export const App: React.FC = () => {
       <AdminCommandView
         theme={theme}
         onToggleTheme={handleToggleTheme}
-        onOpenFieldStudio={() => handleSetWorkspaceMode('user')}
-        onOpenFullErp={() => handleSetWorkspaceMode('admin')}
+        onOpenFieldStudio={() => handleSetWorkspaceMode('user', 'Supervisor')}
+        onOpenFullErp={() => handleSetWorkspaceMode('admin', 'Owner')}
         onSwitchRole={() => handleSetWorkspaceMode('landing')}
       />
     );
@@ -262,7 +333,7 @@ export const App: React.FC = () => {
         currentRole={currentRole}
         onSelectRole={handleSelectRole}
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectErpTab}
         theme={theme}
         onToggleTheme={handleToggleTheme}
       />
@@ -280,7 +351,7 @@ export const App: React.FC = () => {
           onOpenAiAssistant={() => setIsAiOpen(true)}
           onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
           onReplaySplash={() => setShowSplash(true)}
-          onNavigateTab={(tab) => setActiveTab(tab)}
+          onNavigateTab={(tab) => handleSelectErpTab(tab)}
         />
 
         {/* View Content (Scrollable) */}
@@ -410,7 +481,7 @@ export const App: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() => handleSetWorkspaceMode('user')}
+          onClick={() => handleSetWorkspaceMode('user', 'Supervisor')}
           className="vt-tactile vt-accent-btn px-4 py-2.5 rounded-full text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-2 border"
           style={{
             backgroundColor: 'var(--vt-accent)',

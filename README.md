@@ -71,7 +71,10 @@ This platform incorporates all **14 modules** and synthesizes all **8 visual ref
 ## 🛠️ Technology Stack
 
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons.
-- **Database (Schema ready)**: PostgreSQL with Row-Level Security (RLS) policies in `schema.sql`.
+- **Database (Canonical schema)**: Use **`supabase_schema.sql`** for live Supabase setup (it matches all table names queried in `src/lib/supabase.ts`: `organizations`, `projects`, `workers`, `daily_attendance`, `materials`, `stock_movements`, `purchase_orders`, `journal_entries`, `crm_leads`). `schema.sql` is kept only as an earlier multi-branch ERP reference draft.
+- **Offline PWA**: `public/manifest.webmanifest`, `public/icon.svg`, `public/sw.js`, and `src/lib/offlineQueue.ts` (outbox queue with idempotency keys, `BroadcastChannel` multi-tab guard, and `navigator.storage.persist()`).
+- **CI**: `.github/workflows/ci.yml` verifies `npm ci && npm run build` on pull requests and pushes to `dev` and `prod`.
+- **Team Docs**: See [`USER_STORIES.md`](./USER_STORIES.md) and [`BEST_PRACTICES.md`](./BEST_PRACTICES.md).
 - **Theme Palette**:
   - Background: Deep Obsidian `#050811`
   - Cards & Panels: Midnight Space Blue `#070D1E` / `#0C152B`

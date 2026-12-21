@@ -80,6 +80,9 @@ Supported params: `mode` (`user` | `command` | `admin`), `role` (`Supervisor` | 
 
 - **[`USER_STORIES.md`](./USER_STORIES.md)** — 4 personas, Tier 1 (Basics ≤ 3 taps) & Tier 2 (Aim Big) stories, and the 8-screen UI mock roadmap.
 - **[`BEST_PRACTICES.md`](./BEST_PRACTICES.md)** — Research-backed playbook covering low-literacy UX, Android Chrome Telugu/Hindi Web Speech quirks, WCAG 2.2 outdoor accessibility, offline-first PWA sync, WhatsApp Cloud API security, and Supabase multi-tenant RLS.
+- **[`docs/WHATSAPP_FLOWS.md`](./docs/WHATSAPP_FLOWS.md)** — Complete WhatsApp multi-modal conversation flows, sequence diagram, Meta Cloud API limits, and Site Gate QR setup.
+- **[`docs/SECURITY_AND_PAYMENTS.md`](./docs/SECURITY_AND_PAYMENTS.md)** — 4-Lock Payment Proof Chain, threat model, Meta token rotation checklist, and canonical Supabase SQL setup order.
+- **[`docs/PILOT_RUNBOOK.md`](./docs/PILOT_RUNBOOK.md)** — 7-day real construction site pilot plan, daily rhythm, success metrics, and outdoor testing checklist.
 - **Open Tasks & Tracking:** [GitHub Issues](https://github.com/satya99-c/vt-buildos/issues) — pick any unassigned issue, comment *"Claiming this"*, branch off `dev`, and open a PR back into `dev`.
 
 ---

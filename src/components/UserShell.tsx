@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Sun, Moon } from 'lucide-react';
 import { UserRole, Project, InventoryItem } from '../types';
 import { FieldLang, VoiceAperture, speakInLanguage } from './VoiceAperture';
+import { SafetyReportModal } from './SafetyReportModal';
+import { MyWorkTodayView } from './MyWorkTodayView';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
 import { parseVoiceCommand } from '../lib/voiceRollParser';
 import { stampProofPhoto } from '../lib/proofStamper';
@@ -257,6 +259,7 @@ export const UserShell: React.FC<UserShellProps> = ({
   const [toast, setToast] = useState<string | null>(null);
   const [stamping, setStamping] = useState(false);
   const [activeNav, setActiveNav] = useState('home');
+  const [showSafetyModal, setShowSafetyModal] = useState(false);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
 
   useEffect(() => {
@@ -698,7 +701,7 @@ export const UserShell: React.FC<UserShellProps> = ({
 
           <button
             type="button"
-            onClick={handleSafetyAlert}
+            onClick={() => setShowSafetyModal(true)}
             className="vt-tile rounded-2xl p-5 min-h-[136px] flex flex-col justify-between text-left cursor-pointer"
             style={{ borderColor: 'var(--vt-danger)' }}
           >
@@ -958,6 +961,9 @@ export const UserShell: React.FC<UserShellProps> = ({
           </section>
         </div>
 
+        {/* My Work Today Daily Checklist (Issue #14) */}
+        <MyWorkTodayView lang={lang} actor={`${role}`} onNotify={notify} />
+
         {/* Quiet Help Strip */}
         <footer
           id="vt-section-help"
@@ -990,6 +996,15 @@ export const UserShell: React.FC<UserShellProps> = ({
           </div>
         </footer>
       </div>
+
+      <SafetyReportModal
+        isOpen={showSafetyModal}
+        onClose={() => setShowSafetyModal(false)}
+        siteName={activeSiteName}
+        reporterLabel={`${role}`}
+        lang={lang}
+        onSubmitted={(msg) => notify(msg)}
+      />
 
       {/* Thumb-Friendly Mobile Bottom Navigation Bar */}
       <nav

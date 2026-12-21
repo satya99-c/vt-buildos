@@ -566,10 +566,10 @@ export const UserShell: React.FC<UserShellProps> = ({
 
           <div className="md:col-span-7 space-y-5">
             <div className="flex items-center gap-3">
-              <span className="text-xs uppercase tracking-[0.18em] font-medium" style={{ color: 'var(--vt-muted)' }}>
+              <span className="vt-eyebrow">
                 {c.eyebrow}
               </span>
-              <span className="h-px w-12" style={{ backgroundColor: 'var(--vt-border-strong)' }} />
+              <span className="h-px w-12" style={{ backgroundColor: 'var(--vt-brass)', opacity: 0.55 }} />
             </div>
 
             <div className="flex items-start justify-between gap-4">
@@ -623,7 +623,7 @@ export const UserShell: React.FC<UserShellProps> = ({
             </div>
           </div>
 
-          <div className="md:col-span-5">
+          <div className="md:col-span-5 vt-spotlight rounded-full p-2">
             <VoiceAperture
               lang={lang}
               label={c.speak}

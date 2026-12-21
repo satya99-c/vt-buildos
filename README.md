@@ -39,6 +39,33 @@ Most construction ERPs fail on real job sites because they force busy workers, s
 
 ---
 
+## Product Preview
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/field-studio.png" alt="Field Studio Voice Aperture" />
+      <br /><sub><strong>Field Studio</strong> — Voice Aperture, EN / తెలుగు / हिन्दी &amp; tactile pillars</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/command-inbox.png" alt="Owner Command Brief and Approvals Inbox" />
+      <br /><sub><strong>Owner Command Brief</strong> — Live Approvals Inbox synced from WhatsApp &amp; site</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/money-guard.png" alt="4-Lock Payment Verification Guard" />
+      <br /><sub><strong>4-Lock Payment Guard</strong> — Live duplicate-UTR block &amp; 3-way match status</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/site-gate-audit.png" alt="Site Gate QR Link and Audit Trail" />
+      <br /><sub><strong>Site Gate Link &amp; Audit Trail</strong> — Zero-login QR access &amp; immutable log</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## How It Works
 
 ```mermaid

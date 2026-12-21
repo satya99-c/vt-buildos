@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Sun, Moon } from 'lucide-react';
 import { useFieldOps, fieldOpsActions, ApprovalItem } from '../lib/fieldOpsStore';
 import { AdminAccessPanel } from './AdminAccessPanel';
+import { WhatsAppFlexibleDrawer } from './WhatsAppFlexibleDrawer';
 
 interface AdminCommandViewProps {
   theme: 'dark' | 'light';
@@ -29,6 +30,7 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
 }) => {
   const ops = useFieldOps();
   const [section, setSection] = useState<'approvals' | 'access'>('approvals');
+  const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [filter, setFilter] = useState<'pending' | 'all' | 'urgent'>('pending');
   const [noteById, setNoteById] = useState<Record<string, string>>({});
   const [lightbox, setLightbox] = useState<ApprovalItem | null>(null);
@@ -96,6 +98,14 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
           </div>
 
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowWhatsApp(true)}
+              className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap"
+              style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
+            >
+              WhatsApp
+            </button>
             <button
               type="button"
               onClick={onOpenFieldStudio}
@@ -528,6 +538,11 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
           </div>
         </div>
       )}
+      <WhatsAppFlexibleDrawer
+        isOpen={showWhatsApp}
+        onClose={() => setShowWhatsApp(false)}
+        actorLabel="Owner / Admin"
+      />
     </div>
   );
 };

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Sun, Moon } from 'lucide-react';
 import { useFieldOps, fieldOpsActions, ApprovalItem } from '../lib/fieldOpsStore';
 import { AdminAccessPanel } from './AdminAccessPanel';
+import { SimpleMoneyBoard } from './SimpleMoneyBoard';
+import { AdminOpsHealthBar } from './AdminOpsHealthBar';
 import { WhatsAppFlexibleDrawer } from './WhatsAppFlexibleDrawer';
 
 interface AdminCommandViewProps {
@@ -29,7 +31,7 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
   onSwitchRole,
 }) => {
   const ops = useFieldOps();
-  const [section, setSection] = useState<'approvals' | 'access'>('approvals');
+  const [section, setSection] = useState<'approvals' | 'money' | 'access'>('approvals');
   const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [filter, setFilter] = useState<'pending' | 'all' | 'urgent'>('pending');
   const [noteById, setNoteById] = useState<Record<string, string>>({});
@@ -214,9 +216,12 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
           </div>
         </section>
 
+        {/* System Health Strip (Issue #18) */}
+        <AdminOpsHealthBar />
+
         {/* Command Section Switcher */}
         <div
-          className="inline-flex rounded-xl p-1 text-xs font-semibold"
+          className="inline-flex flex-wrap rounded-xl p-1 text-xs font-semibold"
           style={{ backgroundColor: 'var(--vt-surface)', border: '1px solid var(--vt-border)' }}
         >
           <button
@@ -230,6 +235,18 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
             }
           >
             Approvals Inbox ({pendingApprovals.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSection('money')}
+            className="vt-tactile px-4 py-2 rounded-lg cursor-pointer"
+            style={
+              section === 'money'
+                ? { backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }
+                : { color: 'var(--vt-muted)' }
+            }
+          >
+            Money &amp; Claims
           </button>
           <button
             type="button"
@@ -247,6 +264,8 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
 
         {section === 'access' ? (
           <AdminAccessPanel />
+        ) : section === 'money' ? (
+          <SimpleMoneyBoard />
         ) : (
         /* Main 2-Column Workspace: Approvals Inbox + Site Gate QR & Audit */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

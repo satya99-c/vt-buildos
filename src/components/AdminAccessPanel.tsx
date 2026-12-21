@@ -21,10 +21,15 @@ export const AdminAccessPanel: React.FC = () => {
   const [site, setSite] = useState(ops.siteName);
   const [lang, setLang] = useState<'en' | 'te' | 'hi'>('te');
   const [contact, setContact] = useState('');
+  const [formError, setFormError] = useState('');
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim()) {
+      setFormError('Enter a name to add a team member.');
+      return;
+    }
+    setFormError('');
     fieldOpsActions.addTeamMember({
       name: name.trim(),
       role,
@@ -47,7 +52,7 @@ export const AdminAccessPanel: React.FC = () => {
           Access Matrix
         </h2>
         <p className="text-xs mt-1" style={{ color: 'var(--vt-muted)' }}>
-          Assign roles, sites, default language, and Easy Mode per person. Enforce access server-side with Supabase RLS (see BEST_PRACTICES.md §6).
+          Assign roles, sites, default language, and Easy Mode per person. Access is enforced server-side via Postgres Row-Level Security.
         </p>
       </div>
 
@@ -83,23 +88,36 @@ export const AdminAccessPanel: React.FC = () => {
           className="lg:col-span-3 min-h-[42px] rounded-xl px-3 text-xs focus:outline-none border"
           style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
         />
+        <input
+          type="text"
+          value={contact}
+          onChange={(e) => setContact(e.target.value)}
+          placeholder="Phone (optional)"
+          className="lg:col-span-2 min-h-[42px] rounded-xl px-3 text-xs vt-num focus:outline-none border"
+          style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
+        />
         <select
           value={lang}
           onChange={(e) => setLang(e.target.value as 'en' | 'te' | 'hi')}
-          className="lg:col-span-2 min-h-[42px] rounded-xl px-3 text-xs focus:outline-none border cursor-pointer"
+          className="lg:col-span-1 min-h-[42px] rounded-xl px-2 text-xs focus:outline-none border cursor-pointer"
           style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
         >
           <option value="te">తెలుగు</option>
           <option value="hi">हिन्दी</option>
-          <option value="en">English</option>
+          <option value="en">EN</option>
         </select>
         <button
           type="submit"
-          className="sm:col-span-2 lg:col-span-2 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer vt-tactile"
+          className="sm:col-span-2 lg:col-span-1 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer vt-tactile"
           style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }}
         >
           + Add
         </button>
+        {formError && (
+          <div className="sm:col-span-2 lg:col-span-12 text-xs font-semibold" style={{ color: 'var(--vt-danger)' }}>
+            {formError}
+          </div>
+        )}
       </form>
 
       {/* Directory */}

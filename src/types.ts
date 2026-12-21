@@ -81,27 +81,39 @@ export interface InventoryItem {
 
 export interface PurchaseOrder {
   id: string;
-  poNumber: string;
+  poNumber?: string;
   supplier: string;
-  item: string;
-  quantity: number;
-  unit: string;
-  amount: number;
-  orderDate: string;
-  deliveryDate: string;
-  status: 'Draft' | 'Requested' | 'Approved' | 'Dispatched' | 'Delivered' | 'Paid';
-  paymentDue: string;
+  item?: string;
+  quantity?: number;
+  unit?: string;
+  amount?: number;
+  totalAmount?: number;
+  projectName?: string;
+  category?: string;
+  date?: string;
+  orderDate?: string;
+  deliveryDate?: string;
+  status: 'Draft' | 'Requested' | 'Pending Approval' | 'Approved' | 'Dispatched' | 'In Transit' | 'Delivered' | 'Paid';
+  paymentDue?: string;
+  paymentStatus?: string;
 }
 
 export interface JournalEntry {
   id: string;
   date: string;
-  reference: string;
-  account: string;
+  reference?: string;
+  referenceNo?: string;
+  type?: string;
+  account?: string;
+  debitAccount?: string;
+  creditAccount?: string;
   description: string;
-  debit: number;
-  credit: number;
-  project: string;
+  debit?: number;
+  credit?: number;
+  amount?: number;
+  project?: string;
+  postedBy?: string;
+  status?: string;
 }
 
 export interface BOQCalculationItem {

@@ -489,7 +489,7 @@ export const UserShell: React.FC<UserShellProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             <div
               className="inline-flex items-center rounded-xl p-1 text-xs font-medium"
               style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)' }}
@@ -581,11 +581,11 @@ export const UserShell: React.FC<UserShellProps> = ({
         >
           {(
             [
-              { id: 'overview', label: 'Overview' },
-              { id: 'crew', label: 'Crew' },
-              { id: 'materials', label: 'Materials' },
-              { id: 'deliveries', label: 'Deliveries' },
-              { id: 'tasks', label: 'My Work' },
+              { id: 'overview', en: 'Overview', te: 'సారాంశం', hi: 'सारांश' },
+              { id: 'crew', en: 'Crew', te: 'సిబ్బంది', hi: 'टीम' },
+              { id: 'materials', en: 'Materials', te: 'సామగ్రి', hi: 'सामग्री' },
+              { id: 'deliveries', en: 'Deliveries', te: 'డెలివరీలు', hi: 'डिलीवरी' },
+              { id: 'tasks', en: 'My Work', te: 'నా పనులు', hi: 'मेरे काम' },
             ] as const
           ).map((tab) => {
             const active = fieldSection === tab.id;
@@ -603,7 +603,7 @@ export const UserShell: React.FC<UserShellProps> = ({
                     : { color: 'var(--vt-muted)' }
                 }
               >
-                {tab.label}
+                {tab[lang]}
               </button>
             );
           })}

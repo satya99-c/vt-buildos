@@ -62,7 +62,7 @@ export const HomeownerPortalAtelier: React.FC<HomeownerPortalAtelierProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-xl p-1 text-xs font-medium" style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)' }}>
               {(['en', 'te', 'hi'] as FieldLang[]).map((code) => (
                 <button
@@ -165,18 +165,18 @@ export const HomeownerPortalAtelier: React.FC<HomeownerPortalAtelierProps> = ({
                 style={{ width: `${pct}%`, backgroundColor: 'var(--vt-accent)' }}
               />
             </div>
-            <div className="grid grid-cols-5 gap-2 pt-2 text-center">
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 sm:gap-2 pt-2 text-left sm:text-center">
               {STAGES.map((stage, i) => (
-                <div key={stage.en} className="space-y-2">
+                <div key={stage.en} className="flex sm:flex-col items-center gap-3 sm:gap-2">
                   <div
-                    className="w-3 h-3 rounded-full mx-auto"
+                    className="w-3 h-3 rounded-full shrink-0 sm:mx-auto"
                     style={{
                       backgroundColor:
                         i < 2 ? 'var(--vt-accent)' : i === 2 ? 'var(--vt-warn)' : 'var(--vt-border-strong)',
                     }}
                   />
                   <div
-                    className="text-xs"
+                    className="text-xs leading-tight"
                     style={{ color: i <= 2 ? 'var(--vt-ink)' : 'var(--vt-muted)', fontWeight: i <= 2 ? 600 : 400 }}
                   >
                     {stage[lang]}

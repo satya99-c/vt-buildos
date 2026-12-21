@@ -21,6 +21,9 @@ import { AICopilotDrawer } from './components/AICopilotDrawer';
 import { QuickCreateModal } from './components/QuickCreateModal';
 import { SupabaseModal } from './components/SupabaseModal';
 import { ConstructionSplashScreen } from './components/ConstructionSplashScreen';
+import { SimpleLoginView } from './components/SimpleLoginView';
+import { UserShell } from './components/UserShell';
+import { FieldLang } from './components/VoiceAperture';
 import { organizations, initialProjects, demoProjects } from './data/mockData';
 import { Organization, TenantId, UserProfile, UserRole, Project } from './types';
 import { dbFetchProjects } from './lib/supabase';
@@ -46,6 +49,48 @@ export const App: React.FC = () => {
       return 'light';
     }
   });
+
+  // Workspace mode: 'landing' (Atelier Role Picker), 'user' (Field Studio), 'admin' (Full Command ERP)
+  const [workspaceMode, setWorkspaceMode] = useState<'landing' | 'user' | 'admin'>(() => {
+    try {
+      const saved = localStorage.getItem('vt_workspace_mode');
+      return saved === 'user' || saved === 'admin' ? saved : 'landing';
+    } catch {
+      return 'landing';
+    }
+  });
+
+  const [fieldLang, setFieldLang] = useState<FieldLang>(() => {
+    try {
+      const saved = localStorage.getItem('vt_field_lang');
+      return saved === 'te' || saved === 'hi' ? saved : 'en';
+    } catch {
+      return 'en';
+    }
+  });
+
+  const handleSetWorkspaceMode = (next: 'landing' | 'user' | 'admin') => {
+    setWorkspaceMode(next);
+    try {
+      localStorage.setItem('vt_workspace_mode', next);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSelectFieldLang = (next: FieldLang) => {
+    setFieldLang(next);
+    try {
+      localStorage.setItem('vt_field_lang', next);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handlePickWorkspaceRole = (role: UserRole, shell: 'user' | 'admin') => {
+    setCurrentRole(role);
+    handleSetWorkspaceMode(shell);
+  };
 
   const handleToggleTheme = () => {
     setTheme((prev) => {
@@ -122,6 +167,36 @@ export const App: React.FC = () => {
   const handleAddProject = (p: Project) => {
     setProjects([p, ...projects]);
   };
+
+  if (workspaceMode === 'landing') {
+    return (
+      <SimpleLoginView
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        lang={fieldLang}
+        onSelectLang={handleSelectFieldLang}
+        onPickRole={handlePickWorkspaceRole}
+      />
+    );
+  }
+
+  if (workspaceMode === 'user') {
+    return (
+      <UserShell
+        role={currentRole}
+        project={projects[0] || demoProjects[0]}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        lang={fieldLang}
+        onSelectLang={handleSelectFieldLang}
+        onSwitchRole={() => handleSetWorkspaceMode('landing')}
+        onOpenAdmin={() => {
+          setCurrentRole('Owner');
+          handleSetWorkspaceMode('admin');
+        }}
+      />
+    );
+  }
 
   return (
     <div
@@ -269,6 +344,24 @@ export const App: React.FC = () => {
 
       {/* Animated Construction Intro Splash Screen (Click anywhere to enter) */}
       {showSplash && <ConstructionSplashScreen onEnter={() => setShowSplash(false)} />}
+
+      {/* Discrete Atelier Workspace Switcher back to Field Studio / Role Picker */}
+      <button
+        type="button"
+        onClick={() => handleSetWorkspaceMode('user')}
+        className="fixed bottom-5 right-5 z-40 vt-tactile vt-accent-btn px-4 py-2.5 rounded-full text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-2 border"
+        style={{
+          backgroundColor: 'var(--vt-accent)',
+          color: 'var(--vt-accent-ink)',
+          borderColor: 'var(--vt-border-strong)',
+        }}
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M5 20a7 7 0 0 1 14 0" />
+        </svg>
+        <span>Field Studio</span>
+      </button>
     </div>
   );
 };

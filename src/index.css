@@ -778,3 +778,178 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
+/* =====================================================================
+   VT BuildOS — Atelier Luxury Design System Tokens (Issue #13)
+   Semantic tokens supporting Paper & Pine (Light) & Obsidian (Dark)
+   ===================================================================== */
+:root,
+[data-theme="dark"],
+.dark-theme {
+  --vt-bg: #050505;
+  --vt-surface: #0e0e0e;
+  --vt-surface-soft: #151515;
+  --vt-ink: #f5f3ef;
+  --vt-muted: #9a968e;
+  --vt-border: rgba(245, 243, 239, 0.11);
+  --vt-border-strong: rgba(245, 243, 239, 0.28);
+  --vt-accent: #f5f3ef;
+  --vt-accent-ink: #090909;
+  --vt-ok: #5bb98c;
+  --vt-warn: #d8a657;
+  --vt-danger: #d96b63;
+  --vt-grid: rgba(245, 243, 239, 0.04);
+  --vt-shadow: 0 24px 56px -28px rgba(0, 0, 0, 0.75);
+}
+
+[data-theme="light"],
+.light-theme {
+  --vt-bg: #f8f5ef;
+  --vt-surface: #ffffff;
+  --vt-surface-soft: #f2ede3;
+  --vt-ink: #16302b;
+  --vt-muted: #5c6b66;
+  --vt-border: rgba(22, 48, 43, 0.11);
+  --vt-border-strong: rgba(22, 48, 43, 0.3);
+  --vt-accent: #16302b;
+  --vt-accent-ink: #fcfaf6;
+  --vt-ok: #1d6f52;
+  --vt-warn: #9a6b1f;
+  --vt-danger: #a6342c;
+  --vt-grid: rgba(22, 48, 43, 0.045);
+  --vt-shadow: 0 24px 50px -28px rgba(22, 48, 43, 0.16);
+}
+
+.vt-display {
+  font-family: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  letter-spacing: -0.025em;
+}
+
+.vt-num {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.vt-arch-grid {
+  background-color: var(--vt-bg);
+  color: var(--vt-ink);
+  background-image:
+    linear-gradient(to right, var(--vt-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--vt-grid) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.vt-surface {
+  background-color: var(--vt-surface);
+  border: 1px solid var(--vt-border);
+  box-shadow: var(--vt-shadow);
+}
+
+.vt-tile {
+  background-color: var(--vt-surface);
+  border: 1px solid var(--vt-border);
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.22s ease,
+              box-shadow 0.24s ease,
+              background-color 0.22s ease;
+}
+
+.vt-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--vt-border-strong);
+  box-shadow: var(--vt-shadow);
+}
+
+.vt-tile:active {
+  transform: scale(0.985);
+}
+
+.vt-tactile {
+  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 0.18s ease,
+              border-color 0.18s ease,
+              color 0.18s ease;
+}
+
+.vt-tactile:active {
+  transform: scale(0.96);
+}
+
+/* Architectural material surface micro-textures */
+.vt-tex-masonry {
+  background-image:
+    linear-gradient(to bottom, var(--vt-grid) 1px, transparent 1px),
+    linear-gradient(to right, var(--vt-grid) 1px, transparent 1px);
+  background-size: 100% 12px, 24px 12px;
+}
+
+.vt-tex-steel {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 6px,
+    var(--vt-grid) 6px,
+    var(--vt-grid) 7px
+  );
+}
+
+.vt-tex-sand {
+  background-image: radial-gradient(var(--vt-border) 1px, transparent 1px);
+  background-size: 9px 9px;
+}
+
+.vt-tex-cement {
+  background-image: linear-gradient(180deg, var(--vt-grid) 0%, transparent 100%);
+}
+
+/* Precision Acoustic Voice Aperture Animations */
+@keyframes vtApertureSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes vtApertureBreathe {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.14); opacity: 0.12; }
+}
+
+@keyframes vtEqBar {
+  0%, 100% { transform: scaleY(0.28); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes vtReveal {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.vt-ring-spin {
+  animation: vtApertureSpin 18s linear infinite;
+}
+
+.vt-ring-spin-fast {
+  animation: vtApertureSpin 3.6s linear infinite;
+}
+
+.vt-aperture-pulse {
+  animation: vtApertureBreathe 1.5s ease-in-out infinite;
+}
+
+.vt-eq-bar {
+  transform-origin: center;
+  animation: vtEqBar 0.72s ease-in-out infinite;
+}
+
+.vt-reveal {
+  animation: vtReveal 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Ensure light-theme overrides don't crush explicit Atelier tokens */
+.light-theme .vt-accent-btn,
+[data-theme="light"] .vt-accent-btn {
+  background-color: var(--vt-accent) !important;
+  color: var(--vt-accent-ink) !important;
+  border-color: var(--vt-accent) !important;
+}
+
+

@@ -1,8 +1,28 @@
 import { useSyncExternalStore } from 'react';
-import { WorkerAttendance, InventoryItem } from '../types';
+import { WorkerAttendance, InventoryItem, UserRole } from '../types';
 import { demoWorkers, demoInventory } from '../data/mockData';
 
 export type ApprovalKind = 'Safety' | 'Delivery' | 'Material' | 'Photo' | 'Attendance' | 'Voice';
+
+export interface FieldTask {
+  id: string;
+  title: string;
+  block: string;
+  bucket: 'today' | 'upcoming' | 'done';
+  done: boolean;
+  photoDataUrl?: string;
+}
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  role: UserRole;
+  site: string;
+  lang: 'en' | 'te' | 'hi';
+  easyMode: boolean;
+  active: boolean;
+  contact: string;
+}
 
 export interface ApprovalItem {
   id: string;
@@ -36,6 +56,8 @@ export interface FieldOpsState {
   approvals: ApprovalItem[];
   auditLog: AuditEntry[];
   photoCount: number;
+  tasks: FieldTask[];
+  team: TeamMember[];
 }
 
 const STORAGE_KEY = 'vt_field_ops_v1';
@@ -95,6 +117,19 @@ const buildDefaultState = (): FieldOpsState => ({
     },
   ],
   photoCount: 0,
+  tasks: [
+    { id: 'tsk-1', title: '2nd floor column curing & water check', block: 'Block B', bucket: 'today', done: false },
+    { id: 'tsk-2', title: 'Inspect stairwell rebar tie spacing', block: 'Block A', bucket: 'today', done: false },
+    { id: 'tsk-3', title: 'Slab shuttering leveling verification', block: 'Block B', bucket: 'upcoming', done: false },
+    { id: 'tsk-4', title: 'Foundation concrete pour & slump sign-off', block: 'Block A', bucket: 'done', done: true },
+  ],
+  team: [
+    { id: 'tm-1', name: 'Raju Narayana', role: 'Supervisor', site: 'VT Grandeur Luxury Towers', lang: 'te', easyMode: true, active: true, contact: '+91 98480 11223' },
+    { id: 'tm-2', name: 'Lakshmi Devi', role: 'Storekeeper', site: 'VT Grandeur Luxury Towers', lang: 'te', easyMode: true, active: true, contact: '+91 98480 33114' },
+    { id: 'tm-3', name: 'Ananya Rao', role: 'Customer', site: 'VT Lakefront Smart Villas', lang: 'en', easyMode: true, active: true, contact: '+91 98480 77889' },
+    { id: 'tm-4', name: 'Suresh Sharma', role: 'Project Manager', site: 'All 3 Active Sites', lang: 'en', easyMode: false, active: true, contact: '+91 98480 55442' },
+    { id: 'tm-5', name: 'Kiran Steel Co.', role: 'Supplier', site: 'VT Horizon Commercial Hub', lang: 'hi', easyMode: true, active: true, contact: '+91 98480 66221' },
+  ],
 });
 
 function loadState(): FieldOpsState {
@@ -293,6 +328,100 @@ export const fieldOpsActions = {
         ),
         ...state.auditLog,
       ].slice(0, 60),
+    };
+    emit();
+  },
+
+  toggleTask(taskId: string, actor = 'Supervisor') {
+    const target = state.tasks.find((t) => t.id === taskId);
+    if (!target) return;
+    const nextDone = !target.done;
+    state = {
+      ...state,
+      tasks: state.tasks.map((t) =>
+        t.id === taskId ? { ...t, done: nextDone, bucket: nextDone ? 'done' : 'today' } : t
+      ),
+      auditLog: [
+        makeAudit(actor, `${nextDone ? 'Completed' : 'Reopened'} task "${target.title}"`, 'Attendance'),
+        ...state.auditLog,
+      ].slice(0, 60),
+    };
+    emit();
+  },
+
+  attachTaskPhoto(taskId: string, photoDataUrl: string, gpsLabel: string, actor = 'Supervisor') {
+    const target = state.tasks.find((t) => t.id === taskId);
+    if (!target) return;
+    state = {
+      ...state,
+      photoCount: state.photoCount + 1,
+      tasks: state.tasks.map((t) => (t.id === taskId ? { ...t, photoDataUrl } : t)),
+      approvals: [
+        {
+          id: `apr-${Date.now()}`,
+          kind: 'Photo',
+          title: `Task proof: ${target.title}`,
+          detail: `Stamped proof attached for ${target.block} · ${gpsLabel}`,
+          from: `${actor} · Work Checklist`,
+          site: state.siteName,
+          createdAt: new Date().toISOString(),
+          urgent: false,
+          status: 'pending',
+          photoDataUrl,
+          gpsLabel,
+        },
+        ...state.approvals,
+      ].slice(0, 50),
+      auditLog: [makeAudit(actor, `Attached proof photo to "${target.title}"`, 'Photo'), ...state.auditLog].slice(0, 60),
+    };
+    emit();
+  },
+
+  toggleTeamEasyMode(memberId: string) {
+    const target = state.team.find((m) => m.id === memberId);
+    if (!target) return;
+    const next = !target.easyMode;
+    state = {
+      ...state,
+      team: state.team.map((m) => (m.id === memberId ? { ...m, easyMode: next } : m)),
+      auditLog: [makeAudit('Owner / Admin', `Set Easy Mode ${next ? 'ON' : 'OFF'} for ${target.name}`, 'System'), ...state.auditLog].slice(0, 60),
+    };
+    emit();
+  },
+
+  setTeamMemberLang(memberId: string, lang: 'en' | 'te' | 'hi') {
+    const target = state.team.find((m) => m.id === memberId);
+    if (!target) return;
+    state = {
+      ...state,
+      team: state.team.map((m) => (m.id === memberId ? { ...m, lang } : m)),
+      auditLog: [makeAudit('Owner / Admin', `Changed ${target.name} default language to ${lang.toUpperCase()}`, 'System'), ...state.auditLog].slice(0, 60),
+    };
+    emit();
+  },
+
+  toggleTeamActive(memberId: string) {
+    const target = state.team.find((m) => m.id === memberId);
+    if (!target) return;
+    const next = !target.active;
+    state = {
+      ...state,
+      team: state.team.map((m) => (m.id === memberId ? { ...m, active: next } : m)),
+      auditLog: [makeAudit('Owner / Admin', `${next ? 'Activated' : 'Suspended'} ${target.name}`, 'System'), ...state.auditLog].slice(0, 60),
+    };
+    emit();
+  },
+
+  addTeamMember(member: Omit<TeamMember, 'id' | 'active'>) {
+    const newMember: TeamMember = {
+      ...member,
+      id: `tm-${Date.now()}`,
+      active: true,
+    };
+    state = {
+      ...state,
+      team: [newMember, ...state.team],
+      auditLog: [makeAudit('Owner / Admin', `Added ${member.name} (${member.role}) to ${member.site}`, 'System'), ...state.auditLog].slice(0, 60),
     };
     emit();
   },

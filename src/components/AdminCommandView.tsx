@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Sun, Moon } from 'lucide-react';
 import { useFieldOps, fieldOpsActions, ApprovalItem } from '../lib/fieldOpsStore';
+import { AdminAccessPanel } from './AdminAccessPanel';
 
 interface AdminCommandViewProps {
   theme: 'dark' | 'light';
@@ -27,6 +28,7 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
   onSwitchRole,
 }) => {
   const ops = useFieldOps();
+  const [section, setSection] = useState<'approvals' | 'access'>('approvals');
   const [filter, setFilter] = useState<'pending' | 'all' | 'urgent'>('pending');
   const [noteById, setNoteById] = useState<Record<string, string>>({});
   const [lightbox, setLightbox] = useState<ApprovalItem | null>(null);
@@ -202,7 +204,41 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
           </div>
         </section>
 
-        {/* Main 2-Column Workspace: Approvals Inbox + Site Gate QR & Audit */}
+        {/* Command Section Switcher */}
+        <div
+          className="inline-flex rounded-xl p-1 text-xs font-semibold"
+          style={{ backgroundColor: 'var(--vt-surface)', border: '1px solid var(--vt-border)' }}
+        >
+          <button
+            type="button"
+            onClick={() => setSection('approvals')}
+            className="vt-tactile px-4 py-2 rounded-lg cursor-pointer"
+            style={
+              section === 'approvals'
+                ? { backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }
+                : { color: 'var(--vt-muted)' }
+            }
+          >
+            Approvals Inbox ({pendingApprovals.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSection('access')}
+            className="vt-tactile px-4 py-2 rounded-lg cursor-pointer"
+            style={
+              section === 'access'
+                ? { backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }
+                : { color: 'var(--vt-muted)' }
+            }
+          >
+            Access Matrix ({ops.team.length})
+          </button>
+        </div>
+
+        {section === 'access' ? (
+          <AdminAccessPanel />
+        ) : (
+        /* Main 2-Column Workspace: Approvals Inbox + Site Gate QR & Audit */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Unified Approvals Inbox */}
           <section className="lg:col-span-8 vt-surface rounded-3xl p-6 space-y-5">
@@ -457,6 +493,7 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
             </section>
           </aside>
         </div>
+        )}
       </div>
 
       {/* Stamped Proof Photo Lightbox */}

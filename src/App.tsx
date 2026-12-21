@@ -24,6 +24,7 @@ import { ConstructionSplashScreen } from './components/ConstructionSplashScreen'
 import { SimpleLoginView } from './components/SimpleLoginView';
 import { UserShell } from './components/UserShell';
 import { AdminCommandView } from './components/AdminCommandView';
+import { HomeownerPortalAtelier } from './components/HomeownerPortalAtelier';
 import { FieldLang } from './components/VoiceAperture';
 import { fieldOpsActions } from './lib/fieldOpsStore';
 import { organizations, initialProjects, demoProjects } from './data/mockData';
@@ -202,6 +203,21 @@ export const App: React.FC = () => {
   }
 
   if (workspaceMode === 'user') {
+    if (currentRole === 'Customer') {
+      return (
+        <HomeownerPortalAtelier
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          lang={fieldLang}
+          onSelectLang={handleSelectFieldLang}
+          onSwitchRole={() => handleSetWorkspaceMode('landing')}
+          onOpenAdmin={() => {
+            setCurrentRole('Owner');
+            handleSetWorkspaceMode('command');
+          }}
+        />
+      );
+    }
     return (
       <UserShell
         role={currentRole}

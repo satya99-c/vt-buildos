@@ -23,7 +23,9 @@ import { SupabaseModal } from './components/SupabaseModal';
 import { ConstructionSplashScreen } from './components/ConstructionSplashScreen';
 import { SimpleLoginView } from './components/SimpleLoginView';
 import { UserShell } from './components/UserShell';
+import { AdminCommandView } from './components/AdminCommandView';
 import { FieldLang } from './components/VoiceAperture';
+import { fieldOpsActions } from './lib/fieldOpsStore';
 import { organizations, initialProjects, demoProjects } from './data/mockData';
 import { Organization, TenantId, UserProfile, UserRole, Project } from './types';
 import { dbFetchProjects } from './lib/supabase';
@@ -50,11 +52,14 @@ export const App: React.FC = () => {
     }
   });
 
-  // Workspace mode: 'landing' (Atelier Role Picker), 'user' (Field Studio), 'admin' (Full Command ERP)
-  const [workspaceMode, setWorkspaceMode] = useState<'landing' | 'user' | 'admin'>(() => {
+  // Workspace mode: 'landing' (Role Picker), 'user' (Field Studio), 'command' (7 AM Brief & Approvals), 'admin' (Full 15-Module ERP)
+  const [workspaceMode, setWorkspaceMode] = useState<'landing' | 'user' | 'command' | 'admin'>(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      const urlMode = params.get('mode');
+      if (urlMode === 'user' || urlMode === 'command' || urlMode === 'admin') return urlMode;
       const saved = localStorage.getItem('vt_workspace_mode');
-      return saved === 'user' || saved === 'admin' ? saved : 'landing';
+      return saved === 'user' || saved === 'command' || saved === 'admin' ? saved : 'landing';
     } catch {
       return 'landing';
     }
@@ -62,6 +67,9 @@ export const App: React.FC = () => {
 
   const [fieldLang, setFieldLang] = useState<FieldLang>(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      const urlLang = params.get('lang');
+      if (urlLang === 'en' || urlLang === 'te' || urlLang === 'hi') return urlLang;
       const saved = localStorage.getItem('vt_field_lang');
       return saved === 'te' || saved === 'hi' ? saved : 'en';
     } catch {
@@ -69,7 +77,20 @@ export const App: React.FC = () => {
     }
   });
 
-  const handleSetWorkspaceMode = (next: 'landing' | 'user' | 'admin') => {
+  // Apply Site Gate QR query params (?role=Supervisor&site=...) on first load
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlSite = params.get('site');
+      const urlRole = params.get('role') as UserRole | null;
+      if (urlSite) fieldOpsActions.setSiteName(urlSite);
+      if (urlRole) setCurrentRole(urlRole);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleSetWorkspaceMode = (next: 'landing' | 'user' | 'command' | 'admin') => {
     setWorkspaceMode(next);
     try {
       localStorage.setItem('vt_workspace_mode', next);
@@ -89,7 +110,7 @@ export const App: React.FC = () => {
 
   const handlePickWorkspaceRole = (role: UserRole, shell: 'user' | 'admin') => {
     setCurrentRole(role);
-    handleSetWorkspaceMode(shell);
+    handleSetWorkspaceMode(shell === 'admin' ? 'command' : 'user');
   };
 
   const handleToggleTheme = () => {
@@ -192,8 +213,20 @@ export const App: React.FC = () => {
         onSwitchRole={() => handleSetWorkspaceMode('landing')}
         onOpenAdmin={() => {
           setCurrentRole('Owner');
-          handleSetWorkspaceMode('admin');
+          handleSetWorkspaceMode('command');
         }}
+      />
+    );
+  }
+
+  if (workspaceMode === 'command') {
+    return (
+      <AdminCommandView
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        onOpenFieldStudio={() => handleSetWorkspaceMode('user')}
+        onOpenFullErp={() => handleSetWorkspaceMode('admin')}
+        onSwitchRole={() => handleSetWorkspaceMode('landing')}
       />
     );
   }
@@ -345,23 +378,37 @@ export const App: React.FC = () => {
       {/* Animated Construction Intro Splash Screen (Click anywhere to enter) */}
       {showSplash && <ConstructionSplashScreen onEnter={() => setShowSplash(false)} />}
 
-      {/* Discrete Atelier Workspace Switcher back to Field Studio / Role Picker */}
-      <button
-        type="button"
-        onClick={() => handleSetWorkspaceMode('user')}
-        className="fixed bottom-5 right-5 z-40 vt-tactile vt-accent-btn px-4 py-2.5 rounded-full text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-2 border"
-        style={{
-          backgroundColor: 'var(--vt-accent)',
-          color: 'var(--vt-accent-ink)',
-          borderColor: 'var(--vt-border-strong)',
-        }}
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-          <circle cx="12" cy="8" r="4" />
-          <path d="M5 20a7 7 0 0 1 14 0" />
-        </svg>
-        <span>Field Studio</span>
-      </button>
+      {/* Discrete Atelier Workspace Switchers back to Command Inbox / Field Studio */}
+      <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => handleSetWorkspaceMode('command')}
+          className="vt-tactile px-4 py-2.5 rounded-full text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-2 border"
+          style={{
+            backgroundColor: 'var(--vt-surface)',
+            color: 'var(--vt-ink)',
+            borderColor: 'var(--vt-border-strong)',
+          }}
+        >
+          <span>Command Brief</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleSetWorkspaceMode('user')}
+          className="vt-tactile vt-accent-btn px-4 py-2.5 rounded-full text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-2 border"
+          style={{
+            backgroundColor: 'var(--vt-accent)',
+            color: 'var(--vt-accent-ink)',
+            borderColor: 'var(--vt-border-strong)',
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M5 20a7 7 0 0 1 14 0" />
+          </svg>
+          <span>Field Studio</span>
+        </button>
+      </div>
     </div>
   );
 };

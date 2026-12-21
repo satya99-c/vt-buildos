@@ -57,6 +57,7 @@ interface VoiceApertureProps {
   retryText: string;
   sampleTranscript: string;
   helperText: string;
+  previewIntent?: (transcript: string) => string;
   onConfirm: (transcript: string) => void;
 }
 
@@ -68,6 +69,7 @@ export const VoiceAperture: React.FC<VoiceApertureProps> = ({
   retryText,
   sampleTranscript,
   helperText,
+  previewIntent,
   onConfirm,
 }) => {
   const [status, setStatus] = useState<'idle' | 'listening' | 'captured' | 'error'>('idle');
@@ -262,20 +264,31 @@ export const VoiceAperture: React.FC<VoiceApertureProps> = ({
             border: '1px solid var(--vt-border)',
           }}
         >
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-medium leading-snug" style={{ color: 'var(--vt-ink)' }}>
-              {status === 'listening'
-                ? transcript || listeningText
-                : status === 'error'
-                ? sampleTranscript
-                : `“${transcript}”`}
-            </span>
-            <span
-              className="vt-num text-[11px] uppercase tracking-wider shrink-0"
-              style={{ color: status === 'error' ? 'var(--vt-warn)' : 'var(--vt-muted)' }}
-            >
-              {status === 'listening' ? 'Live' : status === 'error' ? 'Offline' : 'Captured'}
-            </span>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-medium leading-snug" style={{ color: 'var(--vt-ink)' }}>
+                {status === 'listening'
+                  ? transcript || listeningText
+                  : status === 'error'
+                  ? sampleTranscript
+                  : `“${transcript}”`}
+              </span>
+              <span
+                className="vt-num text-[11px] uppercase tracking-wider shrink-0"
+                style={{ color: status === 'error' ? 'var(--vt-warn)' : 'var(--vt-muted)' }}
+              >
+                {status === 'listening' ? 'Live' : status === 'error' ? 'Offline' : 'Captured'}
+              </span>
+            </div>
+            {(status === 'captured' || status === 'error') && previewIntent && (
+              <div
+                className="text-xs font-semibold px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5"
+                style={{ backgroundColor: 'var(--vt-surface)', border: '1px solid var(--vt-border)', color: 'var(--vt-ok)' }}
+              >
+                <span>→</span>
+                <span>{previewIntent(transcript.trim() || sampleTranscript)}</span>
+              </div>
+            )}
           </div>
 
           {(status === 'captured' || status === 'error') && (

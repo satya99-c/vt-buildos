@@ -1,8 +1,10 @@
 import React, { useState, useRef } from 'react';
 import { Sun, Moon } from 'lucide-react';
-import { UserRole, Project, WorkerAttendance, InventoryItem } from '../types';
-import { demoWorkers, demoInventory } from '../data/mockData';
+import { UserRole, Project, InventoryItem } from '../types';
 import { FieldLang, VoiceAperture, speakInLanguage } from './VoiceAperture';
+import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
+import { parseVoiceCommand } from '../lib/voiceRollParser';
+import { stampProofPhoto } from '../lib/proofStamper';
 
 interface UserShellProps {
   role: UserRole;
@@ -247,50 +249,131 @@ export const UserShell: React.FC<UserShellProps> = ({
 }) => {
   const c = COPY[lang];
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [workers, setWorkers] = useState<WorkerAttendance[]>(demoWorkers.slice(0, 4));
-  const [materials, setMaterials] = useState<InventoryItem[]>([
-    demoInventory[0], // Cement
-    demoInventory[1], // Steel 16mm
-    demoInventory[3], // River Sand
-    demoInventory[4], // Red Bricks
-  ].filter(Boolean));
+  const ops = useFieldOps();
+  const workers = ops.workers;
+  const materials = ops.materials;
+  const pendingCount = ops.approvals.filter((a) => a.status === 'pending').length;
+  const activeSiteName = ops.siteName || project?.name || 'VT Grandeur Luxury Towers';
   const [toast, setToast] = useState<string | null>(null);
-  const [photoCount, setPhotoCount] = useState(0);
+  const [stamping, setStamping] = useState(false);
   const [activeNav, setActiveNav] = useState('home');
 
   const notify = (message: string) => {
     setToast(message);
-    setTimeout(() => setToast((prev) => (prev === message ? null : prev)), 2600);
+    setTimeout(() => setToast((prev) => (prev === message ? null : prev)), 2800);
   };
 
   const setWorkerStatus = (id: string, status: 'P' | 'H' | 'A') => {
-    setWorkers((prev) =>
-      prev.map((w) => {
-        if (w.id !== id) return w;
-        const pay = status === 'P' ? w.dailyWage : status === 'H' ? Math.round(w.dailyWage / 2) : 0;
-        notify(`${w.name} · ${status === 'P' ? c.full : status === 'H' ? c.half : c.off}`);
-        return { ...w, status, toPayToday: pay };
-      })
-    );
+    const target = workers.find((w) => w.id === id);
+    fieldOpsActions.setWorkerStatus(id, status, `${role}`);
+    if (target) {
+      notify(`${target.name} · ${status === 'P' ? c.full : status === 'H' ? c.half : c.off}`);
+    }
+  };
+
+  const handleSameAsYesterday = () => {
+    fieldOpsActions.applySameAsYesterday(`${role}`);
+    notify(lang === 'te' ? 'నిన్నటి హాజరు నమోదైంది' : lang === 'hi' ? 'कल जैसी हाज़िरी लगी' : 'Applied same crew as yesterday');
+    speakInLanguage(lang === 'te' ? 'నిన్నటి హాజరు నమోదైంది' : lang === 'hi' ? 'कल जैसी हाज़िरी लग गई' : 'Same crew as yesterday applied', lang);
   };
 
   const stepMaterial = (id: string, delta: number) => {
-    setMaterials((prev) =>
-      prev.map((m) => {
-        if (m.id !== id) return m;
-        const nextStock = Math.max(0, m.closingStock + delta);
-        notify(`${m.name.split(' ')[0]} · ${nextStock}`);
-        return { ...m, closingStock: nextStock };
-      })
-    );
+    const target = materials.find((m) => m.id === id);
+    fieldOpsActions.stepMaterial(id, delta, `${role}`);
+    if (target) {
+      const next = Math.max(0, target.closingStock + delta);
+      notify(`${target.name.split(' ')[0]} · ${next}`);
+    }
+  };
+
+  const executeParsedVoice = (transcript: string) => {
+    const parsed = parseVoiceCommand(transcript, workers, materials);
+    if (parsed.type === 'crew-roll') {
+      fieldOpsActions.applyBulkWorkerStatuses(parsed.updates, parsed.summary, `${role} (Voice)`);
+      notify(`${parsed.summary} · synced to Command`);
+      speakInLanguage(parsed.summary, lang);
+      return;
+    }
+    if (parsed.type === 'material-step') {
+      fieldOpsActions.stepMaterial(parsed.materialId, parsed.delta, `${role} (Voice)`);
+      fieldOpsActions.submitApproval({
+        kind: 'Voice',
+        title: `Voice stock log: ${parsed.summary}`,
+        detail: `Spoken: “${transcript}”`,
+        from: `${role} · Voice Aperture`,
+      });
+      notify(`${parsed.summary} · synced to Command`);
+      speakInLanguage(`${parsed.summary}. ${c.savedToast}`, lang);
+      return;
+    }
+    if (parsed.type === 'safety-alert') {
+      fieldOpsActions.submitApproval({
+        kind: 'Safety',
+        title: `Voice safety alert: ${parsed.detail}`,
+        detail: `Flagged urgently from Field Studio voice dial.`,
+        from: `${role} · Voice Aperture`,
+        urgent: true,
+      });
+      notify(c.alertToast);
+      speakInLanguage(c.alertToast, lang);
+      return;
+    }
+    fieldOpsActions.submitApproval({
+      kind: 'Voice',
+      title: `Field voice note`,
+      detail: `“${parsed.detail}”`,
+      from: `${role} · Voice Aperture`,
+    });
+    notify(`${c.savedToast} · sent to Command`);
+    speakInLanguage(c.savedToast, lang);
   };
 
   const handleVoiceConfirm = (transcript: string) => {
-    setMaterials((prev) =>
-      prev.map((m, idx) => (idx === 0 ? { ...m, closingStock: m.closingStock + 10 } : m))
-    );
-    notify(`${c.savedToast} · ${transcript}`);
-    speakInLanguage(c.savedToast, lang);
+    executeParsedVoice(transcript);
+  };
+
+  const handleProofCapture = async (file: File) => {
+    setStamping(true);
+    try {
+      const stamped = await stampProofPhoto(file, activeSiteName);
+      fieldOpsActions.submitApproval({
+        kind: 'Photo',
+        title: `Verified proof photo (${stamped.sizeKb} KB)`,
+        detail: `Stamped ${stamped.stampedAt} · ${stamped.gpsLabel}`,
+        from: `${role} · Camera Proof`,
+        photoDataUrl: stamped.dataUrl,
+        gpsLabel: stamped.gpsLabel,
+      });
+      notify(`Stamped & sent · ${stamped.gpsLabel}`);
+      speakInLanguage(c.photoToast, lang);
+    } catch {
+      notify('Could not process photo');
+    } finally {
+      setStamping(false);
+    }
+  };
+
+  const handleSafetyAlert = () => {
+    fieldOpsActions.submitApproval({
+      kind: 'Safety',
+      title: 'Priority safety hazard flagged on site',
+      detail: 'One-tap alert sent from Field Studio. Follow up immediately.',
+      from: `${role} · Field Studio`,
+      urgent: true,
+    });
+    notify(c.alertToast);
+    speakInLanguage(c.alertToast, lang);
+  };
+
+  const handleRequestStock = () => {
+    fieldOpsActions.submitApproval({
+      kind: 'Material',
+      title: 'Request: 50 bags OPC 53 Cement needed',
+      detail: `Current reserve: ${cementStock} bags on site.`,
+      from: `${role} · Field Studio`,
+    });
+    notify(c.stockToast);
+    speakInLanguage(c.stockToast, lang);
   };
 
   const scrollToSection = (id: string) => {
@@ -316,9 +399,10 @@ export const UserShell: React.FC<UserShellProps> = ({
         capture="environment"
         className="hidden"
         onChange={(e) => {
-          if (e.target.files && e.target.files.length > 0) {
-            setPhotoCount((n) => n + 1);
-            notify(c.photoToast);
+          const file = e.target.files?.[0];
+          if (file) {
+            void handleProofCapture(file);
+            e.target.value = '';
           }
         }}
       />
@@ -361,7 +445,7 @@ export const UserShell: React.FC<UserShellProps> = ({
               </div>
               <div className="flex items-center gap-2 mt-1 text-xs truncate" style={{ color: 'var(--vt-muted)' }}>
                 <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: 'var(--vt-ok)' }} />
-                <span className="truncate">{project?.name || 'Skyline Villa · Hyderabad'}</span>
+                <span className="truncate">{activeSiteName}</span>
               </div>
             </div>
           </div>
@@ -420,10 +504,18 @@ export const UserShell: React.FC<UserShellProps> = ({
             <button
               type="button"
               onClick={onOpenAdmin}
-              className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer hidden sm:inline-flex items-center gap-1.5"
+              className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer hidden sm:inline-flex items-center gap-2 whitespace-nowrap"
               style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }}
             >
               <span>{c.commandBtn}</span>
+              {pendingCount > 0 && (
+                <span
+                  className="vt-num px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none"
+                  style={{ backgroundColor: 'var(--vt-danger)', color: '#ffffff' }}
+                >
+                  {pendingCount}
+                </span>
+              )}
             </button>
           </div>
         </header>
@@ -469,6 +561,29 @@ export const UserShell: React.FC<UserShellProps> = ({
             <p className="text-sm sm:text-base max-w-md leading-relaxed" style={{ color: 'var(--vt-muted)' }}>
               {c.voiceHint}
             </p>
+
+            {/* Quick 1-Tap Smart Voice Roll Examples */}
+            <div className="flex flex-wrap gap-2 pt-1">
+              {[
+                'All came except Raju half day',
+                '10 cement bags came',
+                'Loose wire danger 2nd floor',
+              ].map((phrase) => (
+                <button
+                  key={phrase}
+                  type="button"
+                  onClick={() => executeParsedVoice(phrase)}
+                  className="vt-tactile px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--vt-bg)',
+                    border: '1px solid var(--vt-border)',
+                    color: 'var(--vt-ink)',
+                  }}
+                >
+                  “{phrase}”
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="md:col-span-5">
@@ -480,6 +595,7 @@ export const UserShell: React.FC<UserShellProps> = ({
               retryText={c.retry}
               sampleTranscript={c.sampleTranscript}
               helperText={c.helper}
+              previewIntent={(tr) => parseVoiceCommand(tr, workers, materials).summary}
               onConfirm={handleVoiceConfirm}
             />
           </div>
@@ -549,7 +665,7 @@ export const UserShell: React.FC<UserShellProps> = ({
                 <circle cx="12" cy="13" r="3" />
               </svg>
               <span className="vt-num text-xs" style={{ color: 'var(--vt-muted)' }}>
-                {photoCount > 0 ? `${photoCount}` : lang === 'te' ? '1 ట్యాప్' : lang === 'hi' ? '1 टैप' : '01 Tap'}
+                {stamping ? 'Stamping…' : ops.photoCount > 0 ? `${ops.photoCount}` : lang === 'te' ? '1 ట్యాప్' : lang === 'hi' ? '1 टैप' : 'GPS Proof'}
               </span>
             </div>
             <div>
@@ -564,7 +680,7 @@ export const UserShell: React.FC<UserShellProps> = ({
 
           <button
             type="button"
-            onClick={() => notify(c.alertToast)}
+            onClick={handleSafetyAlert}
             className="vt-tile rounded-2xl p-5 min-h-[136px] flex flex-col justify-between text-left cursor-pointer"
             style={{ borderColor: 'var(--vt-danger)' }}
           >
@@ -597,7 +713,7 @@ export const UserShell: React.FC<UserShellProps> = ({
         {/* Daily Crew & Textured Material Steppers */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
           <section id="vt-section-crew" className="lg:col-span-6 vt-surface rounded-3xl p-6 space-y-5">
-            <div className="flex items-end justify-between border-b pb-4" style={{ borderColor: 'var(--vt-border)' }}>
+            <div className="flex flex-wrap items-end justify-between gap-3 border-b pb-4" style={{ borderColor: 'var(--vt-border)' }}>
               <div>
                 <div className="text-xs uppercase tracking-[0.16em]" style={{ color: 'var(--vt-muted)' }}>
                   {c.rosterEyebrow}
@@ -605,6 +721,18 @@ export const UserShell: React.FC<UserShellProps> = ({
                 <h2 className="vt-display text-2xl font-medium mt-1" style={{ color: 'var(--vt-ink)' }}>
                   {c.rosterTitle}
                 </h2>
+                <button
+                  type="button"
+                  onClick={handleSameAsYesterday}
+                  className="vt-tactile mt-2.5 min-h-[36px] px-3 rounded-lg text-[11px] font-semibold uppercase tracking-[0.1em] cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--vt-bg)',
+                    border: '1px solid var(--vt-border)',
+                    color: 'var(--vt-ink)',
+                  }}
+                >
+                  ↺ Same as Yesterday
+                </button>
               </div>
               <div className="text-right">
                 <div className="text-xs" style={{ color: 'var(--vt-muted)' }}>
@@ -719,7 +847,7 @@ export const UserShell: React.FC<UserShellProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => notify(c.stockToast)}
+                onClick={handleRequestStock}
                 className="vt-tactile min-h-[44px] px-4 rounded-xl text-xs font-semibold tracking-wide cursor-pointer flex items-center gap-1.5"
                 style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }}
               >

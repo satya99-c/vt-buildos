@@ -1,54 +1,31 @@
 import React, { useState } from 'react';
-import { PaymentClaim, validatePaymentClaim } from '../lib/paymentGuard';
-
-const SEED_UTRS = new Set<string>(['UTR9988776655', 'IMPS4411223344']);
-
-const SEED_CLAIMS: PaymentClaim[] = [
-  {
-    id: 'clm-1',
-    amount: 192500,
-    vendorOrPayee: 'UltraTech Cement Plant',
-    requestedBy: 'Lakshmi Devi',
-    approvedBy: 'Owner / Admin',
-    hasOrderRef: true,
-    hasStampedDeliveryProof: true,
-    utrNumber: 'UTR20261222001',
-    orderedQty: 500,
-    receivedQty: 500,
-  },
-  {
-    id: 'clm-2',
-    amount: 64500,
-    vendorOrPayee: 'Local Sand Contractor',
-    requestedBy: 'Raju Narayana',
-    hasOrderRef: false,
-    hasStampedDeliveryProof: false,
-    orderedQty: 10,
-    receivedQty: 8,
-  },
-  {
-    id: 'clm-3',
-    amount: 42000,
-    vendorOrPayee: 'Duplicate Slip Test',
-    requestedBy: 'Vendor Portal',
-    hasOrderRef: true,
-    hasStampedDeliveryProof: true,
-    utrNumber: 'UTR9988776655',
-  },
-];
+import { validatePaymentClaim } from '../lib/paymentGuard';
+import { useFieldOps, fieldOpsActions, KNOWN_BANK_UTRS } from '../lib/fieldOpsStore';
 
 export const SimpleMoneyBoard: React.FC = () => {
-  const [claims, setClaims] = useState<PaymentClaim[]>(SEED_CLAIMS);
+  const ops = useFieldOps();
+  const claims = ops.paymentClaims;
   const [payee, setPayee] = useState('');
   const [amount, setAmount] = useState('25000');
   const [utr, setUtr] = useState('');
   const [hasProof, setHasProof] = useState(true);
   const [hasPo, setHasPo] = useState(true);
   const [formError, setFormError] = useState('');
+  const [formNotice, setFormNotice] = useState<{ level: 'verified' | 'review' | 'blocked'; text: string } | null>(null);
+
+  const getPriorUtrs = (index: number) => {
+    const set = new Set<string>(KNOWN_BANK_UTRS.map((u) => u.toUpperCase()));
+    // claims are ordered newest-first; only prior (older) claims count as existing UTRs
+    for (let i = index + 1; i < claims.length; i += 1) {
+      const u = claims[i].utrNumber;
+      if (u) set.add(u.trim().toUpperCase());
+    }
+    return set;
+  };
 
   const moneyIn = 10400000;
-  const moneyOut = claims.reduce((sum, c) => {
-    const check = validatePaymentClaim(c, SEED_UTRS);
+  const moneyOut = claims.reduce((sum, c, idx) => {
+    const check = validatePaymentClaim(c, getPriorUtrs(idx));
     return check.level === 'verified' ? sum + c.amount : sum;
   }, 0);
 
@@ -57,23 +34,26 @@ export const SimpleMoneyBoard: React.FC = () => {
     const numericAmount = Number(amount);
     if (!payee.trim()) {
       setFormError('Enter a vendor or payee name.');
+      setFormNotice(null);
       return;
     }
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       setFormError('Amount must be greater than ₹0.');
+      setFormNotice(null);
       return;
     }
     setFormError('');
-    const next: PaymentClaim = {
-      id: `clm-${Date.now()}`,
+    const { claim, check } = fieldOpsActions.addPaymentClaim({
       amount: numericAmount,
       vendorOrPayee: payee.trim(),
       requestedBy: 'Storekeeper',
       hasOrderRef: hasPo,
       hasStampedDeliveryProof: hasProof,
       utrNumber: utr.trim() || undefined,
-    };
-    setClaims((prev) => [next, ...prev]);
+    });
+    const label =
+      check.level === 'verified' ? 'Verified & logged to Approvals' : check.level === 'review' ? 'Saved · Needs Proof in Approvals' : `Blocked & flagged: ${check.reasons[0]}`;
+    setFormNotice({ level: check.level, text: `${claim.vendorOrPayee}: ${label}` });
     setPayee('');
     setUtr('');
   };
@@ -169,13 +149,28 @@ export const SimpleMoneyBoard: React.FC = () => {
               {formError}
             </span>
           )}
+          {!formError && formNotice && (
+            <span
+              className="font-semibold"
+              style={{
+                color:
+                  formNotice.level === 'verified'
+                    ? 'var(--vt-ok)'
+                    : formNotice.level === 'review'
+                    ? 'var(--vt-warn)'
+                    : 'var(--vt-danger)',
+              }}
+            >
+              {formNotice.text}
+            </span>
+          )}
         </div>
       </form>
 
       {/* Guarded Claims List */}
       <div className="space-y-3">
-        {claims.map((claim) => {
-          const check = validatePaymentClaim(claim, SEED_UTRS);
+        {claims.map((claim, idx) => {
+          const check = validatePaymentClaim(claim, getPriorUtrs(idx));
           const tone =
             check.level === 'verified'
               ? 'var(--vt-ok)'

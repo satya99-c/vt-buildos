@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Sparkles, Send, Bot } from 'lucide-react';
+import { useFieldOps } from '../lib/fieldOpsStore';
 
 interface AICopilotDrawerProps {
   isOpen: boolean;
@@ -12,20 +13,73 @@ export const AICopilotDrawer: React.FC<AICopilotDrawerProps> = ({
   onClose,
   onNavigateToBoq,
 }) => {
+  const ops = useFieldOps();
   const [messages, setMessages] = useState<{ sender: 'ai' | 'user'; text: string; time: string }[]>([
     {
       sender: 'ai',
-      text: 'Hello! I am your VT BuildOS AI Assistant. I can help calculate BOQ estimates, convert site voice notes, or answer queries about your projects and materials. How can I assist you?',
+      text: `Hello! I'm your VT BuildOS Copilot connected live to ${ops.siteName}. Ask about today's crew, cement stock, urgent safety alerts, pending deliveries, demo leads, or BOQ estimates.`,
       time: 'Just now',
     },
   ]);
   const [input, setInput] = useState('');
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   const quickPrompts = [
-    'How do I add my first project?',
+    "What's urgent today?",
+    'How much cement is left?',
+    'Crew attendance today?',
+    'Pending deliveries & leads?',
     'Calculate BOQ estimate',
-    'Record site worker muster',
   ];
+
+  const answerFromLiveStore = (query: string): string => {
+    const q = query.toLowerCase();
+    const present = ops.workers.filter((w) => w.status !== 'A').length;
+    const total = ops.workers.length;
+    const payroll = ops.workers.reduce((sum, w) => sum + w.toPayToday, 0);
+    const pending = ops.approvals.filter((a) => a.status === 'pending');
+    const urgent = pending.filter((a) => a.urgent);
+    const deliveries = pending.filter((a) => a.kind === 'Delivery');
+    const cement = ops.materials[0];
+    const doneTasks = ops.tasks.filter((t) => t.done).length;
+
+    if (q.includes('urgent') || q.includes('safety') || q.includes('hazard') || q.includes('alert')) {
+      if (urgent.length === 0) {
+        return `No urgent hazards right now on ${ops.siteName}. You have ${pending.length} routine approval(s) pending in Command Suite.`;
+      }
+      return `${urgent.length} urgent alert(s) on ${ops.siteName}: "${urgent[0].title}" (from ${urgent[0].from}). Open Command Suite → Approvals to act on it immediately.`;
+    }
+    if (q.includes('cement') || q.includes('stock') || q.includes('material') || q.includes('bag')) {
+      if (!cement) return 'No materials are loaded yet for this site.';
+      const low = ops.materials.filter((m) => m.closingStock <= m.minSafetyLevel);
+      return `Cement closing stock: ${cement.closingStock} ${cement.unit} (${cement.closingStock < 50 ? 'LOW — reorder recommended' : 'healthy'}). ${low.length > 0 ? `${low.length} item(s) are at/below safety threshold.` : 'All tracked items are above safety levels.'}`;
+    }
+    if (q.includes('crew') || q.includes('worker') || q.includes('attendance') || q.includes('muster') || q.includes('payroll')) {
+      return `Today's crew on ${ops.siteName}: ${present}/${total} workers present (${total > 0 ? Math.round((present / total) * 100) : 0}%). Estimated payout today: ₹${payroll.toLocaleString('en-IN')}.`;
+    }
+    if (q.includes('deliver') || q.includes('lead') || q.includes('demo') || q.includes('crm')) {
+      return `Pending deliveries: ${deliveries.length}. CRM leads logged: ${ops.leads.length}. Demo approvals waiting: ${pending.filter((a) => a.kind === 'Demo').length}.`;
+    }
+    if (q.includes('task') || q.includes('progress') || q.includes('work')) {
+      return `Site tasks: ${doneTasks}/${ops.tasks.length} complete (${ops.tasks.length > 0 ? Math.round((doneTasks / ops.tasks.length) * 100) : 0}%), with ${ops.photoCount} stamped proof photo(s).`;
+    }
+    if (q.includes('boq') || q.includes('estimate') || q.includes('cost')) {
+      onNavigateToBoq();
+      return 'Opening the BOQ & Cost Estimator! Enter plot dimensions, floors, and finish quality to compute concrete, steel, sand, bricks, and PDF quote.';
+    }
+    if (q.includes('project')) {
+      return 'Click "+ Add New Project" under Projects & Portfolio or use Quick Create in the header to add a new construction site.';
+    }
+    return `Live snapshot for ${ops.siteName}: ${present}/${total} crew present · ${cement?.closingStock ?? 0} ${cement?.unit ?? 'units'} cement · ${urgent.length} urgent · ${deliveries.length} deliveries · ${ops.leads.length} CRM leads.`;
+  };
 
   const handleSend = (userText?: string) => {
     const textToSend = userText || input;
@@ -35,24 +89,20 @@ export const AICopilotDrawer: React.FC<AICopilotDrawerProps> = ({
     setMessages((prev) => [...prev, newMsg]);
     setInput('');
 
+    const reply = answerFromLiveStore(textToSend);
     setTimeout(() => {
-      let reply = '';
-      if (textToSend.includes('project')) {
-        reply = 'You can click "+ Add New Project" under the Projects & Portfolio tab or use the "Quick Create" button at the top header to enter your site name, client, and contract budget.';
-      } else if (textToSend.includes('boq') || textToSend.includes('estimate')) {
-        reply = 'Opening the BOQ & Cost Estimator! You can enter your plot dimensions (width × length), number of floors, and finish quality to calculate concrete, steel, sand, and bricks.';
-      } else {
-        reply = `Logged "${textToSend}". I am synchronized with your VT BuildOS database.`;
-      }
-
       setMessages((prev) => [...prev, { sender: 'ai', text: reply, time: 'Just now' }]);
-    }, 600);
+    }, 220);
   };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-y-0 right-0 z-50 w-full sm:w-[420px] bg-[#0A0E1A] border-l border-slate-800 shadow-2xl flex flex-col justify-between">
+    <div
+      className="fixed inset-y-0 right-0 z-50 w-full sm:w-[420px] bg-[#0A0E1A] border-l border-slate-800 shadow-2xl flex flex-col justify-between"
+      role="dialog"
+      aria-label="BuildOS AI Assistant"
+    >
       {/* Header */}
       <div className="p-4 border-b border-slate-800 bg-[#0E1424] flex items-center justify-between">
         <div className="flex items-center gap-2.5">
@@ -61,12 +111,13 @@ export const AICopilotDrawer: React.FC<AICopilotDrawerProps> = ({
           </div>
           <div>
             <h3 className="text-sm font-bold text-white">BuildOS AI Assistant</h3>
-            <span className="text-[10px] text-cyan-400 font-mono">Operations Copilot</span>
+            <span className="text-[10px] text-cyan-400 font-mono">Live · {ops.siteName}</span>
           </div>
         </div>
 
         <button
           onClick={onClose}
+          aria-label="Close AI Assistant"
           className="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer"
         >
           <X className="w-5 h-5" />
@@ -100,7 +151,7 @@ export const AICopilotDrawer: React.FC<AICopilotDrawerProps> = ({
 
       {/* Quick Prompts */}
       <div className="px-4 py-2.5 border-t border-slate-800 bg-[#0C111E]">
-        <div className="text-[10px] text-slate-400 mb-1.5 font-bold uppercase">Quick Inquiries:</div>
+        <div className="text-[10px] text-slate-400 mb-1.5 font-bold uppercase">Live Quick Checks:</div>
         <div className="flex flex-wrap gap-1.5">
           {quickPrompts.map((p, idx) => (
             <button
@@ -121,11 +172,12 @@ export const AICopilotDrawer: React.FC<AICopilotDrawerProps> = ({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-          placeholder="Ask anything about projects, materials, BOQ..."
+          placeholder="Ask about crew, cement, alerts, deliveries, BOQ..."
           className="flex-1 bg-[#111726] border border-slate-700/80 rounded-2xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
         />
         <button
           onClick={() => handleSend()}
+          aria-label="Send message"
           className="p-2.5 rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 transition cursor-pointer shadow-sm"
         >
           <Send className="w-4 h-4 stroke-[2.5]" />

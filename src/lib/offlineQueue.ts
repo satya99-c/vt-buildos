@@ -33,6 +33,7 @@ function writeQueue(items: QueuedMutation[]): void {
   } catch {
     // Ignore storage quota errors gracefully
   }
+  window.dispatchEvent(new CustomEvent('vt:offline-queue', { detail: { count: items.length } }));
 }
 
 export function generateIdempotencyKey(): string {

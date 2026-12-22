@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { WorkerAttendance, InventoryItem, UserRole } from '../types';
 import { demoWorkers, demoInventory } from '../data/mockData';
+import { enqueueMutation, flushOfflineQueue } from './offlineQueue';
+import { PaymentClaim, validatePaymentClaim } from './paymentGuard';
 
-export type ApprovalKind = 'Safety' | 'Delivery' | 'Material' | 'Photo' | 'Attendance' | 'Voice' | 'Demo';
+export type ApprovalKind = 'Safety' | 'Delivery' | 'Material' | 'Photo' | 'Attendance' | 'Voice' | 'Demo' | 'Payment';
 
 export interface ClientLead {
   id: string;
@@ -73,7 +75,44 @@ export interface FieldOpsState {
   tasks: FieldTask[];
   team: TeamMember[];
   leads: ClientLead[];
+  paymentClaims: PaymentClaim[];
 }
+
+export const KNOWN_BANK_UTRS = ['UTR9988776655', 'IMPS4411223344'];
+
+const DEFAULT_PAYMENT_CLAIMS: PaymentClaim[] = [
+  {
+    id: 'clm-1',
+    amount: 192500,
+    vendorOrPayee: 'UltraTech Cement Plant',
+    requestedBy: 'Lakshmi Devi',
+    approvedBy: 'Owner / Admin',
+    hasOrderRef: true,
+    hasStampedDeliveryProof: true,
+    utrNumber: 'UTR20261222001',
+    orderedQty: 500,
+    receivedQty: 500,
+  },
+  {
+    id: 'clm-2',
+    amount: 64500,
+    vendorOrPayee: 'Local Sand Contractor',
+    requestedBy: 'Raju Narayana',
+    hasOrderRef: false,
+    hasStampedDeliveryProof: false,
+    orderedQty: 10,
+    receivedQty: 8,
+  },
+  {
+    id: 'clm-3',
+    amount: 42000,
+    vendorOrPayee: 'Duplicate Slip Test',
+    requestedBy: 'Vendor Portal',
+    hasOrderRef: true,
+    hasStampedDeliveryProof: true,
+    utrNumber: 'UTR9988776655',
+  },
+];
 
 const STORAGE_KEY = 'vt_field_ops_v1';
 
@@ -146,6 +185,7 @@ const buildDefaultState = (): FieldOpsState => ({
     { id: 'tm-5', name: 'Kiran Steel Co.', role: 'Supplier', site: 'VT Horizon Commercial Hub', lang: 'hi', easyMode: true, active: true, contact: '+91 98480 66221' },
   ],
   leads: [],
+  paymentClaims: DEFAULT_PAYMENT_CLAIMS,
 });
 
 function loadState(): FieldOpsState {
@@ -161,6 +201,7 @@ function loadState(): FieldOpsState {
       ...buildDefaultState(),
       ...parsed,
       leads: Array.isArray(parsed.leads) ? parsed.leads : [],
+      paymentClaims: Array.isArray(parsed.paymentClaims) ? parsed.paymentClaims : DEFAULT_PAYMENT_CLAIMS,
     };
   } catch {
     return buildDefaultState();
@@ -186,6 +227,27 @@ if (typeof window !== 'undefined') {
       listeners.forEach((l) => l());
     }
   });
+
+  window.addEventListener('online', () => {
+    void flushOfflineQueue(async () => true).then((synced) => {
+      if (synced > 0) {
+        state = {
+          ...state,
+          auditLog: [
+            makeAudit('Offline Sync', `Synced ${synced} queued offline ${synced === 1 ? 'action' : 'actions'}`, 'System'),
+            ...state.auditLog,
+          ].slice(0, 60),
+        };
+        emit();
+      }
+    });
+  });
+}
+
+function queueIfOffline(endpoint: string, payload: Record<string, unknown>) {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    enqueueMutation(endpoint, payload);
+  }
 }
 
 function makeAudit(actor: string, action: string, kind: AuditEntry['kind'], site = state.siteName): AuditEntry {
@@ -221,6 +283,7 @@ export const fieldOpsActions = {
         ? [makeAudit(actor, `Marked ${target.name} as ${label}`, 'Attendance'), ...state.auditLog].slice(0, 60)
         : state.auditLog,
     };
+    queueIfOffline('/api/field/attendance', { workerId, status, actor, site: state.siteName });
     emit();
   },
 
@@ -236,6 +299,7 @@ export const fieldOpsActions = {
       workers: nextWorkers,
       auditLog: [makeAudit(actor, 'Applied Same as Yesterday crew roll call', 'Attendance'), ...state.auditLog].slice(0, 60),
     };
+    queueIfOffline('/api/field/attendance/yesterday', { actor, site: state.siteName });
     emit();
   },
 
@@ -270,6 +334,7 @@ export const fieldOpsActions = {
       approvals: [approval, ...state.approvals].slice(0, 50),
       auditLog: [makeAudit(actor, `Voice roll: ${summary}`, 'Voice'), ...state.auditLog].slice(0, 60),
     };
+    queueIfOffline('/api/field/attendance/bulk', { updates, summary, actor, site: state.siteName });
     emit();
   },
 
@@ -294,6 +359,7 @@ export const fieldOpsActions = {
         ? [makeAudit(actor, `${actionLabel} ${mat.name} (now ${mat.closingStock})`, 'Material'), ...state.auditLog].slice(0, 60)
         : state.auditLog,
     };
+    queueIfOffline('/api/field/materials', { materialId, delta, actor, site: state.siteName });
     emit();
   },
 
@@ -325,6 +391,13 @@ export const fieldOpsActions = {
       approvals: [item, ...state.approvals].slice(0, 50),
       auditLog: [makeAudit(input.from, `${input.kind}: ${input.title}`, input.kind), ...state.auditLog].slice(0, 60),
     };
+    queueIfOffline('/api/field/approvals', {
+      kind: input.kind,
+      title: input.title,
+      from: input.from,
+      urgent: Boolean(input.urgent),
+      site: state.siteName,
+    });
     emit();
   },
 
@@ -496,6 +569,52 @@ export const fieldOpsActions = {
     };
     emit();
     return newLead;
+  },
+
+  addPaymentClaim(input: Omit<PaymentClaim, 'id'>) {
+    const claim: PaymentClaim = {
+      ...input,
+      id: `clm-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    };
+    const existingUtrs = new Set<string>(KNOWN_BANK_UTRS.map((u) => u.toUpperCase()));
+    for (const existing of state.paymentClaims) {
+      if (existing.utrNumber) {
+        existingUtrs.add(existing.utrNumber.trim().toUpperCase());
+      }
+    }
+    const check = validatePaymentClaim(claim, existingUtrs);
+    const statusLabel =
+      check.level === 'verified' ? 'Verified Match' : check.level === 'review' ? 'Needs Proof' : 'Blocked';
+    const approval: ApprovalItem = {
+      id: `apr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      kind: 'Payment',
+      title: `Payout claim: ₹${claim.amount.toLocaleString('en-IN')} · ${claim.vendorOrPayee}`,
+      detail: `${statusLabel} — ${check.reasons.join(' · ')}${claim.utrNumber ? ` (UTR: ${claim.utrNumber})` : ''}`,
+      from: `${claim.requestedBy} · Money Board`,
+      site: state.siteName,
+      createdAt: new Date().toISOString(),
+      urgent: check.level === 'blocked',
+      status: 'pending',
+    };
+    state = {
+      ...state,
+      paymentClaims: [claim, ...state.paymentClaims],
+      approvals: [approval, ...state.approvals].slice(0, 50),
+      auditLog: [
+        makeAudit(claim.requestedBy, `Payment claim (${statusLabel}): ₹${claim.amount.toLocaleString('en-IN')} to ${claim.vendorOrPayee}`, 'Payment'),
+        ...state.auditLog,
+      ].slice(0, 60),
+    };
+    queueIfOffline('/api/field/payments', {
+      claimId: claim.id,
+      amount: claim.amount,
+      vendorOrPayee: claim.vendorOrPayee,
+      utrNumber: claim.utrNumber ?? null,
+      level: check.level,
+      site: state.siteName,
+    });
+    emit();
+    return { claim, check };
   },
 
   resetDemoState() {

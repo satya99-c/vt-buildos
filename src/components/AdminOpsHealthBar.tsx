@@ -6,9 +6,29 @@ import { fieldOpsActions } from '../lib/fieldOpsStore';
 export const AdminOpsHealthBar: React.FC = () => {
   const { url, key } = getSupabaseCredentials();
   const dbConnected = Boolean(url && key);
-  const queued = getQueuedCount();
-  const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+  const [queued, setQueued] = useState<number>(() => getQueuedCount());
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
   const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    const syncNetwork = () => setIsOnline(navigator.onLine);
+    const syncQueue = () => setQueued(getQueuedCount());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'vt_offline_outbox_v1') syncQueue();
+    };
+    window.addEventListener('online', syncNetwork);
+    window.addEventListener('offline', syncNetwork);
+    window.addEventListener('vt:offline-queue', syncQueue);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('online', syncNetwork);
+      window.removeEventListener('offline', syncNetwork);
+      window.removeEventListener('vt:offline-queue', syncQueue);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
 
   useEffect(() => {
     if (!confirmReset) return;

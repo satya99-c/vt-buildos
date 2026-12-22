@@ -1,221 +1,447 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   FileSpreadsheet,
   UploadCloud,
   CheckCircle2,
   AlertTriangle,
-  ArrowRight,
-  Database,
+  Download,
   RefreshCw,
-  RotateCcw,
-  History,
   FileCheck,
 } from 'lucide-react';
+import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
+import { Project, InventoryItem } from '../types';
 
-export const DataImportCenterView: React.FC = () => {
-  const [selectedCategory, setSelectedCategory] = useState<'employees' | 'materials' | 'projects' | 'finance'>('employees');
-  const [currentStep, setCurrentStep] = useState<number>(3); // preview step
+type ImportEntity = 'workers' | 'materials' | 'projects';
+
+interface ParsedRow {
+  line: number;
+  raw: Record<string, string>;
+  valid: boolean;
+  error?: string;
+}
+
+interface DataImportCenterViewProps {
+  onAddProject?: (project: Project) => void;
+}
+
+const TEMPLATES: Record<ImportEntity, { label: string; fileName: string; headers: string[]; sample: string; targetTable: string }> = {
+  workers: {
+    label: 'Workers',
+    fileName: 'vt-workers-template.csv',
+    headers: ['name', 'role', 'dailyWage', 'assignedSite', 'mobile'],
+    targetTable: 'fieldOpsStore.workers',
+    sample: [
+      'name,role,dailyWage,assignedSite,mobile',
+      'Ravi Teja,Mason,950,VT Grandeur Luxury Towers,+91 98765 43210',
+      'Kumar Swamy,Bar Bender,900,VT Grandeur Luxury Towers,+91 98765 43211',
+    ].join('\n'),
+  },
+  materials: {
+    label: 'Materials',
+    fileName: 'vt-materials-template.csv',
+    headers: ['name', 'category', 'unit', 'openingStock', 'unitRate', 'minSafetyLevel'],
+    targetTable: 'fieldOpsStore.materials',
+    sample: [
+      'name,category,unit,openingStock,unitRate,minSafetyLevel',
+      'ACC Gold Water Shield Cement,Cement,Bags (50kg),200,410,50',
+      'TMT Fe550D 12mm Bars,Steel,Metric Ton,15,64500,5',
+    ].join('\n'),
+  },
+  projects: {
+    label: 'Projects',
+    fileName: 'vt-projects-template.csv',
+    headers: ['name', 'client', 'location', 'floors', 'budget'],
+    targetTable: 'app.projects',
+    sample: [
+      'name,client,location,floors,budget',
+      'VT Palm Grove Villa,Arjun Reddy,Gachibowli,3,18500000',
+    ].join('\n'),
+  },
+};
+
+const VALID_CATEGORIES = new Set<InventoryItem['category']>([
+  'Cement',
+  'Steel',
+  'Aggregates',
+  'Masonry',
+  'Electrical',
+  'Plumbing',
+  'Finishes',
+]);
+
+function splitCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function parseCsvText(text: string, entity: ImportEntity): { headers: string[]; missing: string[]; rows: ParsedRow[] } {
+  const lines = text
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) {
+    return { headers: [], missing: TEMPLATES[entity].headers, rows: [] };
+  }
+
+  const headers = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
+  const required = entity === 'workers' ? ['name'] : entity === 'materials' ? ['name'] : ['name', 'client'];
+  const missing = required.filter((r) => !headers.includes(r.toLowerCase()));
+
+  const rows: ParsedRow[] = lines.slice(1).map((lineText, idx) => {
+    const cols = splitCsvLine(lineText);
+    const raw: Record<string, string> = {};
+    headers.forEach((h, i) => {
+      raw[h] = cols[i] ?? '';
+    });
+
+    if (entity === 'workers') {
+      const name = raw.name || raw.employee_name || '';
+      const wage = Number((raw.dailywage || raw.salary || '0').replace(/[^0-9.]/g, ''));
+      if (!name) return { line: idx + 2, raw, valid: false, error: 'Missing worker name' };
+      if (!Number.isFinite(wage) || wage < 0) return { line: idx + 2, raw, valid: false, error: 'Invalid daily wage' };
+      return { line: idx + 2, raw, valid: true };
+    }
+
+    if (entity === 'materials') {
+      const name = raw.name || '';
+      const stock = Number((raw.openingstock || '0').replace(/[^0-9.]/g, ''));
+      const rate = Number((raw.unitrate || '0').replace(/[^0-9.]/g, ''));
+      if (!name) return { line: idx + 2, raw, valid: false, error: 'Missing material name' };
+      if (!Number.isFinite(stock) || stock < 0) return { line: idx + 2, raw, valid: false, error: 'Invalid opening stock' };
+      if (!Number.isFinite(rate) || rate < 0) return { line: idx + 2, raw, valid: false, error: 'Invalid unit rate' };
+      return { line: idx + 2, raw, valid: true };
+    }
+
+    const name = raw.name || '';
+    const client = raw.client || '';
+    const budget = Number((raw.budget || '0').replace(/[^0-9.]/g, ''));
+    if (!name) return { line: idx + 2, raw, valid: false, error: 'Missing project name' };
+    if (!client) return { line: idx + 2, raw, valid: false, error: 'Missing client name' };
+    if (!Number.isFinite(budget) || budget < 0) return { line: idx + 2, raw, valid: false, error: 'Invalid budget' };
+    return { line: idx + 2, raw, valid: true };
+  });
+
+  return { headers, missing, rows };
+}
+
+export const DataImportCenterView: React.FC<DataImportCenterViewProps> = ({ onAddProject }) => {
+  const ops = useFieldOps();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [entity, setEntity] = useState<ImportEntity>('workers');
+  const [fileName, setFileName] = useState<string>('');
+  const [parsedHeaders, setParsedHeaders] = useState<string[]>([]);
+  const [missingHeaders, setMissingHeaders] = useState<string[]>([]);
+  const [rows, setRows] = useState<ParsedRow[]>([]);
   const [isImporting, setIsImporting] = useState(false);
-  const [importSuccess, setImportSuccess] = useState(false);
+  const [resultMsg, setResultMsg] = useState<string | null>(null);
+  const [parseError, setParseError] = useState<string | null>(null);
 
-  // Column mapping example from Section 6 of prompt
-  const employeeMapping = [
-    { excelHeader: 'Employee Name', sampleVal: 'Ravi Teja', mappedField: 'employee_name', status: 'valid' },
-    { excelHeader: 'Mobile', sampleVal: '9876543210', mappedField: 'phone_number', status: 'valid' },
-    { excelHeader: 'Salary', sampleVal: '₹20,000', mappedField: 'monthly_salary', status: 'valid' },
-    { excelHeader: 'Site', sampleVal: 'Site A (Skyline Villa)', mappedField: 'assigned_project', status: 'valid' },
-    { excelHeader: 'Trade Category', sampleVal: 'Shuttering Carpenter', mappedField: 'trade_category', status: 'valid' },
-  ];
+  const tpl = TEMPLATES[entity];
+  const validRows = rows.filter((r) => r.valid);
 
-  const previewRows = [
-    { name: 'Ravi Teja', mobile: '9876543210', salary: '₹20,000', site: 'Skyline Luxury Villa', valid: true },
-    { name: 'Kumar Swamy', mobile: '9876543211', salary: '₹18,000', site: 'Royal Palm Residency', valid: true },
-    { name: 'Srinivasa Rao', mobile: '9440123890', salary: '₹22,000', site: 'Godavari Commercial', valid: true },
-    { name: 'B. Chinna', mobile: '9177894561', salary: '₹16,500', site: 'Greenfield Eco Villas', valid: true },
-    { name: 'K. Durga Prasad', mobile: '9885123456', salary: '₹25,000', site: 'Skyline Luxury Villa', valid: true },
-  ];
+  const handleEntityChange = (next: ImportEntity) => {
+    setEntity(next);
+    setFileName('');
+    setParsedHeaders([]);
+    setMissingHeaders([]);
+    setRows([]);
+    setResultMsg(null);
+    setParseError(null);
+  };
+
+  const handleDownloadTemplate = () => {
+    const blob = new Blob([tpl.sample], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = tpl.fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleLoadText = (text: string, label: string) => {
+    setParseError(null);
+    setResultMsg(null);
+    const res = parseCsvText(text, entity);
+    setFileName(label);
+    setParsedHeaders(res.headers);
+    setMissingHeaders(res.missing);
+    setRows(res.rows);
+    if (res.missing.length > 0) {
+      setParseError(`Missing required column(s): ${res.missing.join(', ')}`);
+    } else if (res.rows.length === 0) {
+      setParseError('No data rows found below the header line.');
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      handleLoadText(String(reader.result || ''), file.name);
+    };
+    reader.onerror = () => setParseError('Could not read file. Make sure it is a UTF-8 .csv file.');
+    reader.readAsText(file);
+    e.target.value = '';
+  };
 
   const handleExecuteImport = () => {
+    if (validRows.length === 0 || missingHeaders.length > 0) return;
     setIsImporting(true);
-    setTimeout(() => {
-      setIsImporting(false);
-      setImportSuccess(true);
-    }, 1200);
+
+    let count = 0;
+    for (const row of validRows) {
+      const r = row.raw;
+      if (entity === 'workers') {
+        const added = fieldOpsActions.addWorker(
+          {
+            name: r.name || r.employee_name || '',
+            role: r.role || r.trade_category || 'General Labour',
+            category: 'Skilled',
+            dailyWage: Number((r.dailywage || r.salary || '700').replace(/[^0-9.]/g, '')) || 0,
+            assignedSite: r.assignedsite || r.site || ops.siteName,
+            status: 'P',
+            mobile: r.mobile || '+91 98480 00000',
+          },
+          'CSV Import'
+        );
+        if (added) count += 1;
+      } else if (entity === 'materials') {
+        const rawCat = (r.category || 'Cement') as InventoryItem['category'];
+        const added = fieldOpsActions.addMaterial(
+          {
+            name: r.name || '',
+            category: VALID_CATEGORIES.has(rawCat) ? rawCat : 'Cement',
+            unit: r.unit || 'Units',
+            openingStock: Number((r.openingstock || '0').replace(/[^0-9.]/g, '')) || 0,
+            unitRate: Number((r.unitrate || '0').replace(/[^0-9.]/g, '')) || 0,
+            minSafetyLevel: Number((r.minsafetylevel || '25').replace(/[^0-9.]/g, '')) || 25,
+          },
+          'CSV Import'
+        );
+        if (added) count += 1;
+      } else if (entity === 'projects' && onAddProject) {
+        const newId = `PRJ-${Date.now().toString().slice(-4)}-${count}`;
+        const budget = Number((r.budget || '0').replace(/[^0-9.]/g, '')) || 0;
+        onAddProject({
+          id: newId,
+          code: newId,
+          name: r.name,
+          client: r.client,
+          location: r.location || 'Hyderabad',
+          siteAddress: r.location || 'Site address pending survey',
+          plotDimensions: '40 ft x 60 ft',
+          buildingType: 'Residential',
+          floors: Math.max(1, Number(r.floors || '1') || 1),
+          contractAmount: budget,
+          budget,
+          spent: 0,
+          progress: 0,
+          status: 'Design',
+          startDate: new Date().toISOString().slice(0, 10),
+          completionDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+          projectManager: 'Owner / Admin',
+          teamSize: 0,
+          cpi: 1.0,
+          spi: 1.0,
+          image: 'https://images.unsplash.com/photo-1541888946425-d0fbb18015f6?auto=format&fit=crop&w=800&q=80',
+        });
+        count += 1;
+      }
+    }
+
+    setIsImporting(false);
+    setResultMsg(`Imported ${count} ${tpl.label.toLowerCase()} record(s) into ${tpl.targetTable}.`);
   };
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400">
-              <FileSpreadsheet className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-extrabold text-white">Dedicated Data Import Center</h1>
-              <p className="text-xs text-slate-400">
-                Seamlessly migrate legacy VT Developers spreadsheets, databases, and payroll records without manual data entry
-              </p>
-            </div>
+        <div className="flex items-center gap-2">
+          <div className="p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400">
+            <FileSpreadsheet className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold text-white">Dedicated Data Import Center</h1>
+            <p className="text-xs text-slate-400">
+              Upload real CSV spreadsheets with header validation, row-level checks, and live persistence into BuildOS
+            </p>
           </div>
         </div>
 
-        <span className="px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex items-center gap-1.5 self-start md:self-auto">
-          <span>Reusable SaaS Migration Engine</span>
-        </span>
+        <button
+          type="button"
+          onClick={handleDownloadTemplate}
+          className="px-4 py-2 rounded-xl bg-[#0E1424] hover:bg-[#162038] border border-cyan-400/40 text-cyan-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer self-start md:self-auto"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>Download {tpl.label} CSV Template</span>
+        </button>
       </div>
 
-      {/* 4 Import Methods Supported (Section 6.B of Prompt) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-3xl border border-white/10 bg-[#0E1424]">
-          <div className="flex items-center gap-2 text-cyan-300 font-bold text-xs">
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>1. Excel / CSV Upload</span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-2">
-            Employees, materials, customers, suppliers & opening stock balances.
-          </p>
-          <span className="inline-block mt-3 text-[10px] bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 px-2.5 py-1 rounded-full font-mono">
-            Active Mode
-          </span>
-        </div>
-
-        <div className="p-5 rounded-3xl border border-white/5 bg-[#0E1424]">
-          <div className="flex items-center gap-2 text-slate-200 font-bold text-xs">
-            <Database className="w-4 h-4 text-purple-400" />
-            <span>2. Direct Database Link</span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-2">
-            Safe MySQL or PostgreSQL dump scripts with automated schema mapping.
-          </p>
-        </div>
-
-        <div className="p-5 rounded-3xl border border-white/5 bg-[#0E1424]">
-          <div className="flex items-center gap-2 text-slate-200 font-bold text-xs">
-            <RefreshCw className="w-4 h-4 text-emerald-400" />
-            <span>3. REST API Sync</span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-2">
-            Continuous sync from existing ERP or accounting software via webhooks.
-          </p>
-        </div>
-
-        <div className="p-5 rounded-3xl border border-white/5 bg-[#0E1424]">
-          <div className="flex items-center gap-2 text-slate-200 font-bold text-xs">
-            <UploadCloud className="w-4 h-4 text-amber-400" />
-            <span>4. Document & PDF Ingestion</span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-2">
-            Bulk upload drawings, municipal approvals, bills & project photos.
-          </p>
-        </div>
+      {/* Entity Type Selector */}
+      <div className="grid grid-cols-3 gap-3">
+        {(['workers', 'materials', 'projects'] as ImportEntity[]).map((key) => {
+          const active = entity === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => handleEntityChange(key)}
+              className={`p-4 rounded-2xl border text-left transition cursor-pointer ${
+                active
+                  ? 'bg-[#141C30] border-cyan-400/60 text-white'
+                  : 'bg-[#0E1424] border-white/5 text-slate-400 hover:border-white/20'
+              }`}
+            >
+              <div className="text-xs font-bold">{TEMPLATES[key].label} CSV</div>
+              <div className="text-[10px] font-mono text-cyan-300 mt-1">{TEMPLATES[key].targetTable}</div>
+            </button>
+          );
+        })}
       </div>
 
-      {/* 7-Step Import Workflow Status Bar (Section 6.C of Prompt) */}
+      {/* Upload & Sample Loader Card */}
       <div className="p-6 rounded-3xl bg-[#0E1424] border border-white/5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white">Import Pipeline: Step 3 of 7 — Column Mapping & Validation</h3>
-          <span className="text-xs text-emerald-400 font-mono">5 Rows Ready for Ingestion</span>
-        </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".csv,text/csv"
+          className="hidden"
+          onChange={handleFileChange}
+        />
 
-        {/* Column Mapping Table (Directly from Section 6 example) */}
-        <div className="overflow-x-auto rounded-2xl border border-white/5 bg-[#090D16]">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="bg-[#070B14] text-slate-400 border-b border-white/5 font-semibold">
-                <th className="p-3.5">Excel / CSV Column Header</th>
-                <th className="p-3.5">Sample Source Value</th>
-                <th className="p-3.5 text-center">Transform</th>
-                <th className="p-3.5">Target VT BuildOS Field</th>
-                <th className="p-3.5 text-right">Validation Check</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5 font-medium">
-              {employeeMapping.map((map, i) => (
-                <tr key={i} className="hover:bg-white/[0.02]">
-                  <td className="p-3.5 font-bold text-white font-mono">{map.excelHeader}</td>
-                  <td className="p-3.5 text-cyan-300 font-mono">{map.sampleVal}</td>
-                  <td className="p-3.5 text-center text-slate-500">➔</td>
-                  <td className="p-3.5 font-mono text-emerald-400 font-semibold">{map.mappedField}</td>
-                  <td className="p-3.5 text-right">
-                    <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
-                      <CheckCircle2 className="w-3 h-3" />
-                      <span>Valid 100%</span>
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Data Validation Preview */}
-        <div className="pt-2">
-          <div className="flex justify-between items-center mb-2">
-            <span className="text-xs font-bold text-slate-300">Staged Records Preview (Zero Duplicates Detected)</span>
-            <span className="text-[11px] text-slate-500 font-mono">Table: workforce.employees</span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-white">Upload {tpl.label} CSV</h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Expected columns: <code className="text-cyan-300">{tpl.headers.join(', ')}</code>
+            </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleLoadText(tpl.sample, `sample-${entity}.csv`)}
+              className="px-3.5 py-2 rounded-xl bg-[#090D16] hover:bg-slate-800 border border-white/10 text-slate-200 text-xs font-semibold cursor-pointer"
+            >
+              Load Sample CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <UploadCloud className="w-4 h-4" />
+              <span>Choose .csv File</span>
+            </button>
+          </div>
+        </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-white/5 bg-[#070B14]">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/5 bg-[#090D16] text-slate-400">
-                  <th className="p-3">Name</th>
-                  <th className="p-3">Mobile</th>
-                  <th className="p-3">Salary</th>
-                  <th className="p-3">Assigned Site</th>
-                  <th className="p-3 text-center">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5 font-mono text-[11px]">
-                {previewRows.map((r, i) => (
-                  <tr key={i} className="hover:bg-white/[0.02]">
-                    <td className="p-3 text-white font-bold">{r.name}</td>
-                    <td className="p-3 text-slate-300">{r.mobile}</td>
-                    <td className="p-3 text-slate-300">{r.salary}</td>
-                    <td className="p-3 text-cyan-300">{r.site}</td>
-                    <td className="p-3 text-center text-emerald-400">✓ Ready</td>
+        {parseError && (
+          <div role="alert" className="px-4 py-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{parseError}</span>
+          </div>
+        )}
+
+        {resultMsg && (
+          <div role="status" className="px-4 py-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{resultMsg}</span>
+          </div>
+        )}
+
+        {/* Parsed Preview Table */}
+        {rows.length > 0 && (
+          <div className="space-y-3 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-slate-200">
+                Preview: <span className="font-mono text-cyan-300">{fileName}</span>
+              </span>
+              <span className="font-mono text-emerald-400">
+                {validRows.length} valid / {rows.length - validRows.length} errors
+              </span>
+            </div>
+
+            <div className="overflow-x-auto rounded-2xl border border-white/5 bg-[#070B14]">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/5 bg-[#090D16] text-slate-400">
+                    <th className="p-3">Row</th>
+                    {parsedHeaders.map((h) => (
+                      <th key={h} className="p-3 font-mono">{h}</th>
+                    ))}
+                    <th className="p-3 text-right">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                </thead>
+                <tbody className="divide-y divide-white/5 font-mono text-[11px]">
+                  {rows.map((r) => (
+                    <tr key={r.line} className={r.valid ? '' : 'bg-rose-500/5'}>
+                      <td className="p-3 text-slate-500">{r.line}</td>
+                      {parsedHeaders.map((h) => (
+                        <td key={h} className="p-3 text-slate-200">{r.raw[h] || '—'}</td>
+                      ))}
+                      <td className="p-3 text-right">
+                        {r.valid ? (
+                          <span className="text-emerald-400 font-bold">✓ Valid</span>
+                        ) : (
+                          <span className="text-rose-300 font-bold">{r.error}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-        {/* Approve and Execute Import Button */}
-        <div className="pt-3 border-t border-white/5 flex items-center justify-between">
-          <div className="text-xs text-slate-400">
-            Audit logging: A rollback snapshot will be retained under <code>import_logs.snapshot_id #VT-MIG-088</code>.
+            <div className="pt-3 border-t border-white/5 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-slate-400">
+                Writes directly into <code className="text-cyan-300">{tpl.targetTable}</code> and logs an Audit Trail entry.
+              </div>
+              <button
+                type="button"
+                onClick={handleExecuteImport}
+                disabled={isImporting || validRows.length === 0 || missingHeaders.length > 0 || (entity === 'projects' && !onAddProject)}
+                className="px-6 py-2.5 rounded-full font-bold text-xs flex items-center gap-2 transition cursor-pointer bg-cyan-400 hover:bg-cyan-300 text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {isImporting ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Importing…</span>
+                  </>
+                ) : (
+                  <>
+                    <FileCheck className="w-4 h-4" />
+                    <span>Approve &amp; Import {validRows.length} Valid Row(s)</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
-
-          <button
-            onClick={handleExecuteImport}
-            disabled={isImporting || importSuccess}
-            className={`px-6 py-2.5 rounded-full font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
-              importSuccess
-                ? 'bg-emerald-400 text-slate-950'
-                : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
-            }`}
-          >
-            {isImporting ? (
-              <>
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Importing & Updating PostgreSQL Ledgers...</span>
-              </>
-            ) : importSuccess ? (
-              <>
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Import Succeeded! 5 Records Ingested</span>
-              </>
-            ) : (
-              <>
-                <FileCheck className="w-4 h-4" />
-                <span>Approve & Execute Data Import</span>
-              </>
-            )}
-          </button>
-        </div>
+        )}
       </div>
     </div>
   );

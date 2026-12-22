@@ -556,7 +556,9 @@ export const App: React.FC = () => {
 
             {activeTab === 'mobile-app' && <MobileSimulatorView />}
 
-            {activeTab === 'import-center' && <DataImportCenterView />}
+            {activeTab === 'import-center' && (
+              <DataImportCenterView onAddProject={handleAddProject} />
+            )}
 
             {activeTab === 'whatsapp-sync' && (
               <WhatsAppSyncView

@@ -1,17 +1,14 @@
 import React, { useState } from 'react';
 import {
-  Building,
   ShieldCheck,
   CheckCircle2,
-  Calendar,
   Camera,
-  Download,
-  ExternalLink,
-  ChevronRight,
-  Sparkles,
+  Share2,
+  Check,
 } from 'lucide-react';
 import { Project } from '../types';
 import { demoProjects } from '../data/mockData';
+import { useFieldOps, getSiteMilestoneStats } from '../lib/fieldOpsStore';
 
 interface CustomerPortalViewProps {
   project?: Project;
@@ -19,22 +16,38 @@ interface CustomerPortalViewProps {
 }
 
 export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({ project: propProject }) => {
-  // If no project is passed, fall back to the first demo project for full preview capability
+  const ops = useFieldOps();
   const activeProject = propProject || demoProjects[0];
+  const siteName = ops.siteName || activeProject.name;
+  const milestoneStats = getSiteMilestoneStats(ops.milestones, siteName);
+  const siteMilestones = ops.milestones.filter(
+    (m) => m.project.toLowerCase() === siteName.toLowerCase()
+  );
+  const visibleMilestones = siteMilestones.length > 0 ? siteMilestones : ops.milestones;
+  const stampedPhotos = ops.approvals.filter((a) => Boolean(a.photoDataUrl));
+  const verifiedClaims = ops.paymentClaims;
 
-  const paidAmount = activeProject.spent || 198400000;
-  const remainingAmount = activeProject.contractAmount - paidAmount;
-  const progressPercent = activeProject.progress || 68;
+  const paidAmount = activeProject.spent || 0;
+  const remainingAmount = Math.max(0, activeProject.contractAmount - paidAmount);
+  const progressPercent = milestoneStats.pct;
 
   const [activeTab, setActiveTab] = useState<'milestones' | 'photos' | 'financials'>('milestones');
+  const [copiedLink, setCopiedLink] = useState(false);
 
-  const customerMilestones = [
-    { name: 'Foundation & Basement Retaining Raft', status: 'Completed', date: 'Jul 2025', approvedBy: 'Client Sign-off Verified' },
-    { name: 'RCC Superstructure (1st - 10th Floor)', status: 'Completed', date: 'Jun 2026', approvedBy: 'Client Sign-off Verified' },
-    { name: '11th - 14th Floor Slab Casting', status: 'In Progress (75%)', date: 'Dec 2026', approvedBy: 'Under Inspection' },
-    { name: 'Internal AAC Masonry & Electrical Piping', status: 'In Progress (40%)', date: 'Jan 2027', approvedBy: 'Pending Slab Completion' },
-    { name: 'Italian Marble Flooring & External Glazing', status: 'Upcoming', date: 'Apr 2027', approvedBy: 'Scheduled' },
-  ];
+  const shareUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/?mode=user&role=Customer&site=${encodeURIComponent(siteName)}`
+      : '';
+
+  const handleShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2400);
+    } catch {
+      // ignore clipboard errors cleanly
+    }
+  };
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -50,7 +63,15 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({ project:
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleShareLink()}
+            className="px-3.5 py-1.5 rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
+            <span>{copiedLink ? 'Live Link Copied' : 'Share Live Link'}</span>
+          </button>
           <span className="px-3.5 py-1.5 rounded-2xl bg-[#141C2E] border border-cyan-400/30 text-cyan-300 text-xs font-semibold">
             Client: <strong className="text-white">{activeProject.client}</strong>
           </span>
@@ -151,22 +172,26 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({ project:
         {/* Tab contents */}
         {activeTab === 'milestones' && (
           <div className="space-y-3 pt-2">
-            {customerMilestones.map((m, i) => (
-              <div key={i} className="p-3.5 rounded-2xl bg-[#111726] border border-slate-800 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-3">
+            {visibleMilestones.map((m) => (
+              <div key={m.id} className="p-3.5 rounded-2xl bg-[#111726] border border-slate-800 flex items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-3 min-w-0">
                   <CheckCircle2
-                    className={`w-4 h-4 ${
+                    className={`w-4 h-4 shrink-0 ${
                       m.status === 'Completed' ? 'text-emerald-400' : 'text-cyan-400'
                     }`}
                   />
-                  <div>
-                    <div className="font-bold text-white">{m.name}</div>
-                    <div className="text-[10px] text-slate-400">{m.approvedBy}</div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-white truncate">{m.task}</div>
+                    <div className="text-[10px] text-slate-400">
+                      {m.wbsLevel} · Lead: {m.assignedEngineer}
+                    </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <span className="font-mono text-cyan-300 font-bold">{m.status}</span>
-                  <div className="text-[10px] text-slate-500">{m.date}</div>
+                <div className="text-right shrink-0">
+                  <span className="font-mono text-cyan-300 font-bold">
+                    {m.status === 'Completed' ? 'Completed' : `${m.status} (${m.progress}%)`}
+                  </span>
+                  <div className="text-[10px] text-slate-500 font-mono">{m.endDate}</div>
                 </div>
               </div>
             ))}
@@ -174,46 +199,68 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({ project:
         )}
 
         {activeTab === 'photos' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-            <div className="rounded-2xl overflow-hidden border border-slate-800 relative group">
-              <img
-                src="https://images.unsplash.com/photo-1541888946425-d0fbb18015f6?auto=format&fit=crop&w=800&q=80"
-                alt="14th floor slab"
-                className="w-full h-44 object-cover"
-              />
-              <div className="p-2.5 bg-[#090D16] text-xs">
-                <div className="font-bold text-white">14th Floor Rebar Shuttering Ready</div>
-                <div className="text-[10px] text-slate-400">Captured: Today 10:30 AM • Site Cam #3</div>
-              </div>
+          stampedPhotos.length === 0 ? (
+            <div className="p-8 rounded-2xl bg-[#111726] border border-slate-800 text-center space-y-2 text-xs">
+              <Camera className="w-8 h-8 text-slate-500 mx-auto" />
+              <div className="font-bold text-slate-200">No Stamped Site Photos Yet</div>
+              <p className="text-slate-400 max-w-sm mx-auto">
+                GPS-stamped proof photos captured in Field Studio or Safety Reports will appear here automatically.
+              </p>
             </div>
-            <div className="rounded-2xl overflow-hidden border border-slate-800 relative group">
-              <img
-                src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80"
-                alt="Front elevation"
-                className="w-full h-44 object-cover"
-              />
-              <div className="p-2.5 bg-[#090D16] text-xs">
-                <div className="font-bold text-white">Front Elevation Structure Overview</div>
-                <div className="text-[10px] text-slate-400">Captured: Yesterday 04:15 PM • Drone Survey</div>
-              </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+              {stampedPhotos.map((p) => (
+                <div key={p.id} className="rounded-2xl overflow-hidden border border-slate-800">
+                  <img
+                    src={p.photoDataUrl}
+                    alt={p.title}
+                    className="w-full h-44 object-cover"
+                  />
+                  <div className="p-2.5 bg-[#090D16] text-xs">
+                    <div className="font-bold text-white">{p.title}</div>
+                    <div className="text-[10px] text-slate-400">
+                      {p.from}{p.gpsLabel ? ` · ${p.gpsLabel}` : ''}
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
+          )
         )}
 
         {activeTab === 'financials' && (
-          <div className="p-4 rounded-2xl bg-[#111726] border border-slate-800 space-y-3 text-xs">
-            <div className="flex items-center justify-between text-slate-400">
-              <span>RERA Registered Escrow Bank:</span>
-              <span className="font-mono text-white font-bold">ICICI Bank Ltd - Jubilee Hills</span>
+          <div className="space-y-3 text-xs">
+            <div className="p-4 rounded-2xl bg-[#111726] border border-slate-800 space-y-3">
+              <div className="flex items-center justify-between text-slate-400">
+                <span>RERA Registered Escrow Bank:</span>
+                <span className="font-mono text-white font-bold">ICICI Bank Ltd - Jubilee Hills</span>
+              </div>
+              <div className="flex items-center justify-between text-slate-400">
+                <span>Escrow Account Number:</span>
+                <span className="font-mono text-cyan-300">0021-9981-XXXX</span>
+              </div>
+              <div className="flex items-center justify-between text-slate-400">
+                <span>Live Payment Claims Logged:</span>
+                <span className="font-mono text-emerald-400 font-bold">{verifiedClaims.length} Claims</span>
+              </div>
             </div>
-            <div className="flex items-center justify-between text-slate-400">
-              <span>Escrow Account Number:</span>
-              <span className="font-mono text-cyan-300">0021-9981-XXXX</span>
-            </div>
-            <div className="flex items-center justify-between text-slate-400">
-              <span>Dual Authorization:</span>
-              <span className="text-emerald-400 font-semibold">Architect Certificate Verified</span>
-            </div>
+            {verifiedClaims.length === 0 ? (
+              <div className="p-4 rounded-2xl bg-[#111726] border border-slate-800 text-slate-400 text-center">
+                No payment claims logged for this site yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-800 rounded-2xl bg-[#111726] border border-slate-800 overflow-hidden">
+                {verifiedClaims.slice(0, 5).map((c) => (
+                  <div key={c.id} className="px-4 py-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-white truncate">{c.vendorOrPayee}</div>
+                      <div className="text-[10px] text-slate-400 font-mono">{c.utrNumber || 'Pending UTR'}</div>
+                    </div>
+                    <div className="font-mono font-bold text-cyan-300">₹{c.amount.toLocaleString('en-IN')}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

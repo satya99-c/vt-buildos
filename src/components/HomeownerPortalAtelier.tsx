@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Sun, Moon } from 'lucide-react';
 import { useFieldOps, getSiteMilestoneStats } from '../lib/fieldOpsStore';
 import { FieldLang, speakInLanguage } from './VoiceAperture';
@@ -34,6 +34,18 @@ export const HomeownerPortalAtelier: React.FC<HomeownerPortalAtelierProps> = ({
   const totalCount = milestoneStats.total;
   const pct = milestoneStats.pct;
   const stampedPhotos = ops.approvals.filter((a) => Boolean(a.photoDataUrl)).slice(0, 3);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const handleShareLink = async () => {
+    try {
+      const url = `${window.location.origin}/?mode=user&role=Customer&site=${encodeURIComponent(ops.siteName)}`;
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2400);
+    } catch {
+      // ignore
+    }
+  };
 
   const heading =
     lang === 'te' ? 'మీ ఇంటి నిర్మాణ ప్రయాణం.' : lang === 'hi' ? 'आपके घर की निर्माण यात्रा।' : 'Your home, transparently built.';
@@ -85,6 +97,14 @@ export const HomeownerPortalAtelier: React.FC<HomeownerPortalAtelierProps> = ({
               style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleShareLink()}
+              className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer"
+              style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
+            >
+              {copiedLink ? 'Link Copied' : 'Share Link'}
             </button>
             <button
               type="button"

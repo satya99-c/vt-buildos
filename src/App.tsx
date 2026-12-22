@@ -25,6 +25,7 @@ import { SimpleLoginView } from './components/SimpleLoginView';
 import { UserShell } from './components/UserShell';
 import { AdminCommandView } from './components/AdminCommandView';
 import { HomeownerPortalAtelier } from './components/HomeownerPortalAtelier';
+import { AmbientCanvas } from './components/AmbientCanvas';
 import { FieldLang } from './components/VoiceAperture';
 import { fieldOpsActions } from './lib/fieldOpsStore';
 import { organizations, initialProjects, demoProjects } from './data/mockData';
@@ -184,7 +185,19 @@ export const App: React.FC = () => {
     syncBrowserUrl('admin', currentRole, fieldLang, tab);
   };
 
+  const [pendingFieldAction, setPendingFieldAction] = useState<'overview' | 'crew' | 'materials' | 'deliveries' | 'safety' | null>(null);
+
   const handlePickWorkspaceRole = (role: UserRole, shell: 'user' | 'admin') => {
+    setPendingFieldAction(null);
+    handleSetWorkspaceMode(shell === 'admin' ? 'command' : 'user', role);
+  };
+
+  const handleQuickJump = (
+    role: UserRole,
+    shell: 'user' | 'admin',
+    action: 'overview' | 'crew' | 'materials' | 'deliveries' | 'safety'
+  ) => {
+    setPendingFieldAction(action);
     handleSetWorkspaceMode(shell === 'admin' ? 'command' : 'user', role);
   };
 
@@ -266,55 +279,70 @@ export const App: React.FC = () => {
 
   if (workspaceMode === 'landing') {
     return (
-      <SimpleLoginView
-        theme={theme}
-        onToggleTheme={handleToggleTheme}
-        lang={fieldLang}
-        onSelectLang={handleSelectFieldLang}
-        onPickRole={handlePickWorkspaceRole}
-      />
+      <>
+        <AmbientCanvas theme={theme} />
+        <SimpleLoginView
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          lang={fieldLang}
+          onSelectLang={handleSelectFieldLang}
+          onPickRole={handlePickWorkspaceRole}
+          onQuickJump={handleQuickJump}
+        />
+      </>
     );
   }
 
   if (workspaceMode === 'user') {
     if (currentRole === 'Customer') {
       return (
-        <HomeownerPortalAtelier
+        <>
+          <AmbientCanvas theme={theme} />
+          <HomeownerPortalAtelier
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            lang={fieldLang}
+            onSelectLang={handleSelectFieldLang}
+            onSwitchRole={() => handleSetWorkspaceMode('landing')}
+            onOpenAdmin={() => {
+              setCurrentRole('Owner');
+              handleSetWorkspaceMode('command');
+            }}
+          />
+        </>
+      );
+    }
+    return (
+      <>
+        <AmbientCanvas theme={theme} />
+        <UserShell
+          role={currentRole}
+          project={projects[0] || demoProjects[0]}
           theme={theme}
           onToggleTheme={handleToggleTheme}
           lang={fieldLang}
           onSelectLang={handleSelectFieldLang}
           onSwitchRole={() => handleSetWorkspaceMode('landing')}
-          onOpenAdmin={() => {
-            setCurrentRole('Owner');
-            handleSetWorkspaceMode('command');
-          }}
+          onOpenAdmin={() => handleSetWorkspaceMode('command', 'Owner')}
+          initialAction={pendingFieldAction}
+          onActionConsumed={() => setPendingFieldAction(null)}
         />
-      );
-    }
-    return (
-      <UserShell
-        role={currentRole}
-        project={projects[0] || demoProjects[0]}
-        theme={theme}
-        onToggleTheme={handleToggleTheme}
-        lang={fieldLang}
-        onSelectLang={handleSelectFieldLang}
-        onSwitchRole={() => handleSetWorkspaceMode('landing')}
-        onOpenAdmin={() => handleSetWorkspaceMode('command', 'Owner')}
-      />
+      </>
     );
   }
 
   if (workspaceMode === 'command') {
     return (
-      <AdminCommandView
-        theme={theme}
-        onToggleTheme={handleToggleTheme}
-        onOpenFieldStudio={() => handleSetWorkspaceMode('user', 'Supervisor')}
-        onOpenFullErp={() => handleSetWorkspaceMode('admin', 'Owner')}
-        onSwitchRole={() => handleSetWorkspaceMode('landing')}
-      />
+      <>
+        <AmbientCanvas theme={theme} />
+        <AdminCommandView
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          onOpenFieldStudio={() => handleSetWorkspaceMode('user', 'Supervisor')}
+          onOpenFullErp={() => handleSetWorkspaceMode('admin', 'Owner')}
+          onSwitchRole={() => handleSetWorkspaceMode('landing')}
+        />
+      </>
     );
   }
 

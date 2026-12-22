@@ -786,8 +786,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 [data-theme="dark"],
 .dark-theme {
   --vt-bg: #050505;
-  --vt-surface: #0d0d0d;
-  --vt-surface-soft: #151412;
+  --vt-surface: rgba(14, 13, 11, 0.72);
+  --vt-surface-soft: rgba(24, 22, 18, 0.78);
   --vt-ink: #f5f2eb;
   --vt-muted: #9c978d;
   --vt-border: rgba(245, 242, 235, 0.09);
@@ -800,10 +800,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   --vt-warn: #d8a657;
   --vt-danger: #d96b63;
   --vt-grid: rgba(245, 242, 235, 0.032);
-  --vt-bg-photo: url('/site-hero.jpg');
-  --vt-bg-wash-top: rgba(5, 5, 5, 0.94);
-  --vt-bg-wash-mid: rgba(5, 5, 5, 0.86);
-  --vt-bg-wash-bot: rgba(5, 5, 5, 0.82);
   --vt-shadow: 0 1px 2px rgba(0, 0, 0, 0.45),
                0 26px 60px -30px rgba(0, 0, 0, 0.85);
 }
@@ -811,8 +807,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 [data-theme="light"],
 .light-theme {
   --vt-bg: #f6f2ea;
-  --vt-surface: #fffdfa;
-  --vt-surface-soft: #efe9de;
+  --vt-surface: rgba(255, 253, 250, 0.78);
+  --vt-surface-soft: rgba(239, 233, 222, 0.76);
   --vt-ink: #132925;
   --vt-muted: #5a6863;
   --vt-border: rgba(19, 41, 37, 0.095);
@@ -825,10 +821,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   --vt-warn: #9a6b1f;
   --vt-danger: #9f332b;
   --vt-grid: rgba(19, 41, 37, 0.038);
-  --vt-bg-photo: url('/site-hero.jpg');
-  --vt-bg-wash-top: rgba(246, 242, 234, 0.92);
-  --vt-bg-wash-mid: rgba(246, 242, 234, 0.85);
-  --vt-bg-wash-bot: rgba(246, 242, 234, 0.80);
   --vt-shadow: 0 1px 2px rgba(19, 41, 37, 0.05),
                0 22px 48px -28px rgba(19, 41, 37, 0.16);
 }
@@ -845,24 +837,20 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   letter-spacing: -0.03em;
 }
 
+/* Transparent stage so the living <AmbientCanvas /> flows cleanly behind all Atelier views */
 .vt-arch-grid {
-  background-color: var(--vt-bg);
+  background-color: transparent;
   color: var(--vt-ink);
-  background-image:
-    radial-gradient(ellipse 80% 50% at 50% 0%, var(--vt-brass-soft), transparent 70%),
-    linear-gradient(to right, var(--vt-grid) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--vt-grid) 1px, transparent 1px),
-    linear-gradient(
-      to bottom,
-      var(--vt-bg-wash-top) 0%,
-      var(--vt-bg-wash-mid) 45%,
-      var(--vt-bg-wash-bot) 100%
-    ),
-    var(--vt-bg-photo);
-  background-size: 100% 100%, 44px 44px, 44px 44px, 100% 100%, cover;
-  background-position: center top, 0 0, 0 0, center center, center bottom;
-  background-attachment: scroll, scroll, scroll, fixed, fixed;
-  background-repeat: no-repeat, repeat, repeat, no-repeat, no-repeat;
+  position: relative;
+  z-index: 1;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 .vt-surface {
@@ -895,6 +883,8 @@ select:focus-visible {
 .vt-tile {
   background-color: var(--vt-surface);
   border: 1px solid var(--vt-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.22s ease,
               box-shadow 0.24s ease,
@@ -909,6 +899,102 @@ select:focus-visible {
 
 .vt-tile:active {
   transform: scale(0.985);
+}
+
+/* Interactive 3D tilt + pointer-tracking spotlight glass cards */
+.vt-interactive-card {
+  --mx: 50%;
+  --my: 0%;
+  background-color: var(--vt-surface);
+  border: 1px solid var(--vt-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.24s ease,
+              box-shadow 0.28s ease,
+              background-color 0.24s ease;
+}
+
+.vt-interactive-card:hover {
+  border-color: rgba(201, 169, 116, 0.42);
+  box-shadow:
+    var(--vt-shadow),
+    0 0 0 1px rgba(201, 169, 116, 0.14),
+    0 18px 42px -24px rgba(201, 169, 116, 0.32);
+}
+
+[data-theme="light"] .vt-interactive-card:hover,
+.light-theme .vt-interactive-card:hover {
+  border-color: rgba(158, 124, 71, 0.42);
+  box-shadow:
+    var(--vt-shadow),
+    0 0 0 1px rgba(158, 124, 71, 0.12),
+    0 16px 36px -22px rgba(158, 124, 71, 0.24);
+}
+
+.vt-interactive-card:active {
+  transform: scale(0.965) !important;
+  transition-duration: 0.1s;
+}
+
+.vt-card-spotlight {
+  background: radial-gradient(
+    240px circle at var(--mx) var(--my),
+    var(--vt-brass-soft),
+    transparent 65%
+  );
+}
+
+/* Staggered entrance animation */
+@keyframes vtStaggerIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.vt-stagger {
+  opacity: 0;
+  animation: vtStaggerIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vt-stagger {
+    opacity: 1;
+    animation: none;
+  }
+  .vt-interactive-card:hover {
+    transform: none !important;
+  }
+}
+
+/* Live subtle pulsing status beacon */
+@keyframes vtLivePulse {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.9); opacity: 0; }
+}
+
+.vt-live-dot {
+  position: relative;
+  display: inline-flex;
+  width: 6px;
+  height: 6px;
+}
+.vt-live-dot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: var(--vt-ok);
+  animation: vtLivePulse 2.2s ease-out infinite;
+}
+.vt-live-dot::after {
+  content: '';
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: var(--vt-ok);
 }
 
 .vt-tactile {

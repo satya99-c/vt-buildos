@@ -21,6 +21,7 @@ interface UserShellProps {
   onSelectLang: (lang: FieldLang) => void;
   onSwitchRole: () => void;
   onOpenAdmin: () => void;
+  siteGateLocked?: boolean;
   initialAction?: 'overview' | 'crew' | 'materials' | 'deliveries' | 'safety' | null;
   onActionConsumed?: () => void;
 }
@@ -254,6 +255,7 @@ export const UserShell: React.FC<UserShellProps> = ({
   onSelectLang,
   onSwitchRole,
   onOpenAdmin,
+  siteGateLocked = false,
   initialAction,
   onActionConsumed,
 }) => {
@@ -577,36 +579,40 @@ export const UserShell: React.FC<UserShellProps> = ({
               WhatsApp
             </button>
 
-            <button
-              type="button"
-              onClick={onSwitchRole}
-              className="vt-tactile h-9 lg:h-10 px-2.5 lg:px-3.5 rounded-xl text-[11px] lg:text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
-              style={{
-                backgroundColor: 'var(--vt-bg)',
-                border: '1px solid var(--vt-border)',
-                color: 'var(--vt-ink)',
-              }}
-            >
-              <span className="sm:hidden">Role</span>
-              <span className="hidden sm:inline">{c.switchRole}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer hidden sm:inline-flex items-center gap-2 whitespace-nowrap shrink-0"
-              style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }}
-            >
-              <span>{c.commandBtn}</span>
-              {pendingCount > 0 && (
-                <span
-                  className="vt-num px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none"
-                  style={{ backgroundColor: 'var(--vt-danger)', color: '#ffffff' }}
+            {!siteGateLocked && (
+              <>
+                <button
+                  type="button"
+                  onClick={onSwitchRole}
+                  className="vt-tactile h-9 lg:h-10 px-2.5 lg:px-3.5 rounded-xl text-[11px] lg:text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+                  style={{
+                    backgroundColor: 'var(--vt-bg)',
+                    border: '1px solid var(--vt-border)',
+                    color: 'var(--vt-ink)',
+                  }}
                 >
-                  {pendingCount}
-                </span>
-              )}
-            </button>
+                  <span className="sm:hidden">Role</span>
+                  <span className="hidden sm:inline">{c.switchRole}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenAdmin}
+                  className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer hidden sm:inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+                  style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }}
+                >
+                  <span>{c.commandBtn}</span>
+                  {pendingCount > 0 && (
+                    <span
+                      className="vt-num px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none"
+                      style={{ backgroundColor: 'var(--vt-danger)', color: '#ffffff' }}
+                    >
+                      {pendingCount}
+                    </span>
+                  )}
+                </button>
+              </>
+            )}
           </div>
         </header>
 
@@ -1108,22 +1114,26 @@ export const UserShell: React.FC<UserShellProps> = ({
               WhatsApp
             </button>
 
-            <button
-              type="button"
-              onClick={onSwitchRole}
-              className="vt-tactile min-h-[40px] px-4 rounded-xl font-medium cursor-pointer"
-              style={{ border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
-            >
-              {c.switchRole}
-            </button>
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="vt-tactile min-h-[40px] px-4 rounded-xl font-semibold cursor-pointer sm:hidden"
-              style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }}
-            >
-              {c.commandBtn}
-            </button>
+            {!siteGateLocked && (
+              <>
+                <button
+                  type="button"
+                  onClick={onSwitchRole}
+                  className="vt-tactile min-h-[40px] px-4 rounded-xl font-medium cursor-pointer"
+                  style={{ border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
+                >
+                  {c.switchRole}
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenAdmin}
+                  className="vt-tactile min-h-[40px] px-4 rounded-xl font-semibold cursor-pointer sm:hidden"
+                  style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }}
+                >
+                  {c.commandBtn}
+                </button>
+              </>
+            )}
           </div>
         </footer>
       </div>

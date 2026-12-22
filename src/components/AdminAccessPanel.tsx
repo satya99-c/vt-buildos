@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { UserRole } from '../types';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
+import { useAuthStatus, setOwnerPin, disableOwnerPin, lockOwnerSession } from '../lib/authService';
 
 const ALL_ROLES: UserRole[] = [
   'Owner',
@@ -16,12 +17,46 @@ const ALL_ROLES: UserRole[] = [
 
 export const AdminAccessPanel: React.FC = () => {
   const ops = useFieldOps();
+  const auth = useAuthStatus();
   const [name, setName] = useState('');
   const [role, setRole] = useState<UserRole>('Supervisor');
   const [site, setSite] = useState(ops.siteName);
   const [lang, setLang] = useState<'en' | 'te' | 'hi'>('te');
   const [contact, setContact] = useState('');
   const [formError, setFormError] = useState('');
+  const [pinInput, setPinInput] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+  const [pinMsg, setPinMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const [showPinForm, setShowPinForm] = useState(false);
+
+  const handleSavePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{4}$/.test(pinInput)) {
+      setPinMsg({ tone: 'err', text: 'Enter exactly 4 digits (0–9).' });
+      return;
+    }
+    if (pinInput !== pinConfirm) {
+      setPinMsg({ tone: 'err', text: 'PIN entries do not match.' });
+      return;
+    }
+    const res = await setOwnerPin(pinInput);
+    if (!res.ok) {
+      setPinMsg({ tone: 'err', text: res.error || 'Could not save PIN.' });
+      return;
+    }
+    setPinInput('');
+    setPinConfirm('');
+    setShowPinForm(false);
+    setPinMsg({ tone: 'ok', text: 'Owner 4-digit PIN enabled for Command Suite & Full ERP.' });
+  };
+
+  const handleDisablePin = () => {
+    disableOwnerPin();
+    setShowPinForm(false);
+    setPinInput('');
+    setPinConfirm('');
+    setPinMsg({ tone: 'ok', text: 'Owner PIN lock disabled (1-tap demo mode active).' });
+  };
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,8 +87,143 @@ export const AdminAccessPanel: React.FC = () => {
           Access Matrix
         </h2>
         <p className="text-xs mt-1" style={{ color: 'var(--vt-muted)' }}>
-          Assign roles, sites, default language, and Easy Mode per person. Access is enforced server-side via Postgres Row-Level Security.
+          Assign roles, sites, default language, and Easy Mode per person. Access is enforced server-side via Postgres Row-Level Security when Supabase Auth is connected.
         </p>
+      </div>
+
+      {/* Owner PIN Lock & Auth Mode Card (#39) */}
+      <div
+        className="rounded-2xl p-4 sm:p-5 space-y-3 border"
+        style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)' }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold" style={{ color: 'var(--vt-ink)' }}>
+                Owner / Admin Sign-In Guard
+              </h3>
+              <span
+                className="text-[10px] font-semibold uppercase tracking-[0.12em] px-2 py-0.5 rounded-full border"
+                style={{
+                  borderColor: auth.mode === 'supabase' ? 'var(--vt-ok)' : 'var(--vt-brass)',
+                  color: auth.mode === 'supabase' ? 'var(--vt-ok)' : 'var(--vt-brass)',
+                }}
+              >
+                {auth.mode === 'supabase' ? 'Supabase Auth Live' : 'Local Demo Lock'}
+              </span>
+              {auth.lockEnabled && (
+                <span
+                  className="text-[10px] font-semibold uppercase tracking-[0.12em] px-2 py-0.5 rounded-full"
+                  style={{ backgroundColor: 'var(--vt-ok)', color: '#080808' }}
+                >
+                  PIN ON
+                </span>
+              )}
+            </div>
+            <p className="text-xs" style={{ color: 'var(--vt-muted)' }}>
+              {auth.mode === 'supabase'
+                ? `Signed in${auth.supabaseUserEmail ? ` as ${auth.supabaseUserEmail}` : ''}. Optional 4-digit PIN adds a quick shared-phone lock.`
+                : 'Off by default for 1-tap demos. Enable a 4-digit PIN to guard Command Suite & Full ERP on shared site phones.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {!showPinForm && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPinMsg(null);
+                  setShowPinForm(true);
+                }}
+                className="vt-tactile min-h-[38px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer"
+                style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }}
+              >
+                {auth.lockEnabled ? 'Change PIN' : 'Enable 4-Digit PIN'}
+              </button>
+            )}
+            {auth.lockEnabled && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    lockOwnerSession();
+                    setPinMsg({ tone: 'ok', text: 'Session locked. Next admin entry will ask for your PIN.' });
+                  }}
+                  className="vt-tactile min-h-[38px] px-3 rounded-xl text-xs font-medium cursor-pointer border"
+                  style={{ borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
+                >
+                  Lock Now
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDisablePin}
+                  className="vt-tactile min-h-[38px] px-3 rounded-xl text-xs font-medium cursor-pointer border"
+                  style={{ borderColor: 'var(--vt-danger-border)', color: 'var(--vt-danger)' }}
+                >
+                  Turn Off
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {showPinForm && (
+          <form onSubmit={handleSavePin} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2 border-t" style={{ borderColor: 'var(--vt-border)' }}>
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              placeholder="New 4-digit PIN"
+              aria-label="New 4-digit PIN"
+              className="sm:col-span-4 min-h-[42px] rounded-xl px-3 text-xs vt-num border focus:outline-none"
+              style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
+            />
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              value={pinConfirm}
+              onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              placeholder="Confirm PIN"
+              aria-label="Confirm 4-digit PIN"
+              className="sm:col-span-4 min-h-[42px] rounded-xl px-3 text-xs vt-num border focus:outline-none"
+              style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
+            />
+            <div className="sm:col-span-4 flex items-center gap-2">
+              <button
+                type="submit"
+                className="vt-tactile flex-1 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer"
+                style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }}
+              >
+                Save PIN
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPinForm(false);
+                  setPinInput('');
+                  setPinConfirm('');
+                }}
+                className="vt-tactile min-h-[42px] px-3 rounded-xl text-xs font-medium cursor-pointer border"
+                style={{ borderColor: 'var(--vt-border)', color: 'var(--vt-muted)' }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        {pinMsg && (
+          <div
+            className="text-xs font-semibold"
+            role={pinMsg.tone === 'err' ? 'alert' : 'status'}
+            style={{ color: pinMsg.tone === 'err' ? 'var(--vt-danger)' : 'var(--vt-ok)' }}
+          >
+            {pinMsg.text}
+          </div>
+        )}
       </div>
 
       {/* Add Member Strip */}

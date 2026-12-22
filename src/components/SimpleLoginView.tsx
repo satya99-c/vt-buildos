@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Sun, Moon, CalendarCheck } from 'lucide-react';
+import { Sun, Moon, CalendarCheck, Lock } from 'lucide-react';
 import { UserRole } from '../types';
 import { FieldLang, speakInLanguage } from './VoiceAperture';
 import { InteractiveCard } from './InteractiveCard';
 import { useFieldOps } from '../lib/fieldOpsStore';
+import { useAuthStatus } from '../lib/authService';
 import { BookDemoModal } from './BookDemoModal';
 
 interface SimpleLoginViewProps {
@@ -217,6 +218,7 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
 }) => {
   const c = COPY[lang];
   const ops = useFieldOps();
+  const auth = useAuthStatus();
   const [hoveredRole, setHoveredRole] = useState<string | null>(null);
   const [showDemoModal, setShowDemoModal] = useState(false);
 
@@ -843,6 +845,9 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
               </span>
               <span className="hidden sm:inline">{c.adminLink}</span>
             </span>
+            {auth.requiresAdminAuth && (
+              <Lock className="w-3.5 h-3.5 shrink-0 opacity-85" aria-label="Protected by sign-in or PIN" />
+            )}
             {pendingApprovals > 0 && (
               <span
                 className="vt-num px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none"

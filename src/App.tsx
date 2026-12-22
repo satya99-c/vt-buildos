@@ -3,9 +3,18 @@ import { SimpleLoginView } from './components/SimpleLoginView';
 import { AmbientCanvas } from './components/AmbientCanvas';
 import { FieldLang } from './components/VoiceAperture';
 import { fieldOpsActions } from './lib/fieldOpsStore';
+import {
+  useAuthStatus,
+  getAuthSnapshot,
+  isSiteGateUrl,
+  signOutAll,
+  syncSupabaseAuthListener,
+} from './lib/authService';
 import { organizations, initialProjects, demoProjects } from './data/mockData';
 import { Organization, TenantId, UserProfile, UserRole, Project } from './types';
 import { dbFetchProjects } from './lib/supabase';
+
+const AuthGateModal = lazy(() => import('./components/AuthGateModal').then((m) => ({ default: m.AuthGateModal })));
 
 const Sidebar = lazy(() => import('./components/Sidebar').then((m) => ({ default: m.Sidebar })));
 const Header = lazy(() => import('./components/Header').then((m) => ({ default: m.Header })));
@@ -65,14 +74,26 @@ export const App: React.FC = () => {
     }
   });
 
+  const auth = useAuthStatus();
+  const [siteGateLocked, setSiteGateLocked] = useState<boolean>(() => isSiteGateUrl());
+  const [pendingAuthTarget, setPendingAuthTarget] = useState<{ mode: 'command' | 'admin'; role?: UserRole } | null>(null);
+
   // Workspace mode: 'landing' (Role Picker), 'user' (Field Studio), 'command' (7 AM Brief & Approvals), 'admin' (Full 15-Module ERP)
   const [workspaceMode, setWorkspaceMode] = useState<'landing' | 'user' | 'command' | 'admin'>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       const urlMode = params.get('mode');
-      if (urlMode === 'user' || urlMode === 'command' || urlMode === 'admin') return urlMode;
+      const needsAuth = getAuthSnapshot().requiresAdminAuth;
+      if (urlMode === 'user') return 'user';
+      if (urlMode === 'command' || urlMode === 'admin') {
+        return needsAuth ? 'landing' : urlMode;
+      }
       const saved = localStorage.getItem('vt_workspace_mode');
-      return saved === 'user' || saved === 'command' || saved === 'admin' ? saved : 'landing';
+      if (saved === 'user') return 'user';
+      if (saved === 'command' || saved === 'admin') {
+        return needsAuth ? 'landing' : saved;
+      }
+      return 'landing';
     } catch {
       return 'landing';
     }
@@ -131,13 +152,22 @@ export const App: React.FC = () => {
         const urlLang = params.get('lang');
         const urlTab = params.get('tab');
 
-        if (urlMode === 'user' || urlMode === 'command' || urlMode === 'admin') {
-          setWorkspaceMode(urlMode);
-          localStorage.setItem('vt_workspace_mode', urlMode);
+        if (urlMode === 'command' || urlMode === 'admin') {
+          if (getAuthSnapshot().requiresAdminAuth) {
+            setPendingAuthTarget({ mode: urlMode, role: urlRole || 'Owner' });
+            setWorkspaceMode('landing');
+          } else {
+            setWorkspaceMode(urlMode);
+            localStorage.setItem('vt_workspace_mode', urlMode);
+          }
+        } else if (urlMode === 'user') {
+          setWorkspaceMode('user');
+          localStorage.setItem('vt_workspace_mode', 'user');
         } else {
           setWorkspaceMode('landing');
           localStorage.setItem('vt_workspace_mode', 'landing');
         }
+        setSiteGateLocked(isSiteGateUrl());
         if (urlRole) setCurrentRole(urlRole);
         if (urlLang === 'en' || urlLang === 'te' || urlLang === 'hi') setFieldLang(urlLang);
         if (urlTab) setActiveTab(urlTab);
@@ -159,12 +189,17 @@ export const App: React.FC = () => {
       if (urlSite) fieldOpsActions.setSiteName(urlSite);
       if (urlRole) setCurrentRole(urlRole);
       if (urlTab) setActiveTab(urlTab);
+      const urlMode = params.get('mode');
+      if ((urlMode === 'command' || urlMode === 'admin') && getAuthSnapshot().requiresAdminAuth) {
+        setPendingAuthTarget({ mode: urlMode, role: urlRole || 'Owner' });
+      }
+      setSiteGateLocked(isSiteGateUrl());
     } catch {
       // ignore
     }
   }, []);
 
-  const handleSetWorkspaceMode = (
+  const commitWorkspaceMode = (
     next: 'landing' | 'user' | 'command' | 'admin',
     roleOverride?: UserRole
   ) => {
@@ -177,6 +212,26 @@ export const App: React.FC = () => {
       // ignore
     }
     syncBrowserUrl(next, resolvedRole, fieldLang, activeTab);
+  };
+
+  const handleSetWorkspaceMode = (
+    next: 'landing' | 'user' | 'command' | 'admin',
+    roleOverride?: UserRole
+  ) => {
+    if ((next === 'command' || next === 'admin') && getAuthSnapshot().requiresAdminAuth) {
+      setPendingAuthTarget({ mode: next, role: roleOverride || 'Owner' });
+      return;
+    }
+    if (next === 'landing') {
+      setSiteGateLocked(false);
+    }
+    commitWorkspaceMode(next, roleOverride);
+  };
+
+  const handleLockAndSignOut = async () => {
+    setPendingAuthTarget(null);
+    await signOutAll();
+    commitWorkspaceMode('landing');
   };
 
   const handleSelectFieldLang = (next: FieldLang) => {
@@ -288,6 +343,23 @@ export const App: React.FC = () => {
     setProjects([p, ...projects]);
   };
 
+  const authModal = (
+    <Suspense fallback={null}>
+      <AuthGateModal
+        isOpen={Boolean(pendingAuthTarget)}
+        destinationLabel={pendingAuthTarget?.mode === 'admin' ? 'Full ERP' : 'Command Suite'}
+        onClose={() => setPendingAuthTarget(null)}
+        onSuccess={() => {
+          const target = pendingAuthTarget;
+          setPendingAuthTarget(null);
+          if (target) {
+            commitWorkspaceMode(target.mode, target.role);
+          }
+        }}
+      />
+    </Suspense>
+  );
+
   if (workspaceMode === 'landing') {
     return (
       <>
@@ -300,6 +372,7 @@ export const App: React.FC = () => {
           onPickRole={handlePickWorkspaceRole}
           onQuickJump={handleQuickJump}
         />
+        {authModal}
       </>
     );
   }
@@ -316,12 +389,10 @@ export const App: React.FC = () => {
               lang={fieldLang}
               onSelectLang={handleSelectFieldLang}
               onSwitchRole={() => handleSetWorkspaceMode('landing')}
-              onOpenAdmin={() => {
-                setCurrentRole('Owner');
-                handleSetWorkspaceMode('command');
-              }}
+              onOpenAdmin={() => handleSetWorkspaceMode('command', 'Owner')}
             />
           </Suspense>
+          {authModal}
         </>
       );
     }
@@ -338,10 +409,12 @@ export const App: React.FC = () => {
             onSelectLang={handleSelectFieldLang}
             onSwitchRole={() => handleSetWorkspaceMode('landing')}
             onOpenAdmin={() => handleSetWorkspaceMode('command', 'Owner')}
+            siteGateLocked={siteGateLocked}
             initialAction={pendingFieldAction}
             onActionConsumed={() => setPendingFieldAction(null)}
           />
         </Suspense>
+        {authModal}
       </>
     );
   }
@@ -357,8 +430,10 @@ export const App: React.FC = () => {
             onOpenFieldStudio={() => handleSetWorkspaceMode('user', 'Supervisor')}
             onOpenFullErp={() => handleSetWorkspaceMode('admin', 'Owner')}
             onSwitchRole={() => handleSetWorkspaceMode('landing')}
+            onLock={() => void handleLockAndSignOut()}
           />
         </Suspense>
+        {authModal}
       </>
     );
   }
@@ -494,7 +569,10 @@ export const App: React.FC = () => {
         <SupabaseModal
           isOpen={isSupabaseModalOpen}
           onClose={() => setIsSupabaseModalOpen(false)}
-          onConnectionChange={() => refreshProjectsFromDb()}
+          onConnectionChange={() => {
+            syncSupabaseAuthListener();
+            void refreshProjectsFromDb();
+          }}
         />
       </Suspense>
 
@@ -556,7 +634,22 @@ export const App: React.FC = () => {
           </svg>
           <span>Field Studio</span>
         </button>
+        {(auth.lockEnabled || auth.supabaseSignedIn) && (
+          <button
+            type="button"
+            onClick={() => void handleLockAndSignOut()}
+            className="vt-tactile px-3.5 py-2.5 rounded-full text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-1.5 border"
+            style={{
+              backgroundColor: 'var(--vt-surface)',
+              color: 'var(--vt-ink)',
+              borderColor: 'var(--vt-border-strong)',
+            }}
+          >
+            <span>{auth.supabaseSignedIn ? 'Sign Out' : 'Lock'}</span>
+          </button>
+        )}
       </div>
+      {authModal}
     </div>
   );
 };

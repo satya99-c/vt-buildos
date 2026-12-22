@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Sun, Moon } from 'lucide-react';
+import { Sun, Moon, Lock } from 'lucide-react';
 import { useFieldOps, fieldOpsActions, ApprovalItem } from '../lib/fieldOpsStore';
+import { useAuthStatus } from '../lib/authService';
 import { AdminAccessPanel } from './AdminAccessPanel';
 import { SimpleMoneyBoard } from './SimpleMoneyBoard';
 import { AdminOpsHealthBar } from './AdminOpsHealthBar';
@@ -12,6 +13,7 @@ interface AdminCommandViewProps {
   onOpenFieldStudio: () => void;
   onOpenFullErp: () => void;
   onSwitchRole: () => void;
+  onLock?: () => void;
 }
 
 function formatTimeAgo(iso: string): string {
@@ -29,8 +31,10 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
   onOpenFieldStudio,
   onOpenFullErp,
   onSwitchRole,
+  onLock,
 }) => {
   const ops = useFieldOps();
+  const auth = useAuthStatus();
   const [section, setSection] = useState<'approvals' | 'money' | 'access'>('approvals');
   const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [filter, setFilter] = useState<'pending' | 'all' | 'urgent'>('pending');
@@ -132,6 +136,18 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
             >
               Roles
             </button>
+            {onLock && (auth.lockEnabled || auth.supabaseSignedIn) && (
+              <button
+                type="button"
+                onClick={onLock}
+                title={auth.supabaseSignedIn ? 'Sign out & lock' : 'Lock Command Suite'}
+                className="vt-tactile min-h-[40px] px-3 rounded-xl text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+                style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>{auth.supabaseSignedIn ? 'Sign Out' : 'Lock'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onToggleTheme}

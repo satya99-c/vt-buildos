@@ -1,15 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Users2,
   Plus,
   X,
   Calendar,
-  Filter,
-  DollarSign,
   UserPlus,
 } from 'lucide-react';
-import { WorkerAttendance } from '../types';
-import { initialWorkers } from '../data/mockData';
+import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
 
 interface WorkforceViewProps {
   autoOpenAddModal?: boolean;
@@ -20,11 +18,12 @@ export const WorkforceView: React.FC<WorkforceViewProps> = ({
   autoOpenAddModal,
   onModalConsumed,
 }) => {
-  const [workers, setWorkers] = useState<WorkerAttendance[]>(initialWorkers);
-  const [selectedSite, setSelectedSite] = useState<string>('All');
-  const [searchTerm, setSearchTerm] = useState('');
+  const ops = useFieldOps();
+  const workers = ops.workers;
+  const [selectedSite] = useState<string>('All');
+  const [searchTerm] = useState('');
 
-  // Date Range Selector (Issue Fixed)
+  // Date Range Selector
   const [dateRangePreset, setDateRangePreset] = useState<'today' | 'week' | 'month' | 'custom'>('month');
   const [startDate, setStartDate] = useState('2026-11-01');
   const [endDate, setEndDate] = useState('2026-11-21');
@@ -32,16 +31,26 @@ export const WorkforceView: React.FC<WorkforceViewProps> = ({
   // New worker modal state
   const [showAddModal, setShowAddModal] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (autoOpenAddModal) {
       setShowAddModal(true);
       if (onModalConsumed) onModalConsumed();
     }
-  }, [autoOpenAddModal]);
+  }, [autoOpenAddModal, onModalConsumed]);
+
+  useEffect(() => {
+    if (!showAddModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowAddModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showAddModal]);
+
   const [newWorkerName, setNewWorkerName] = useState('');
   const [newWorkerRole, setNewWorkerRole] = useState('Mason');
   const [newWorkerWage, setNewWorkerWage] = useState<number>(0); // default 0 with manual typing
-  const [newWorkerSite, setNewWorkerSite] = useState('Site 1');
+  const [newWorkerSite, setNewWorkerSite] = useState(ops.siteName);
 
   const handleApplyPreset = (preset: 'today' | 'week' | 'month') => {
     setDateRangePreset(preset);
@@ -59,40 +68,21 @@ export const WorkforceView: React.FC<WorkforceViewProps> = ({
   };
 
   const handleToggleStatus = (workerId: string, newStatus: 'P' | 'A' | 'H') => {
-    setWorkers((prev) =>
-      prev.map((w) => {
-        if (w.id === workerId) {
-          let toPay = 0;
-          if (newStatus === 'P') toPay = w.dailyWage;
-          else if (newStatus === 'H') toPay = Math.round(w.dailyWage / 2);
-          else toPay = 0;
-
-          return {
-            ...w,
-            status: newStatus,
-            toPayToday: toPay,
-          };
-        }
-        return w;
-      })
-    );
+    fieldOpsActions.setWorkerStatus(workerId, newStatus, 'HR / Muster');
   };
 
   const handleAddWorker = () => {
     if (!newWorkerName.trim()) return;
     const wageVal = Number(newWorkerWage) || 0;
-    const newW: WorkerAttendance = {
-      id: 'w-' + Date.now(),
+    fieldOpsActions.addWorker({
       name: newWorkerName.trim(),
       role: newWorkerRole,
       category: 'Skilled',
       dailyWage: wageVal,
-      assignedSite: newWorkerSite,
+      assignedSite: newWorkerSite.trim() || ops.siteName,
       status: 'P',
-      toPayToday: wageVal,
       mobile: '+91 98480 00000',
-    };
-    setWorkers((prev) => [...prev, newW]);
+    });
     setNewWorkerName('');
     setNewWorkerWage(0);
     setShowAddModal(false);
@@ -337,17 +327,29 @@ export const WorkforceView: React.FC<WorkforceViewProps> = ({
         )}
       </div>
 
-      {/* Add Worker Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+      {/* Add Worker Modal (portaled above Sidebar stacking context) */}
+      {showAddModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-worker-title"
+          onClick={() => setShowAddModal(false)}
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl"
+          >
             <div className="flex justify-between items-center border-b border-white/5 pb-3">
               <div className="flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-cyan-400" />
-                <h3 className="text-base font-bold text-white">Add Worker to Muster</h3>
+                <h3 id="add-worker-title" className="text-base font-bold text-white">Add Worker to Muster</h3>
               </div>
               <button
                 onClick={() => setShowAddModal(false)}
+                aria-label="Close add worker modal"
                 className="p-1.5 rounded-full bg-slate-900 border border-white/10 text-slate-400 hover:text-white transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -424,7 +426,8 @@ export const WorkforceView: React.FC<WorkforceViewProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

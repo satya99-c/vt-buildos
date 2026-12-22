@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { WorkerAttendance, InventoryItem, UserRole, JournalEntry } from '../types';
-import { demoWorkers, demoInventory, initialJournalEntries } from '../data/mockData';
+import { WorkerAttendance, InventoryItem, UserRole, JournalEntry, PurchaseOrder } from '../types';
+import { demoWorkers, demoInventory, initialJournalEntries, initialPurchaseOrders } from '../data/mockData';
 import { enqueueMutation, flushOfflineQueue } from './offlineQueue';
 import { PaymentClaim, validatePaymentClaim } from './paymentGuard';
 
@@ -64,6 +64,18 @@ export interface AuditEntry {
   kind: ApprovalKind | 'System';
 }
 
+export interface DailySiteReport {
+  id: string;
+  timestamp: string;
+  date: string;
+  engineer: string;
+  site: string;
+  transcript: string;
+  tasksExtracted: string[];
+  materialsExtracted: string[];
+  status: 'Approved' | 'Audited';
+}
+
 export interface FieldOpsState {
   siteName: string;
   workers: WorkerAttendance[];
@@ -77,7 +89,30 @@ export interface FieldOpsState {
   leads: ClientLead[];
   paymentClaims: PaymentClaim[];
   journalEntries: JournalEntry[];
+  purchaseOrders: PurchaseOrder[];
+  dailyReports: DailySiteReport[];
 }
+
+const DEFAULT_DAILY_REPORTS: DailySiteReport[] = [
+  {
+    id: 'DSR-2026-089',
+    date: 'Today, 10:45 AM',
+    timestamp: '10:45 AM',
+    engineer: 'P. Satyanarayana (Site In-charge)',
+    site: 'VT Grandeur Luxury Towers · Block B',
+    transcript:
+      'Completed 2nd floor structural column casting. Used 12 cum RMC Grade M25. Curing ongoing on ground floor slabs. Require 100 bags cement tomorrow morning.',
+    tasksExtracted: [
+      'Second floor column casting completed (12 m³ pour)',
+      'Water curing maintenance on ground floor slab',
+    ],
+    materialsExtracted: [
+      'RMC M25 Concrete: 12 m³ consumed',
+      'Requisition: 100 Bags PPC Cement dispatched to Site B',
+    ],
+    status: 'Approved',
+  },
+];
 
 export const KNOWN_BANK_UTRS = ['UTR9988776655', 'IMPS4411223344'];
 
@@ -188,6 +223,8 @@ const buildDefaultState = (): FieldOpsState => ({
   leads: [],
   paymentClaims: DEFAULT_PAYMENT_CLAIMS,
   journalEntries: initialJournalEntries,
+  purchaseOrders: initialPurchaseOrders,
+  dailyReports: DEFAULT_DAILY_REPORTS,
 });
 
 function loadState(): FieldOpsState {
@@ -205,6 +242,8 @@ function loadState(): FieldOpsState {
       leads: Array.isArray(parsed.leads) ? parsed.leads : [],
       paymentClaims: Array.isArray(parsed.paymentClaims) ? parsed.paymentClaims : DEFAULT_PAYMENT_CLAIMS,
       journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : initialJournalEntries,
+      purchaseOrders: Array.isArray(parsed.purchaseOrders) ? parsed.purchaseOrders : initialPurchaseOrders,
+      dailyReports: Array.isArray(parsed.dailyReports) ? parsed.dailyReports : DEFAULT_DAILY_REPORTS,
     };
   } catch {
     return buildDefaultState();
@@ -721,6 +760,130 @@ export const fieldOpsActions = {
     queueIfOffline('/api/field/ledger', { reference: entry.reference, debit: entry.debit, credit: entry.credit, account: entry.account, site: state.siteName });
     emit();
     return { ok: true, level: 'verified', entry };
+  },
+
+  addWorker(input: Omit<WorkerAttendance, 'id' | 'toPayToday'>, actor = 'HR / Muster') {
+    const cleanName = input.name.trim();
+    if (!cleanName) return null;
+    const toPayToday =
+      input.status === 'P' ? input.dailyWage : input.status === 'H' ? Math.round(input.dailyWage / 2) : 0;
+    const worker: WorkerAttendance = {
+      ...input,
+      id: `w-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      name: cleanName,
+      toPayToday,
+    };
+    state = {
+      ...state,
+      workers: [...state.workers, worker],
+      yesterdaySnapshot: { ...state.yesterdaySnapshot, [worker.id]: worker.status },
+      auditLog: [makeAudit(actor, `Added worker ${worker.name} (${worker.role}, ₹${worker.dailyWage}/day)`, 'Attendance'), ...state.auditLog].slice(0, 60),
+    };
+    queueIfOffline('/api/field/workers', { name: worker.name, role: worker.role, dailyWage: worker.dailyWage, site: worker.assignedSite });
+    emit();
+    return worker;
+  },
+
+  addMaterial(
+    input: Omit<InventoryItem, 'id' | 'purchased' | 'issued' | 'closingStock' | 'lastUpdated'>,
+    actor = 'Inventory Manager'
+  ) {
+    const cleanName = input.name.trim();
+    if (!cleanName) return null;
+    const opening = Math.max(0, Number(input.openingStock) || 0);
+    const item: InventoryItem = {
+      ...input,
+      id: `mat-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      name: cleanName,
+      openingStock: opening,
+      purchased: 0,
+      issued: 0,
+      closingStock: opening,
+      lastUpdated: new Date().toISOString().slice(0, 10),
+    };
+    state = {
+      ...state,
+      materials: [...state.materials, item],
+      auditLog: [makeAudit(actor, `Added material ${item.name} (${opening} ${item.unit})`, 'Material'), ...state.auditLog].slice(0, 60),
+    };
+    queueIfOffline('/api/field/materials/create', { name: item.name, category: item.category, openingStock: opening, site: state.siteName });
+    emit();
+    return item;
+  },
+
+  addPurchaseOrder(
+    input: Omit<PurchaseOrder, 'id' | 'poNumber' | 'date'>,
+    actor = 'Procurement'
+  ) {
+    const po: PurchaseOrder = {
+      ...input,
+      id: `po-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      poNumber: `PO-2026-${(state.purchaseOrders.length + 101).toString()}`,
+      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+    };
+    const nextApprovals =
+      po.status === 'Pending Approval'
+        ? [
+            {
+              id: `apr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+              kind: 'Material' as const,
+              title: `PO approval: ${po.poNumber} · ${po.supplier}`,
+              detail: `${po.item} · ₹${po.amount.toLocaleString('en-IN')}`,
+              from: `${actor} · Procurement`,
+              site: state.siteName,
+              createdAt: new Date().toISOString(),
+              urgent: false,
+              status: 'pending' as const,
+            },
+            ...state.approvals,
+          ].slice(0, 50)
+        : state.approvals;
+    state = {
+      ...state,
+      purchaseOrders: [po, ...state.purchaseOrders],
+      approvals: nextApprovals,
+      auditLog: [makeAudit(actor, `Created ${po.poNumber} for ${po.supplier} (₹${po.amount.toLocaleString('en-IN')})`, 'Material'), ...state.auditLog].slice(0, 60),
+    };
+    queueIfOffline('/api/field/procurement', { poNumber: po.poNumber, supplier: po.supplier, amount: po.amount, status: po.status, site: state.siteName });
+    emit();
+    return po;
+  },
+
+  updatePurchaseOrderStatus(poId: string, status: PurchaseOrder['status'], actor = 'Procurement') {
+    const target = state.purchaseOrders.find((p) => p.id === poId);
+    if (!target) return;
+    state = {
+      ...state,
+      purchaseOrders: state.purchaseOrders.map((p) => (p.id === poId ? { ...p, status } : p)),
+      auditLog: [makeAudit(actor, `Updated ${target.poNumber} status → ${status}`, 'Material'), ...state.auditLog].slice(0, 60),
+    };
+    queueIfOffline('/api/field/procurement/status', { poNumber: target.poNumber, status, site: state.siteName });
+    emit();
+  },
+
+  addDailyReport(input: Omit<DailySiteReport, 'id' | 'date'>, actor = 'Site Engineer') {
+    const report: DailySiteReport = {
+      ...input,
+      id: `DSR-2026-${100 + state.dailyReports.length + 1}`,
+      date: `Today, ${input.timestamp}`,
+    };
+    const task: FieldTask = {
+      id: `tsk-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      title: `Site Progress: ${input.transcript.slice(0, 48)}${input.transcript.length > 48 ? '…' : ''}`,
+      block: input.site || state.siteName,
+      bucket: 'done',
+      done: true,
+      createdBy: actor,
+    };
+    state = {
+      ...state,
+      dailyReports: [report, ...state.dailyReports],
+      tasks: [task, ...state.tasks],
+      auditLog: [makeAudit(actor, `Posted daily report ${report.id} (${input.site})`, 'Voice'), ...state.auditLog].slice(0, 60),
+    };
+    queueIfOffline('/api/field/daily-reports', { id: report.id, site: report.site, engineer: report.engineer });
+    emit();
+    return report;
   },
 
   resetDemoState() {

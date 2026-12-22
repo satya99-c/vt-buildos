@@ -1,19 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ShoppingCart,
   Plus,
-  Truck,
-  CheckCircle2,
-  Clock,
-  ArrowRight,
-  FileCheck,
-  Building2,
-  Filter,
   X,
   PackagePlus,
 } from 'lucide-react';
 import { PurchaseOrder } from '../types';
-import { initialPurchaseOrders } from '../data/mockData';
+import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
 
 interface ProcurementViewProps {
   autoOpenCreateModal?: boolean;
@@ -24,16 +18,26 @@ export const ProcurementView: React.FC<ProcurementViewProps> = ({
   autoOpenCreateModal,
   onModalConsumed,
 }) => {
-  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>(initialPurchaseOrders);
+  const ops = useFieldOps();
+  const purchaseOrders = ops.purchaseOrders;
   const [activeWorkflowStep, setActiveWorkflowStep] = useState(0);
   const [showPoModal, setShowPoModal] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (autoOpenCreateModal) {
       setShowPoModal(true);
       if (onModalConsumed) onModalConsumed();
     }
-  }, [autoOpenCreateModal]);
+  }, [autoOpenCreateModal, onModalConsumed]);
+
+  useEffect(() => {
+    if (!showPoModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowPoModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showPoModal]);
 
   // Form states
   const [supplierName, setSupplierName] = useState('');
@@ -44,17 +48,12 @@ export const ProcurementView: React.FC<ProcurementViewProps> = ({
   const handleCreatePo = () => {
     if (!supplierName.trim() || !itemName.trim()) return;
 
-    const newPo: PurchaseOrder = {
-      id: 'po-' + Date.now().toString().slice(-4),
-      poNumber: `PO-2026-${(purchaseOrders.length + 101).toString()}`,
+    fieldOpsActions.addPurchaseOrder({
       supplier: supplierName.trim(),
       item: itemName.trim(),
       amount: Number(amount) || 0,
       status: poStatus,
-      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-    };
-
-    setPurchaseOrders([newPo, ...purchaseOrders]);
+    });
     setSupplierName('');
     setItemName('');
     setAmount(0);
@@ -164,9 +163,22 @@ export const ProcurementView: React.FC<ProcurementViewProps> = ({
                     <td className="p-4 text-slate-300">{po.item}</td>
                     <td className="p-4 text-right font-mono text-white">₹{po.amount.toLocaleString()}</td>
                     <td className="p-4 text-center">
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
-                        {po.status}
-                      </span>
+                      <select
+                        value={po.status}
+                        aria-label={`Status for ${po.poNumber}`}
+                        onChange={(e) =>
+                          fieldOpsActions.updatePurchaseOrderStatus(
+                            po.id,
+                            e.target.value as PurchaseOrder['status']
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#090D16] text-cyan-300 border border-cyan-500/30 focus:outline-none cursor-pointer"
+                      >
+                        <option value="Pending Approval">Pending Approval</option>
+                        <option value="Approved">Approved</option>
+                        <option value="Ordered">Ordered</option>
+                        <option value="Delivered">Delivered</option>
+                      </select>
                     </td>
                   </tr>
                 ))}
@@ -176,17 +188,29 @@ export const ProcurementView: React.FC<ProcurementViewProps> = ({
         )}
       </div>
 
-      {/* Create Purchase Requisition Modal (Issue Fixed) */}
-      {showPoModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+      {/* Create Purchase Requisition Modal (portaled above Sidebar stacking context) */}
+      {showPoModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-po-title"
+          onClick={() => setShowPoModal(false)}
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-2xl"
+          >
             <div className="flex justify-between items-center border-b border-white/5 pb-3">
               <div className="flex items-center gap-2">
                 <PackagePlus className="w-5 h-5 text-cyan-400" />
-                <h3 className="text-base font-bold text-white">Create Purchase Requisition / PO</h3>
+                <h3 id="create-po-title" className="text-base font-bold text-white">Create Purchase Requisition / PO</h3>
               </div>
               <button
                 onClick={() => setShowPoModal(false)}
+                aria-label="Close purchase order modal"
                 className="p-1.5 rounded-full bg-slate-900 border border-white/10 text-slate-400 hover:text-white transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -260,7 +284,8 @@ export const ProcurementView: React.FC<ProcurementViewProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

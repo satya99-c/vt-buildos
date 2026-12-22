@@ -6,31 +6,14 @@ import {
   RotateCcw,
   Mic,
   MicOff,
-  Radio,
   FileCheck,
-  Plus,
-  Clock,
-  ShieldCheck,
-  Boxes,
-  Calendar,
-  X,
 } from 'lucide-react';
-import { sampleDailyTasks } from '../data/mockData';
-
-interface LoggedDailyReport {
-  id: string;
-  timestamp: string;
-  date: string;
-  engineer: string;
-  site: string;
-  transcript: string;
-  tasksExtracted: string[];
-  materialsExtracted: string[];
-  status: 'Approved' | 'Audited';
-}
+import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
 
 export const SiteOperationsView: React.FC = () => {
-  const [tasks, setTasks] = useState(sampleDailyTasks);
+  const ops = useFieldOps();
+  const tasks = ops.tasks;
+  const loggedReports = ops.dailyReports;
   const [voiceInput, setVoiceInput] = useState('');
   const [isProcessingVoice, setIsProcessingVoice] = useState(false);
   const [structuredReport, setStructuredReport] = useState<any | null>(null);
@@ -41,27 +24,6 @@ export const SiteOperationsView: React.FC = () => {
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const recognitionRef = useRef<any>(null);
   const timerRef = useRef<any>(null);
-
-  // Logged reports list - where reports are stored and reported (Bug 2)
-  const [loggedReports, setLoggedReports] = useState<LoggedDailyReport[]>([
-    {
-      id: 'DSR-2026-089',
-      date: 'Today, 10:45 AM',
-      timestamp: '10:45 AM',
-      engineer: 'P. Satyanarayana (Site In-charge)',
-      site: 'Skyline Luxury Villa - Block B',
-      transcript: 'Completed 2nd floor structural column casting. Used 12 cum RMC Grade M25. Curing ongoing on ground floor slabs. Require 100 bags cement tomorrow morning.',
-      tasksExtracted: [
-        'Second floor column casting completed (12 m³ pour)',
-        'Water curing maintenance on ground floor slab',
-      ],
-      materialsExtracted: [
-        'RMC M25 Concrete: 12 m³ consumed',
-        'Requisition: 100 Bags PPC Cement dispatched to Site B',
-      ],
-      status: 'Approved',
-    },
-  ]);
 
   // Setup Web Speech API if supported in browser
   useEffect(() => {
@@ -154,7 +116,7 @@ export const SiteOperationsView: React.FC = () => {
     setTimeout(() => {
       setStructuredReport({
         timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-        site: 'Skyline Luxury Villa - Active Sector',
+        site: ops.siteName,
         activitiesLogged: [
           `Daily civil progress: ${voiceInput.slice(0, 75)}...`,
           'Shuttering, rebar alignment & cube sampling verified',
@@ -171,9 +133,7 @@ export const SiteOperationsView: React.FC = () => {
   const handlePostReportToLedger = () => {
     if (!structuredReport || !engineerApproved) return;
 
-    const newLog: LoggedDailyReport = {
-      id: `DSR-2026-${100 + loggedReports.length + 1}`,
-      date: 'Today, ' + structuredReport.timestamp,
+    fieldOpsActions.addDailyReport({
       timestamp: structuredReport.timestamp,
       engineer: 'VT Certified Site Engineer',
       site: structuredReport.site,
@@ -181,23 +141,7 @@ export const SiteOperationsView: React.FC = () => {
       tasksExtracted: structuredReport.activitiesLogged,
       materialsExtracted: structuredReport.automatedMaterialRequisition,
       status: 'Approved',
-    };
-
-    setLoggedReports([newLog, ...loggedReports]);
-
-    // Also add to active site tasks
-    setTasks([
-      {
-        id: 'TSK-' + Date.now().toString().slice(-4),
-        title: `Site Progress: ${voiceInput.slice(0, 45)}...`,
-        site: 'Skyline Luxury Villa',
-        status: 'Completed',
-        priority: 'Medium',
-        dueDate: 'Today',
-        assignedTo: 'Civil Engineering Team',
-      },
-      ...tasks,
-    ]);
+    });
 
     setStructuredReport(null);
     setVoiceInput('');
@@ -431,7 +375,7 @@ export const SiteOperationsView: React.FC = () => {
               <thead>
                 <tr className="border-b border-white/5 bg-[#090D16] text-slate-400 font-semibold">
                   <th className="p-4">Task Description</th>
-                  <th className="p-4">Site Name</th>
+                  <th className="p-4">Block / Site</th>
                   <th className="p-4 text-center">Status</th>
                 </tr>
               </thead>
@@ -439,11 +383,19 @@ export const SiteOperationsView: React.FC = () => {
                 {tasks.map((t) => (
                   <tr key={t.id} className="hover:bg-white/[0.02]">
                     <td className="p-4 text-white font-bold">{t.title}</td>
-                    <td className="p-4 text-slate-300">{t.site}</td>
+                    <td className="p-4 text-slate-300">{t.block}</td>
                     <td className="p-4 text-center">
-                      <span className="px-2.5 py-1 rounded-full text-[10px] bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
-                        {t.status}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => fieldOpsActions.toggleTask(t.id, 'Site Operations')}
+                        className={`px-2.5 py-1 rounded-full text-[10px] border cursor-pointer font-semibold ${
+                          t.done
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                        }`}
+                      >
+                        {t.done ? 'Completed' : t.bucket === 'today' ? 'Today' : 'Upcoming'}
+                      </button>
                     </td>
                   </tr>
                 ))}

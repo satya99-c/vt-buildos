@@ -1,20 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Boxes,
   Plus,
-  ArrowDownLeft,
-  ArrowUpRight,
-  AlertTriangle,
-  History,
-  Building,
-  Search,
-  Filter,
-  CheckCircle,
   X,
-  Layers,
 } from 'lucide-react';
-import { InventoryItem } from '../types';
-import { initialInventory } from '../data/mockData';
+import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
 
 interface InventoryViewProps {
   autoOpenAddModal?: boolean;
@@ -25,20 +16,30 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   autoOpenAddModal,
   onModalConsumed,
 }) => {
-  const [inventory, setInventory] = useState<InventoryItem[]>(initialInventory);
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [showMovementModal, setShowMovementModal] = useState(false);
+  const ops = useFieldOps();
+  const inventory = ops.materials;
+  const [selectedCategory] = useState<string>('All');
+  const [searchTerm] = useState('');
 
   // New item modal
   const [showAddItemModal, setShowAddItemModal] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (autoOpenAddModal) {
       setShowAddItemModal(true);
       if (onModalConsumed) onModalConsumed();
     }
-  }, [autoOpenAddModal]);
+  }, [autoOpenAddModal, onModalConsumed]);
+
+  useEffect(() => {
+    if (!showAddItemModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowAddItemModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showAddItemModal]);
+
   const [newItemName, setNewItemName] = useState('');
   const [newItemCat, setNewItemCat] = useState<'Cement' | 'Steel' | 'Aggregates' | 'Masonry' | 'Electrical' | 'Plumbing' | 'Finishes'>('Cement');
   const [newItemUnit, setNewItemUnit] = useState('Bags');
@@ -48,21 +49,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   const handleAddItem = () => {
     if (!newItemName.trim()) return;
-    const item: InventoryItem = {
-      id: 'mat-' + Date.now(),
+    fieldOpsActions.addMaterial({
       name: newItemName,
       category: newItemCat,
       unit: newItemUnit,
       openingStock: Number(newItemStock),
-      purchased: 0,
-      issued: 0,
-      closingStock: Number(newItemStock),
       minSafetyLevel: Number(newItemMin),
       unitRate: Number(newItemRate),
-      lastUpdated: 'Just now',
-    };
-    setInventory((prev) => [...prev, item]);
+    });
     setNewItemName('');
+    setNewItemStock(0);
+    setNewItemRate(0);
     setShowAddItemModal(false);
   };
 
@@ -152,11 +149,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <th className="p-4 text-right font-mono text-rose-400">Issued to Sites (−)</th>
                   <th className="p-4 text-right font-mono text-cyan-300 font-bold">Closing Stock</th>
                   <th className="p-4 text-right font-mono">Unit Rate</th>
+                  <th className="p-4 text-center">Quick Adjust</th>
                   <th className="p-4 text-center">Safety Level</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5 font-medium">
-                {filteredItems.map((item) => (
+                {filteredItems.map((item) => {
+                  const isLow = item.closingStock <= item.minSafetyLevel;
+                  return (
                   <tr key={item.id} className="hover:bg-white/[0.02] transition">
                     <td className="p-4 font-bold text-white">
                       <div>{item.name}</div>
@@ -169,25 +169,61 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     <td className="p-4 text-right font-mono text-cyan-300 font-bold">{item.closingStock}</td>
                     <td className="p-4 text-right font-mono text-slate-300">₹{item.unitRate}</td>
                     <td className="p-4 text-center">
-                      <span className="px-2.5 py-1 rounded-full text-[10px] bg-slate-800/80 text-slate-300 border border-white/5">
-                        Threshold: {item.minSafetyLevel}
+                      <div className="inline-flex items-center gap-1 bg-[#090D16] p-1 rounded-xl border border-white/10">
+                        <button
+                          type="button"
+                          onClick={() => fieldOpsActions.stepMaterial(item.id, -10, 'Inventory ERP')}
+                          className="px-2 py-1 rounded-lg text-[10px] font-mono font-bold text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                        >
+                          −10
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => fieldOpsActions.stepMaterial(item.id, 10, 'Inventory ERP')}
+                          className="px-2 py-1 rounded-lg text-[10px] font-mono font-bold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                        >
+                          +10
+                        </button>
+                      </div>
+                    </td>
+                    <td className="p-4 text-center">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[10px] border ${
+                          isLow
+                            ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 font-bold'
+                            : 'bg-slate-800/80 text-slate-300 border-white/5'
+                        }`}
+                      >
+                        {isLow ? `LOW · Min ${item.minSafetyLevel}` : `Threshold: ${item.minSafetyLevel}`}
                       </span>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
 
-      {/* Add Item Modal */}
-      {showAddItemModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+      {/* Add Item Modal (portaled above Sidebar stacking context) */}
+      {showAddItemModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-material-title"
+          onClick={() => setShowAddItemModal(false)}
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl"
+          >
             <div className="flex justify-between items-center border-b border-white/5 pb-3">
-              <h3 className="text-base font-bold text-white">Add New Material Item</h3>
-              <button onClick={() => setShowAddItemModal(false)} className="p-1.5 rounded-full bg-slate-900 border border-white/10 text-slate-400 hover:text-white transition">
+              <h3 id="add-material-title" className="text-base font-bold text-white">Add New Material Item</h3>
+              <button onClick={() => setShowAddItemModal(false)} aria-label="Close material modal" className="p-1.5 rounded-full bg-slate-900 border border-white/10 text-slate-400 hover:text-white transition cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -277,7 +313,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

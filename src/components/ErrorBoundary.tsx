@@ -31,6 +31,7 @@ export class ErrorBoundary extends React.Component<
 
   handleHardReset = () => {
     try {
+      window.localStorage.removeItem('vt_workspace_mode');
       window.location.href = '/';
     } catch {
       window.location.reload();

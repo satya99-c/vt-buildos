@@ -45,6 +45,8 @@ export const DeliveryCheckInPanel: React.FC<DeliveryCheckInPanelProps> = ({
       setPhotoDataUrl(stamped.dataUrl);
       setGpsLabel(stamped.gpsLabel);
       onNotify(`Bill photo stamped · ${stamped.gpsLabel}`);
+    } catch {
+      onNotify('Could not read photo — please retake or pick JPG/PNG');
     } finally {
       setStamping(false);
     }

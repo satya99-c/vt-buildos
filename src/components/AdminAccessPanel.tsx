@@ -46,7 +46,7 @@ export const AdminAccessPanel: React.FC = () => {
     <section className="vt-surface rounded-3xl p-6 space-y-6">
       <div className="border-b pb-4" style={{ borderColor: 'var(--vt-border)' }}>
         <div className="text-xs uppercase tracking-[0.16em]" style={{ color: 'var(--vt-muted)' }}>
-          People &amp; Governance · Issue #17
+          People &amp; Governance
         </div>
         <h2 className="vt-display text-2xl font-medium mt-1" style={{ color: 'var(--vt-ink)' }}>
           Access Matrix

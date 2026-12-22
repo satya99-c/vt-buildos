@@ -91,7 +91,7 @@ export const MyWorkTodayView: React.FC<MyWorkTodayViewProps> = ({ lang, actor, o
       <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-4" style={{ borderColor: 'var(--vt-border)' }}>
         <div>
           <div className="text-xs uppercase tracking-[0.16em]" style={{ color: 'var(--vt-muted)' }}>
-            {lang === 'te' ? 'రోజువారీ పనులు · ఇష్యూ #14' : lang === 'hi' ? 'दैनिक सूची · इश्यू #14' : 'Daily Checklist · Issue #14'}
+            {lang === 'te' ? 'రోజువారీ పనులు' : lang === 'hi' ? 'दैनिक सूची' : 'Daily Checklist'}
           </div>
           <h2 className="vt-display text-2xl font-medium mt-1" style={{ color: 'var(--vt-ink)' }}>
             {lang === 'te' ? 'ఈరోజు పనులు' : lang === 'hi' ? 'आज के काम' : 'My Work Today'}

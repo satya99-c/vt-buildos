@@ -35,20 +35,31 @@ export function validatePaymentClaim(
     return { valid: false, level: 'blocked', reasons };
   }
 
-  // Lock 1: Duplicate UTR / transaction reference
-  if (claim.utrNumber) {
-    const normalized = claim.utrNumber.trim().toUpperCase();
-    if (existingUtrs.has(normalized)) {
-      reasons.push(`Duplicate UTR blocked (${normalized})`);
-      return { valid: false, level: 'blocked', reasons };
+  // Lock 1: Required & unique UTR / transaction reference (case-insensitive, trimmed)
+  const normalizedUtr = typeof claim.utrNumber === 'string' ? claim.utrNumber.trim().toUpperCase() : '';
+  if (!normalizedUtr) {
+    reasons.push('Missing UTR / transaction reference');
+    return { valid: false, level: 'review', reasons };
+  }
+  const normalizedExistingUtrs = new Set<string>();
+  existingUtrs.forEach((u) => {
+    if (typeof u === 'string' && u.trim()) {
+      normalizedExistingUtrs.add(u.trim().toUpperCase());
     }
+  });
+  if (normalizedExistingUtrs.has(normalizedUtr)) {
+    reasons.push(`Duplicate UTR blocked (${normalizedUtr})`);
+    return { valid: false, level: 'blocked', reasons };
   }
 
-  // Lock 2: Maker != Checker (requester can never approve own payout)
-  if (
-    claim.approvedBy &&
-    claim.approvedBy.trim().toLowerCase() === claim.requestedBy.trim().toLowerCase()
-  ) {
+  // Lock 2: Maker != Checker (approver required and must differ from requester)
+  const normalizedRequester = typeof claim.requestedBy === 'string' ? claim.requestedBy.trim().toLowerCase() : '';
+  const normalizedApprover = typeof claim.approvedBy === 'string' ? claim.approvedBy.trim().toLowerCase() : '';
+  if (!normalizedApprover) {
+    reasons.push('Missing independent approver');
+    return { valid: false, level: 'review', reasons };
+  }
+  if (normalizedApprover === normalizedRequester) {
     reasons.push('Requester cannot approve their own payout');
     return { valid: false, level: 'blocked', reasons };
   }
@@ -60,14 +71,23 @@ export function validatePaymentClaim(
   if (!claim.hasStampedDeliveryProof) {
     reasons.push('Missing GPS-stamped delivery or group proof photo');
   }
-  if (
-    typeof claim.orderedQty === 'number' &&
-    typeof claim.receivedQty === 'number' &&
-    claim.orderedQty > 0
-  ) {
-    const variancePct = Math.abs((claim.receivedQty - claim.orderedQty) / claim.orderedQty) * 100;
-    if (variancePct > tolerancePct) {
-      reasons.push(`Quantity mismatch (${variancePct.toFixed(1)}% variance vs ${tolerancePct}% limit)`);
+  const hasOrderedQty = claim.orderedQty !== undefined;
+  const hasReceivedQty = claim.receivedQty !== undefined;
+  if (hasOrderedQty || hasReceivedQty) {
+    if (
+      typeof claim.orderedQty !== 'number' ||
+      typeof claim.receivedQty !== 'number' ||
+      !Number.isFinite(claim.orderedQty) ||
+      !Number.isFinite(claim.receivedQty) ||
+      claim.orderedQty <= 0 ||
+      claim.receivedQty < 0
+    ) {
+      reasons.push('Invalid ordered or received quantity for 3-way match');
+    } else {
+      const variancePct = Math.abs((claim.receivedQty - claim.orderedQty) / claim.orderedQty) * 100;
+      if (variancePct > tolerancePct + 1e-9) {
+        reasons.push(`Quantity mismatch (${variancePct.toFixed(1)}% variance vs ${tolerancePct}% limit)`);
+      }
     }
   }
 

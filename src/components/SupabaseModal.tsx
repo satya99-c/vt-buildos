@@ -149,14 +149,20 @@ ALTER TABLE public.projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.workers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.materials ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Allow public read/write organizations" ON public.organizations FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write projects" ON public.projects FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write workers" ON public.workers FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write materials" ON public.materials FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Authenticated access organizations" ON public.organizations FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access projects" ON public.projects FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access workers" ON public.workers FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access materials" ON public.materials FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
 `;
-    navigator.clipboard.writeText(schemaSql);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    navigator.clipboard
+      ?.writeText(schemaSql)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => {
+        setCopied(false);
+      });
   };
 
   if (!isOpen) return null;
@@ -204,7 +210,7 @@ CREATE POLICY "Allow public read/write materials" ON public.materials FOR ALL US
             </button>
           </div>
           <p className="text-slate-400">
-            Open your <strong>Supabase Dashboard $\rightarrow$ SQL Editor</strong>, paste this schema, and click <strong>Run</strong>. A complete script is also saved locally as <code className="text-cyan-300">supabase_schema.sql</code>.
+            Open your <strong>Supabase Dashboard → SQL Editor</strong>, paste this schema, and click <strong>Run</strong>. Then run <code className="text-cyan-300">supabase_rls_hardening.sql</code> for strict per-tenant RBAC.
           </p>
         </div>
 
@@ -222,7 +228,7 @@ CREATE POLICY "Allow public read/write materials" ON public.materials FOR ALL US
               className="w-full bg-[#0A1124] border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-cyan-500"
             />
             <span className="text-[10px] text-slate-500 mt-1 block">
-              Found in: Supabase Dashboard $\rightarrow$ Project Settings $\rightarrow$ API $\rightarrow$ Project URL
+              Found in: Supabase Dashboard → Project Settings → API → Project URL
             </span>
           </div>
 
@@ -238,7 +244,7 @@ CREATE POLICY "Allow public read/write materials" ON public.materials FOR ALL US
               className="w-full bg-[#0A1124] border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-cyan-500"
             />
             <span className="text-[10px] text-slate-500 mt-1 block">
-              Found in: Supabase Dashboard $\rightarrow$ Project Settings $\rightarrow$ API $\rightarrow$ Project API keys (anon public)
+              Found in: Supabase Dashboard → Project Settings → API → Project API keys (anon public)
             </span>
           </div>
         </div>

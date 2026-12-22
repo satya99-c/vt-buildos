@@ -1,31 +1,30 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ShieldAlert,
-  CheckCircle2,
-  AlertTriangle,
   Plus,
-  HardHat,
-  FileText,
-  Check,
   X,
   ClipboardCheck,
   ShieldCheck,
 } from 'lucide-react';
-
-interface InspectionRecord {
-  id: string;
-  project: string;
-  item: string;
-  engineer: string;
-  status: string;
-  date: string;
-  checklistPassedCount?: number;
-  totalChecklistCount?: number;
-}
+import { useFieldOps, fieldOpsActions, SafetyHazard } from '../lib/fieldOpsStore';
 
 export const QualitySafetyView: React.FC = () => {
-  const [inspections, setInspections] = useState<InspectionRecord[]>([]);
+  const ops = useFieldOps();
+  const inspections = ops.inspections;
+  const hazards = ops.hazards;
   const [showModal, setShowModal] = useState(false);
+
+  useEffect(() => {
+    if (!showModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showModal]);
+
+  const openHazardsCount = hazards.filter((h) => h.status !== 'resolved').length;
 
   // Form state
   const [formProject, setFormProject] = useState('');
@@ -57,9 +56,8 @@ export const QualitySafetyView: React.FC = () => {
     const totalCount = checklistItems.length;
     const isAllPassed = checkedCount === totalCount;
 
-    const newRecord: InspectionRecord = {
-      id: `INS-${400 + inspections.length + 1}`,
-      project: formProject.trim() || 'Skyline Luxury Villa',
+    fieldOpsActions.addInspection({
+      project: formProject.trim() || ops.siteName,
       item:
         activeChecklistCategory === 'rebar'
           ? 'Pre-Pour Structural Rebar & Formwork Sign-off'
@@ -68,12 +66,9 @@ export const QualitySafetyView: React.FC = () => {
           : 'Site Safety, PPE & HSE Compliance Audit',
       engineer: formEngineer.trim() || 'Rajesh Varma (Chartered Engineer)',
       status: isAllPassed ? 'Passed (100% Compliant)' : `Passed (${checkedCount}/${totalCount} Verified)`,
-      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
       checklistPassedCount: checkedCount,
       totalChecklistCount: totalCount,
-    };
-
-    setInspections([newRecord, ...inspections]);
+    });
     setFormProject('');
     setFormEngineer('');
     setShowModal(false);
@@ -122,8 +117,12 @@ export const QualitySafetyView: React.FC = () => {
         </div>
         <div className="p-5 rounded-3xl bg-[#0E1424] border border-white/5">
           <div className="text-xs text-slate-400 font-medium">Open Punch List Defects</div>
-          <div className="text-2xl font-bold text-slate-200 mt-1 font-mono-numbers">0 Items</div>
-          <div className="text-[11px] text-slate-400 mt-1">Zero critical blockers</div>
+          <div className={`text-2xl font-bold mt-1 font-mono-numbers ${openHazardsCount > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+            {openHazardsCount} {openHazardsCount === 1 ? 'Item' : 'Items'}
+          </div>
+          <div className="text-[11px] text-slate-400 mt-1">
+            {openHazardsCount > 0 ? 'Synced from Field Safety Flags' : 'Zero critical blockers'}
+          </div>
         </div>
         <div className="p-5 rounded-3xl bg-[#0E1424] border border-white/5">
           <div className="text-xs text-slate-400 font-medium">Concrete Cube Tests Passed</div>
@@ -131,6 +130,63 @@ export const QualitySafetyView: React.FC = () => {
             {inspections.length} / {inspections.length}
           </div>
           <div className="text-[11px] text-slate-400 mt-1">Awaiting batch testing</div>
+        </div>
+      </div>
+
+      {/* Site Hazards & Safety Reports (Synced with SafetyReportModal & Command Suite) */}
+      <div className="rounded-3xl border border-white/5 bg-[#0E1424] overflow-hidden">
+        <div className="p-4 border-b border-white/5 bg-[#090D16] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-white">Live Site Hazards &amp; Safety Tracker</h3>
+            <p className="text-xs text-slate-400">
+              Every 3-tap hazard report from Field Studio lands here and in Command Suite Approvals.
+            </p>
+          </div>
+          <span className="text-xs text-slate-400 font-mono">
+            {openHazardsCount} Open / {hazards.length} Total
+          </span>
+        </div>
+        <div className="divide-y divide-white/5">
+          {hazards.map((h) => {
+            const badgeClass =
+              h.status === 'resolved'
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                : h.status === 'in_progress'
+                ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+            return (
+              <div key={h.id} className="p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+                <div className="flex items-start gap-3 min-w-0">
+                  {h.photoDataUrl && (
+                    <img
+                      src={h.photoDataUrl}
+                      alt={`${h.label} proof`}
+                      className="w-12 h-12 rounded-xl object-cover border border-white/10 shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-white">{h.label}</span>
+                      <span className="text-slate-400">· {h.site}</span>
+                      {h.gpsLabel && <span className="font-mono text-[10px] text-cyan-300">{h.gpsLabel}</span>}
+                    </div>
+                    {h.note && <div className="text-slate-300">{h.note}</div>}
+                    <div className="text-[11px] text-slate-500">Reported by {h.reporter}</div>
+                  </div>
+                </div>
+                <select
+                  value={h.status}
+                  aria-label={`Status for hazard ${h.label}`}
+                  onChange={(e) => fieldOpsActions.updateHazardStatus(h.id, e.target.value as SafetyHazard['status'])}
+                  className={`px-3 py-1.5 rounded-full text-[10px] font-bold uppercase border cursor-pointer focus:outline-none bg-[#090D16] ${badgeClass}`}
+                >
+                  <option value="open">Open</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="resolved">Resolved</option>
+                </select>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -186,18 +242,30 @@ export const QualitySafetyView: React.FC = () => {
         )}
       </div>
 
-      {/* Engineering Inspection Checklist Modal (Issue 1 Fixed) */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-xl p-6 space-y-4 shadow-2xl">
+      {/* Engineering Inspection Checklist Modal (portaled above Sidebar stacking context) */}
+      {showModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="inspection-modal-title"
+          onClick={() => setShowModal(false)}
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-xl p-6 space-y-4 shadow-2xl"
+          >
             <div className="flex justify-between items-center border-b border-white/5 pb-3">
               <div className="flex items-center gap-2">
                 <ClipboardCheck className="w-5 h-5 text-cyan-400" />
-                <h3 className="text-base font-bold text-white">Engineering Quality Inspection Checklist</h3>
+                <h3 id="inspection-modal-title" className="text-base font-bold text-white">Engineering Quality Inspection Checklist</h3>
               </div>
               <button
                 onClick={() => setShowModal(false)}
-                className="p-1.5 rounded-full bg-slate-900 border border-white/10 text-slate-400 hover:text-white transition"
+                aria-label="Close inspection modal"
+                className="p-1.5 rounded-full bg-slate-900 border border-white/10 text-slate-400 hover:text-white transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -307,7 +375,8 @@ export const QualitySafetyView: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

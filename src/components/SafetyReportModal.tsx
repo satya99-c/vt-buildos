@@ -72,12 +72,11 @@ export const SafetyReportModal: React.FC<SafetyReportModalProps> = ({
 
   const handleSubmit = () => {
     const label = chosen.en;
-    fieldOpsActions.submitApproval({
-      kind: 'Safety',
-      title: `Hazard: ${label}${note.trim() ? ` — ${note.trim()}` : ''}`,
-      detail: `3-tap safety report from ${siteName}${gpsLabel ? ` · ${gpsLabel}` : ''}`,
-      from: `${reporterLabel} · Safety Reporter`,
-      urgent: true,
+    fieldOpsActions.addSafetyHazard({
+      label,
+      note: note.trim() || undefined,
+      reporter: reporterLabel,
+      site: siteName,
       photoDataUrl,
       gpsLabel,
     });

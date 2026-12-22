@@ -3,7 +3,7 @@ import { Sun, Moon, CalendarCheck, Lock } from 'lucide-react';
 import { UserRole } from '../types';
 import { FieldLang, speakInLanguage } from './VoiceAperture';
 import { InteractiveCard } from './InteractiveCard';
-import { useFieldOps } from '../lib/fieldOpsStore';
+import { useFieldOps, getSiteMilestoneStats } from '../lib/fieldOpsStore';
 import { useAuthStatus } from '../lib/authService';
 import { BookDemoModal } from './BookDemoModal';
 
@@ -232,8 +232,13 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
   const urgentItems = pendingItems.filter((a) => a.urgent);
   const topUrgent = urgentItems[0];
   const pendingDeliveries = pendingItems.filter((a) => a.kind === 'Delivery').length;
+  const milestoneStats = getSiteMilestoneStats(ops.milestones, ops.siteName);
   const doneTasks = ops.tasks.filter((t) => t.done).length;
-  const taskPct = ops.tasks.length > 0 ? Math.round((doneTasks / ops.tasks.length) * 100) : 64;
+  const taskPct = milestoneStats.total > 0
+    ? milestoneStats.pct
+    : ops.tasks.length > 0
+    ? Math.round((doneTasks / ops.tasks.length) * 100)
+    : 0;
   const latestLogs = ops.auditLog.slice(0, 2);
 
   const timeAgo = (iso: string) => {

@@ -1,134 +1,29 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CalendarDays,
   Plus,
   Filter,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  ChevronRight,
-  TrendingUp,
   X,
   Sparkles,
 } from 'lucide-react';
-
-interface MilestoneItem {
-  id: string;
-  project: string;
-  task: string;
-  wbsLevel: string;
-  startDate: string;
-  endDate: string;
-  progress: number;
-  status: 'Completed' | 'In Progress' | 'Delayed' | 'Upcoming';
-  criticalPath: boolean;
-  assignedEngineer: string;
-}
-
-const defaultMilestones: MilestoneItem[] = [
-  {
-    id: 'MS-101',
-    project: 'VT Grandeur Luxury Towers',
-    task: 'Piling & Deep Excavation (Basement -2)',
-    wbsLevel: 'L1 Substructure',
-    startDate: '2025-05-01',
-    endDate: '2025-07-15',
-    progress: 100,
-    status: 'Completed',
-    criticalPath: true,
-    assignedEngineer: 'Er. K. V. Sharma',
-  },
-  {
-    id: 'MS-102',
-    project: 'VT Grandeur Luxury Towers',
-    task: 'RCC Raft Foundation & Waterproofing',
-    wbsLevel: 'L1 Substructure',
-    startDate: '2025-07-20',
-    endDate: '2025-09-30',
-    progress: 100,
-    status: 'Completed',
-    criticalPath: true,
-    assignedEngineer: 'Er. K. V. Sharma',
-  },
-  {
-    id: 'MS-103',
-    project: 'VT Grandeur Luxury Towers',
-    task: 'RCC Superstructure Slab Casting (Floors 1 - 10)',
-    wbsLevel: 'L2 Superstructure',
-    startDate: '2025-10-10',
-    endDate: '2026-06-30',
-    progress: 100,
-    status: 'Completed',
-    criticalPath: true,
-    assignedEngineer: 'Er. K. V. Sharma',
-  },
-  {
-    id: 'MS-104',
-    project: 'VT Grandeur Luxury Towers',
-    task: 'Superstructure Slab Casting (Floors 11 - 14)',
-    wbsLevel: 'L2 Superstructure',
-    startDate: '2026-07-01',
-    endDate: '2026-12-15',
-    progress: 75,
-    status: 'In Progress',
-    criticalPath: true,
-    assignedEngineer: 'Er. Ramesh Babu',
-  },
-  {
-    id: 'MS-105',
-    project: 'VT Grandeur Luxury Towers',
-    task: 'AAC Blockwork & Internal Plastering (Floors 1 - 8)',
-    wbsLevel: 'L3 Masonry',
-    startDate: '2026-09-01',
-    endDate: '2027-01-30',
-    progress: 45,
-    status: 'In Progress',
-    criticalPath: false,
-    assignedEngineer: 'Er. Mohammed Irfan',
-  },
-  {
-    id: 'MS-106',
-    project: 'VT Lakefront Smart Villas',
-    task: 'Villa Row A (Units 1-8) Plinth Beam & Grade Slab',
-    wbsLevel: 'L1 Substructure',
-    startDate: '2026-08-01',
-    endDate: '2026-10-15',
-    progress: 100,
-    status: 'Completed',
-    criticalPath: true,
-    assignedEngineer: 'Er. Ramesh Babu',
-  },
-  {
-    id: 'MS-107',
-    project: 'VT Lakefront Smart Villas',
-    task: 'Villa Row A Superstructure & Roof Slab',
-    wbsLevel: 'L2 Superstructure',
-    startDate: '2026-10-20',
-    endDate: '2027-01-10',
-    progress: 60,
-    status: 'In Progress',
-    criticalPath: true,
-    assignedEngineer: 'Er. Ramesh Babu',
-  },
-  {
-    id: 'MS-108',
-    project: 'VT Horizon Commercial Hub',
-    task: 'B2 Basement Retaining Wall Post-Tensioning',
-    wbsLevel: 'L1 Substructure',
-    startDate: '2026-10-01',
-    endDate: '2026-12-31',
-    progress: 30,
-    status: 'Delayed',
-    criticalPath: true,
-    assignedEngineer: 'Er. Mohammed Irfan',
-  },
-];
+import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
 
 export const SchedulingView: React.FC = () => {
-  const [milestones, setMilestones] = useState<MilestoneItem[]>(defaultMilestones);
+  const ops = useFieldOps();
+  const milestones = ops.milestones;
   const [selectedProject, setSelectedProject] = useState<string>('All');
   const [selectedStatus, setSelectedStatus] = useState<string>('All');
   const [showAddModal, setShowAddModal] = useState(false);
+
+  useEffect(() => {
+    if (!showAddModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowAddModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showAddModal]);
 
   // Form state for new milestone
   const [newProject, setNewProject] = useState('VT Grandeur Luxury Towers');
@@ -145,27 +40,16 @@ export const SchedulingView: React.FC = () => {
   });
 
   const handleUpdateProgress = (id: string, delta: number) => {
-    setMilestones((prev) =>
-      prev.map((m) => {
-        if (m.id === id) {
-          const nextVal = Math.min(100, Math.max(0, m.progress + delta));
-          const nextStatus =
-            nextVal === 100 ? 'Completed' : nextVal === 0 ? 'Upcoming' : m.status === 'Delayed' ? 'Delayed' : 'In Progress';
-          return { ...m, progress: nextVal, status: nextStatus };
-        }
-        return m;
-      })
-    );
+    fieldOpsActions.updateMilestoneProgress(id, delta, 'Scheduler');
   };
 
   const handleAddMilestone = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTask.trim()) return;
 
-    const created: MilestoneItem = {
-      id: 'MS-' + (milestones.length + 101),
+    fieldOpsActions.addMilestone({
       project: newProject,
-      task: newTask,
+      task: newTask.trim(),
       wbsLevel: newWbs,
       startDate: newStartDate,
       endDate: newEndDate,
@@ -173,9 +57,7 @@ export const SchedulingView: React.FC = () => {
       status: 'Upcoming',
       criticalPath: true,
       assignedEngineer: newEngineer,
-    };
-
-    setMilestones([created, ...milestones]);
+    });
     setShowAddModal(false);
     setNewTask('');
   };
@@ -343,18 +225,30 @@ export const SchedulingView: React.FC = () => {
         </div>
       </div>
 
-      {/* Add Milestone Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-[#0E1424] border border-slate-700 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+      {/* Add Milestone Modal (portaled above Sidebar stacking context) */}
+      {showAddModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-milestone-title"
+          onClick={() => setShowAddModal(false)}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#0E1424] border border-slate-700 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <CalendarDays className="w-5 h-5 text-cyan-400" />
-                <h3 className="text-base font-bold text-white">Add Project Milestone</h3>
+                <h3 id="add-milestone-title" className="text-base font-bold text-white">Add Project Milestone</h3>
               </div>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="p-1 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                aria-label="Close milestone modal"
+                className="p-1 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -451,7 +345,8 @@ export const SchedulingView: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

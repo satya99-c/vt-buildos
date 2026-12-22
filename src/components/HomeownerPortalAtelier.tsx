@@ -1,6 +1,6 @@
 import React from 'react';
 import { Sun, Moon } from 'lucide-react';
-import { useFieldOps } from '../lib/fieldOpsStore';
+import { useFieldOps, getSiteMilestoneStats } from '../lib/fieldOpsStore';
 import { FieldLang, speakInLanguage } from './VoiceAperture';
 
 interface HomeownerPortalAtelierProps {
@@ -29,9 +29,10 @@ export const HomeownerPortalAtelier: React.FC<HomeownerPortalAtelierProps> = ({
   onOpenAdmin,
 }) => {
   const ops = useFieldOps();
-  const doneCount = ops.tasks.filter((t) => t.done).length;
-  const totalTasks = Math.max(1, ops.tasks.length);
-  const pct = Math.min(100, 48 + Math.round((doneCount / totalTasks) * 52));
+  const milestoneStats = getSiteMilestoneStats(ops.milestones, ops.siteName);
+  const doneCount = milestoneStats.completed;
+  const totalCount = milestoneStats.total;
+  const pct = milestoneStats.pct;
   const stampedPhotos = ops.approvals.filter((a) => Boolean(a.photoDataUrl)).slice(0, 3);
 
   const heading =
@@ -153,7 +154,7 @@ export const HomeownerPortalAtelier: React.FC<HomeownerPortalAtelierProps> = ({
           <div className="rounded-3xl p-6 space-y-5" style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)' }}>
             <div className="flex items-baseline justify-between">
               <span className="text-xs uppercase tracking-[0.14em]" style={{ color: 'var(--vt-muted)' }}>
-                Overall Progress · {doneCount}/{ops.tasks.length} milestones verified
+                Overall Progress · {doneCount}/{totalCount} milestones verified
               </span>
               <span className="vt-num text-3xl sm:text-4xl font-semibold" style={{ color: 'var(--vt-ink)' }}>
                 {pct}%

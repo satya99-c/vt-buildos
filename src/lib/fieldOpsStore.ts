@@ -76,6 +76,42 @@ export interface DailySiteReport {
   status: 'Approved' | 'Audited';
 }
 
+export interface SafetyHazard {
+  id: string;
+  label: string;
+  note?: string;
+  site: string;
+  reporter: string;
+  createdAt: string;
+  status: 'open' | 'in_progress' | 'resolved';
+  photoDataUrl?: string;
+  gpsLabel?: string;
+}
+
+export interface InspectionRecord {
+  id: string;
+  project: string;
+  item: string;
+  engineer: string;
+  status: string;
+  date: string;
+  checklistPassedCount?: number;
+  totalChecklistCount?: number;
+}
+
+export interface MilestoneItem {
+  id: string;
+  project: string;
+  task: string;
+  wbsLevel: string;
+  startDate: string;
+  endDate: string;
+  progress: number;
+  status: 'Completed' | 'In Progress' | 'Delayed' | 'Upcoming';
+  criticalPath: boolean;
+  assignedEngineer: string;
+}
+
 export interface FieldOpsState {
   siteName: string;
   workers: WorkerAttendance[];
@@ -91,6 +127,130 @@ export interface FieldOpsState {
   journalEntries: JournalEntry[];
   purchaseOrders: PurchaseOrder[];
   dailyReports: DailySiteReport[];
+  hazards: SafetyHazard[];
+  inspections: InspectionRecord[];
+  milestones: MilestoneItem[];
+}
+
+const DEFAULT_HAZARDS: SafetyHazard[] = [
+  {
+    id: 'haz-seed-1',
+    label: 'Wire Risk',
+    note: 'Uninsulated cable flagged near 2F stairwell',
+    site: 'VT Grandeur Luxury Towers',
+    reporter: 'Raju Narayana · Supervisor',
+    createdAt: new Date(Date.now() - 18 * 60 * 1000).toISOString(),
+    status: 'open',
+    gpsLabel: '17.4319°N, 78.4071°E',
+  },
+];
+
+const DEFAULT_MILESTONES: MilestoneItem[] = [
+  {
+    id: 'MS-101',
+    project: 'VT Grandeur Luxury Towers',
+    task: 'Piling & Deep Excavation (Basement -2)',
+    wbsLevel: 'L1 Substructure',
+    startDate: '2025-05-01',
+    endDate: '2025-07-15',
+    progress: 100,
+    status: 'Completed',
+    criticalPath: true,
+    assignedEngineer: 'Er. K. V. Sharma',
+  },
+  {
+    id: 'MS-102',
+    project: 'VT Grandeur Luxury Towers',
+    task: 'RCC Raft Foundation & Waterproofing',
+    wbsLevel: 'L1 Substructure',
+    startDate: '2025-07-20',
+    endDate: '2025-09-30',
+    progress: 100,
+    status: 'Completed',
+    criticalPath: true,
+    assignedEngineer: 'Er. K. V. Sharma',
+  },
+  {
+    id: 'MS-103',
+    project: 'VT Grandeur Luxury Towers',
+    task: 'RCC Superstructure Slab Casting (Floors 1 - 10)',
+    wbsLevel: 'L2 Superstructure',
+    startDate: '2025-10-10',
+    endDate: '2026-06-30',
+    progress: 100,
+    status: 'Completed',
+    criticalPath: true,
+    assignedEngineer: 'Er. K. V. Sharma',
+  },
+  {
+    id: 'MS-104',
+    project: 'VT Grandeur Luxury Towers',
+    task: 'Superstructure Slab Casting (Floors 11 - 14)',
+    wbsLevel: 'L2 Superstructure',
+    startDate: '2026-07-01',
+    endDate: '2026-12-15',
+    progress: 75,
+    status: 'In Progress',
+    criticalPath: true,
+    assignedEngineer: 'Er. Ramesh Babu',
+  },
+  {
+    id: 'MS-105',
+    project: 'VT Grandeur Luxury Towers',
+    task: 'AAC Blockwork & Internal Plastering (Floors 1 - 8)',
+    wbsLevel: 'L3 Masonry',
+    startDate: '2026-09-01',
+    endDate: '2027-01-30',
+    progress: 45,
+    status: 'In Progress',
+    criticalPath: false,
+    assignedEngineer: 'Er. Mohammed Irfan',
+  },
+  {
+    id: 'MS-106',
+    project: 'VT Lakefront Smart Villas',
+    task: 'Villa Row A (Units 1-8) Plinth Beam & Grade Slab',
+    wbsLevel: 'L1 Substructure',
+    startDate: '2026-08-01',
+    endDate: '2026-10-15',
+    progress: 100,
+    status: 'Completed',
+    criticalPath: true,
+    assignedEngineer: 'Er. Ramesh Babu',
+  },
+  {
+    id: 'MS-107',
+    project: 'VT Lakefront Smart Villas',
+    task: 'Villa Row A Superstructure & Roof Slab',
+    wbsLevel: 'L2 Superstructure',
+    startDate: '2026-10-20',
+    endDate: '2027-01-10',
+    progress: 60,
+    status: 'In Progress',
+    criticalPath: true,
+    assignedEngineer: 'Er. Ramesh Babu',
+  },
+  {
+    id: 'MS-108',
+    project: 'VT Horizon Commercial Hub',
+    task: 'B2 Basement Retaining Wall Post-Tensioning',
+    wbsLevel: 'L1 Substructure',
+    startDate: '2026-10-01',
+    endDate: '2026-12-31',
+    progress: 30,
+    status: 'Delayed',
+    criticalPath: true,
+    assignedEngineer: 'Er. Mohammed Irfan',
+  },
+];
+
+export function getSiteMilestoneStats(milestones: MilestoneItem[], siteName: string) {
+  const siteMatches = milestones.filter((m) => m.project.toLowerCase() === siteName.toLowerCase());
+  const pool = siteMatches.length > 0 ? siteMatches : milestones;
+  if (pool.length === 0) return { pct: 0, completed: 0, total: 0 };
+  const completed = pool.filter((m) => m.status === 'Completed' || m.progress >= 100).length;
+  const pct = Math.round(pool.reduce((sum, m) => sum + m.progress, 0) / pool.length);
+  return { pct, completed, total: pool.length };
 }
 
 const DEFAULT_DAILY_REPORTS: DailySiteReport[] = [
@@ -225,6 +385,9 @@ const buildDefaultState = (): FieldOpsState => ({
   journalEntries: initialJournalEntries,
   purchaseOrders: initialPurchaseOrders,
   dailyReports: DEFAULT_DAILY_REPORTS,
+  hazards: DEFAULT_HAZARDS,
+  inspections: [],
+  milestones: DEFAULT_MILESTONES,
 });
 
 function loadState(): FieldOpsState {
@@ -244,6 +407,9 @@ function loadState(): FieldOpsState {
       journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : initialJournalEntries,
       purchaseOrders: Array.isArray(parsed.purchaseOrders) ? parsed.purchaseOrders : initialPurchaseOrders,
       dailyReports: Array.isArray(parsed.dailyReports) ? parsed.dailyReports : DEFAULT_DAILY_REPORTS,
+      hazards: Array.isArray(parsed.hazards) ? parsed.hazards : DEFAULT_HAZARDS,
+      inspections: Array.isArray(parsed.inspections) ? parsed.inspections : [],
+      milestones: Array.isArray(parsed.milestones) ? parsed.milestones : DEFAULT_MILESTONES,
     };
   } catch {
     return buildDefaultState();
@@ -884,6 +1050,118 @@ export const fieldOpsActions = {
     queueIfOffline('/api/field/daily-reports', { id: report.id, site: report.site, engineer: report.engineer });
     emit();
     return report;
+  },
+
+  addSafetyHazard(input: {
+    label: string;
+    note?: string;
+    reporter: string;
+    site?: string;
+    photoDataUrl?: string;
+    gpsLabel?: string;
+  }) {
+    const site = input.site || state.siteName;
+    const hazard: SafetyHazard = {
+      id: `haz-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      label: input.label,
+      note: input.note?.trim() || undefined,
+      site,
+      reporter: input.reporter,
+      createdAt: new Date().toISOString(),
+      status: 'open',
+      photoDataUrl: input.photoDataUrl,
+      gpsLabel: input.gpsLabel,
+    };
+    const title = `Hazard: ${hazard.label}${hazard.note ? ` — ${hazard.note}` : ''}`;
+    const approval: ApprovalItem = {
+      id: `apr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      kind: 'Safety',
+      title,
+      detail: `3-tap safety report from ${site}${hazard.gpsLabel ? ` · ${hazard.gpsLabel}` : ''}`,
+      from: `${hazard.reporter} · Safety Reporter`,
+      site,
+      createdAt: hazard.createdAt,
+      urgent: true,
+      status: 'pending',
+      photoDataUrl: hazard.photoDataUrl,
+      gpsLabel: hazard.gpsLabel,
+    };
+    state = {
+      ...state,
+      photoCount: hazard.photoDataUrl ? state.photoCount + 1 : state.photoCount,
+      hazards: [hazard, ...state.hazards],
+      approvals: [approval, ...state.approvals].slice(0, 50),
+      auditLog: [makeAudit(hazard.reporter, title, 'Safety', site), ...state.auditLog].slice(0, 60),
+    };
+    queueIfOffline('/api/field/safety', { hazardId: hazard.id, label: hazard.label, site });
+    emit();
+    return hazard;
+  },
+
+  updateHazardStatus(hazardId: string, status: SafetyHazard['status'], actor = 'Safety Officer') {
+    const target = state.hazards.find((h) => h.id === hazardId);
+    if (!target) return;
+    state = {
+      ...state,
+      hazards: state.hazards.map((h) => (h.id === hazardId ? { ...h, status } : h)),
+      auditLog: [
+        makeAudit(actor, `Marked hazard "${target.label}" as ${status.replace('_', ' ')}`, 'Safety', target.site),
+        ...state.auditLog,
+      ].slice(0, 60),
+    };
+    queueIfOffline('/api/field/safety/status', { hazardId, status, site: target.site });
+    emit();
+  },
+
+  addInspection(input: Omit<InspectionRecord, 'id' | 'date'>, actor = 'QA Engineer') {
+    const record: InspectionRecord = {
+      ...input,
+      id: `INS-${400 + state.inspections.length + 1}`,
+      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+    };
+    state = {
+      ...state,
+      inspections: [record, ...state.inspections],
+      auditLog: [makeAudit(actor, `Logged inspection ${record.id}: ${record.status}`, 'Safety', record.project), ...state.auditLog].slice(0, 60),
+    };
+    queueIfOffline('/api/field/inspections', { id: record.id, project: record.project, status: record.status });
+    emit();
+    return record;
+  },
+
+  addMilestone(input: Omit<MilestoneItem, 'id'>, actor = 'Scheduler') {
+    const item: MilestoneItem = {
+      ...input,
+      id: `MS-${state.milestones.length + 101}`,
+    };
+    state = {
+      ...state,
+      milestones: [item, ...state.milestones],
+      auditLog: [makeAudit(actor, `Added milestone ${item.id}: ${item.task}`, 'System', item.project), ...state.auditLog].slice(0, 60),
+    };
+    queueIfOffline('/api/field/milestones', { id: item.id, project: item.project, task: item.task });
+    emit();
+    return item;
+  },
+
+  updateMilestoneProgress(milestoneId: string, delta: number, actor = 'Scheduler') {
+    const target = state.milestones.find((m) => m.id === milestoneId);
+    if (!target) return;
+    const nextVal = Math.min(100, Math.max(0, target.progress + delta));
+    const nextStatus: MilestoneItem['status'] =
+      nextVal === 100 ? 'Completed' : nextVal === 0 ? 'Upcoming' : target.status === 'Delayed' ? 'Delayed' : 'In Progress';
+    state = {
+      ...state,
+      milestones: state.milestones.map((m) =>
+        m.id === milestoneId ? { ...m, progress: nextVal, status: nextStatus } : m
+      ),
+      auditLog: [
+        makeAudit(actor, `Updated ${target.id} progress → ${nextVal}% (${nextStatus})`, 'System', target.project),
+        ...state.auditLog,
+      ].slice(0, 60),
+    };
+    queueIfOffline('/api/field/milestones/progress', { id: target.id, progress: nextVal, status: nextStatus });
+    emit();
   },
 
   resetDemoState() {

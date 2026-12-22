@@ -11,6 +11,7 @@ export interface FieldTask {
   bucket: 'today' | 'upcoming' | 'done';
   done: boolean;
   photoDataUrl?: string;
+  createdBy?: string;
 }
 
 export interface TeamMember {
@@ -326,6 +327,46 @@ export const fieldOpsActions = {
           target.kind,
           target.site
         ),
+        ...state.auditLog,
+      ].slice(0, 60),
+    };
+    emit();
+  },
+
+  addTask(
+    input: { title: string; block: string; bucket: 'today' | 'upcoming' },
+    actor = 'Supervisor'
+  ) {
+    const cleanTitle = input.title.trim();
+    if (!cleanTitle) return;
+    const cleanBlock = input.block.trim() || 'Block A';
+    const newTask: FieldTask = {
+      id: `tsk-${Date.now()}`,
+      title: cleanTitle,
+      block: cleanBlock,
+      bucket: input.bucket,
+      done: false,
+      createdBy: actor,
+    };
+    state = {
+      ...state,
+      tasks: [newTask, ...state.tasks],
+      auditLog: [
+        makeAudit(actor, `Added task "${cleanTitle}" (${cleanBlock} · ${input.bucket === 'today' ? 'Today' : 'Coming Up'})`, 'Attendance'),
+        ...state.auditLog,
+      ].slice(0, 60),
+    };
+    emit();
+  },
+
+  deleteTask(taskId: string, actor = 'Supervisor') {
+    const target = state.tasks.find((t) => t.id === taskId);
+    if (!target) return;
+    state = {
+      ...state,
+      tasks: state.tasks.filter((t) => t.id !== taskId),
+      auditLog: [
+        makeAudit(actor, `Removed task "${target.title}"`, 'Attendance'),
         ...state.auditLog,
       ].slice(0, 60),
     };

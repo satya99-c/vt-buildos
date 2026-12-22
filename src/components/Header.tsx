@@ -141,8 +141,8 @@ export const Header: React.FC<HeaderProps> = ({
               setSearchQuery(e.target.value);
               setIsOpen(true);
             }}
-            placeholder="Search projects, site activities, materials, workers... (Ctrl+K)"
-            className="w-full bg-[#0E1424] border border-white/10 rounded-2xl pl-10 pr-12 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition-all"
+            placeholder="Search projects, materials, workers…"
+            className="w-full bg-[#0E1424] border border-white/10 rounded-2xl pl-10 pr-16 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition-all truncate"
           />
           {searchQuery ? (
             <button

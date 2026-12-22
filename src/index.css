@@ -658,17 +658,17 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .light-theme [class*="border-purple-"],
 .light-theme [class*="border-indigo-"],
 .light-theme [class*="border-blue-"] {
-  border-color: #e6e1d9 !important;
+  border-color: var(--vt-border, rgba(18, 18, 16, 0.12)) !important;
 }
 
 [data-theme="light"] [class*="border-cyan-400/"],
 [data-theme="light"] [class*="border-cyan-500/"],
 .light-theme [class*="border-cyan-400/"],
 .light-theme [class*="border-cyan-500/"] {
-  border-color: rgba(22, 48, 43, 0.22) !important;
+  border-color: var(--vt-border-strong, rgba(18, 18, 16, 0.24)) !important;
 }
 
-/* Primary CTA Buttons, Gradient Buttons & Active Sidebar Tabs -> Deep Forest Pine (#16302b) with Cream Text */
+/* Primary CTA Buttons, Gradient Buttons & Active Tabs -> Unified Atelier Obsidian (#121210) with Alabaster Ink */
 [data-theme="light"] .bg-cyan-400,
 [data-theme="light"] [class*="bg-cyan-400"],
 [data-theme="light"] .bg-cyan-500,
@@ -677,9 +677,9 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .light-theme [class*="bg-cyan-400"],
 .light-theme .bg-cyan-500,
 .light-theme .bg-gradient-to-r {
-  background: #16302b !important;
-  background-color: #16302b !important;
-  color: #fcfaf6 !important;
+  background: var(--vt-accent, #121210) !important;
+  background-color: var(--vt-accent, #121210) !important;
+  color: var(--vt-accent-ink, #f4f1ec) !important;
 }
 
 [data-theme="light"] .bg-cyan-400:hover,
@@ -688,8 +688,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .light-theme .bg-cyan-400:hover,
 .light-theme [class*="bg-cyan-400"]:hover,
 .light-theme .bg-gradient-to-r:hover {
-  background: #1f423b !important;
-  background-color: #1f423b !important;
+  background: #24231f !important;
+  background-color: #24231f !important;
 }
 
 [data-theme="light"] .bg-cyan-400 *,
@@ -700,7 +700,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .light-theme [class*="bg-cyan-400"] *,
 .light-theme .bg-cyan-500 *,
 .light-theme .bg-gradient-to-r * {
-  color: #fcfaf6 !important;
+  color: var(--vt-accent-ink, #f4f1ec) !important;
 }
 
 /* Preserve light text inside solid dark status buttons & badges */
@@ -715,23 +715,23 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   color: #ffffff !important;
 }
 
-/* Form inputs in Architectural Paper Theme */
+/* Form inputs in Unified Architectural Daylight Theme */
 [data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
 [data-theme="light"] select,
 [data-theme="light"] textarea,
 .light-theme input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
 .light-theme select,
 .light-theme textarea {
-  background-color: #fcfaf6 !important;
-  color: #16302b !important;
-  border-color: #e6e1d9 !important;
+  background-color: rgba(255, 255, 255, 0.72) !important;
+  color: var(--vt-ink, #121210) !important;
+  border-color: var(--vt-border, rgba(18, 18, 16, 0.14)) !important;
 }
 
 [data-theme="light"] input::placeholder,
 [data-theme="light"] textarea::placeholder,
 .light-theme input::placeholder,
 .light-theme textarea::placeholder {
-  color: rgba(22, 48, 43, 0.45) !important;
+  color: rgba(18, 18, 16, 0.44) !important;
 }
 
 /* Date picker calendar icon in light mode */
@@ -745,18 +745,18 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   opacity: 0.75;
 }
 
-/* Warm Sand Scrollbar */
+/* Unified Alabaster Scrollbar */
 [data-theme="light"] ::-webkit-scrollbar-track,
 .light-theme ::-webkit-scrollbar-track {
-  background: #faf8f4;
+  background: var(--vt-bg, #f4f1ec);
 }
 [data-theme="light"] ::-webkit-scrollbar-thumb,
 .light-theme ::-webkit-scrollbar-thumb {
-  background: #dcd6cc;
+  background: #d8d3c9;
 }
 [data-theme="light"] ::-webkit-scrollbar-thumb:hover,
 .light-theme ::-webkit-scrollbar-thumb:hover {
-  background: #c5bdb0;
+  background: #bfb8aa;
 }
 
 /* Light mode panels */
@@ -764,15 +764,15 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 [data-theme="light"] .glass-panel,
 .light-theme .solid-panel,
 .light-theme .glass-panel {
-  background-color: #ffffff !important;
-  border-color: #e6e1d9 !important;
-  box-shadow: 0 20px 40px -28px rgba(22, 48, 43, 0.14);
+  background-color: var(--vt-surface, rgba(255, 255, 255, 0.62)) !important;
+  border-color: var(--vt-border, rgba(18, 18, 16, 0.12)) !important;
+  box-shadow: 0 20px 40px -28px rgba(18, 18, 16, 0.14);
 }
 
 [data-theme="light"] .solid-panel-hover:hover,
 .light-theme .solid-panel-hover:hover {
-  background-color: #faf8f4 !important;
-  border-color: #16302b !important;
+  background-color: rgba(255, 255, 255, 0.80) !important;
+  border-color: var(--vt-accent, #121210) !important;
 }
 
 /* Keep cinematic night construction splash screen in dark theme */

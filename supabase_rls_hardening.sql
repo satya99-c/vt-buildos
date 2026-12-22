@@ -100,8 +100,14 @@ CREATE POLICY "Admins manage org members"
 ON public.organization_members
 FOR ALL
 TO authenticated
-USING (private.is_admin_role(private.get_user_org_role(auth.uid(), organization_id)))
-WITH CHECK (private.is_admin_role(private.get_user_org_role(auth.uid(), organization_id)));
+USING (private.get_user_org_role(auth.uid(), organization_id) IN ('Owner', 'Administrator'))
+WITH CHECK (
+  private.get_user_org_role(auth.uid(), organization_id) IN ('Owner', 'Administrator')
+  AND (
+    role <> 'Owner'
+    OR private.get_user_org_role(auth.uid(), organization_id) = 'Owner'
+  )
+);
 
 -- 5. Append-Only Audit Events (INSERT allowed for org members; UPDATE/DELETE blocked)
 DROP POLICY IF EXISTS "Audit events readable by admins" ON public.audit_events;
@@ -116,7 +122,10 @@ CREATE POLICY "Audit events insertable by members"
 ON public.audit_events
 FOR INSERT
 TO authenticated
-WITH CHECK (organization_id IN (SELECT private.get_user_orgs(auth.uid())));
+WITH CHECK (
+  organization_id IN (SELECT private.get_user_orgs(auth.uid()))
+  AND actor_id = auth.uid()
+);
 
 -- 6. Prevent tampering with audit_events rows even by table owner functions
 CREATE OR REPLACE FUNCTION private.prevent_audit_mutation()

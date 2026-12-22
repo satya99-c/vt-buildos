@@ -16,7 +16,7 @@ const processedMessageIds = new Set<string>();
 const MAX_DEDUPE_CACHE = 500;
 
 function trackMessageId(id: string): boolean {
-  if (!id) return false;
+  if (!id) return true;
   if (processedMessageIds.has(id)) return true;
   if (processedMessageIds.size >= MAX_DEDUPE_CACHE) {
     const oldest = processedMessageIds.values().next().value;
@@ -34,7 +34,7 @@ function safeCompareStrings(a: string, b: string): boolean {
 }
 
 function verifyMetaSignature(req: any, appSecret: string): boolean {
-  if (!appSecret) return true;
+  if (!appSecret) return false;
   const signature = String(req.headers?.['x-hub-signature-256'] || '');
   if (!signature.startsWith('sha256=')) return false;
   const rawBody =
@@ -139,6 +139,7 @@ export default async function handler(req: any, res: any) {
     const token = String(req.query?.['hub.verify_token'] || '');
     const challenge = String(req.query?.['hub.challenge'] || '');
     if (mode === 'subscribe' && token && safeCompareStrings(token, VERIFY_TOKEN)) {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       return res.status(200).send(challenge);
     }
     return res.status(403).json({ error: 'Verification token mismatch' });
@@ -206,11 +207,15 @@ export default async function handler(req: any, res: any) {
             error: 'WhatsApp server environment variables are not configured.',
           });
         }
-        if (ADMIN_TEST_KEY) {
-          const provided = String(req.headers?.['x-vt-admin-key'] || '');
-          if (!provided || !safeCompareStrings(provided, ADMIN_TEST_KEY)) {
-            return res.status(401).json({ success: false, error: 'Unauthorized outbound request.' });
-          }
+        if (!ADMIN_TEST_KEY) {
+          return res.status(503).json({
+            success: false,
+            error: 'WHATSAPP_ADMIN_TEST_KEY is not configured.',
+          });
+        }
+        const provided = String(req.headers?.['x-vt-admin-key'] || '');
+        if (!provided || !safeCompareStrings(provided, ADMIN_TEST_KEY)) {
+          return res.status(401).json({ success: false, error: 'Unauthorized outbound request.' });
         }
         const rawTo = String(body.to || '').replace(/[^0-9]/g, '');
         if (rawTo.length < 10 || rawTo.length > 15) {
@@ -245,11 +250,17 @@ export default async function handler(req: any, res: any) {
           },
           body: JSON.stringify(payload),
         });
-        const metaData = await metaRes.json();
+        const rawText = await metaRes.text();
+        let metaData: any = {};
+        try {
+          metaData = rawText ? JSON.parse(rawText) : {};
+        } catch {
+          metaData = {};
+        }
         if (!metaRes.ok) {
           return res.status(metaRes.status).json({
             success: false,
-            error: metaData.error?.message || 'Meta WhatsApp API Error',
+            error: metaData.error?.message || `Meta WhatsApp API Error (HTTP ${metaRes.status})`,
           });
         }
         return res.status(200).json({
@@ -396,7 +407,7 @@ export default async function handler(req: any, res: any) {
         replyPayload = replyListMenu(fromNumber);
       }
 
-      await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+      const replyRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${ACCESS_TOKEN}`,
@@ -404,6 +415,10 @@ export default async function handler(req: any, res: any) {
         },
         body: JSON.stringify(replyPayload),
       });
+      if (!replyRes.ok) {
+        console.error('WhatsApp reply failed with status:', replyRes.status);
+        return res.status(502).json({ status: 'reply_failed', upstreamStatus: replyRes.status });
+      }
 
       return res.status(200).json({ status: 'ok' });
     } catch (err: any) {

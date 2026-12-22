@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { WorkerAttendance, InventoryItem, UserRole } from '../types';
-import { demoWorkers, demoInventory } from '../data/mockData';
+import { WorkerAttendance, InventoryItem, UserRole, JournalEntry } from '../types';
+import { demoWorkers, demoInventory, initialJournalEntries } from '../data/mockData';
 import { enqueueMutation, flushOfflineQueue } from './offlineQueue';
 import { PaymentClaim, validatePaymentClaim } from './paymentGuard';
 
@@ -76,6 +76,7 @@ export interface FieldOpsState {
   team: TeamMember[];
   leads: ClientLead[];
   paymentClaims: PaymentClaim[];
+  journalEntries: JournalEntry[];
 }
 
 export const KNOWN_BANK_UTRS = ['UTR9988776655', 'IMPS4411223344'];
@@ -186,6 +187,7 @@ const buildDefaultState = (): FieldOpsState => ({
   ],
   leads: [],
   paymentClaims: DEFAULT_PAYMENT_CLAIMS,
+  journalEntries: initialJournalEntries,
 });
 
 function loadState(): FieldOpsState {
@@ -202,6 +204,7 @@ function loadState(): FieldOpsState {
       ...parsed,
       leads: Array.isArray(parsed.leads) ? parsed.leads : [],
       paymentClaims: Array.isArray(parsed.paymentClaims) ? parsed.paymentClaims : DEFAULT_PAYMENT_CLAIMS,
+      journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : initialJournalEntries,
     };
   } catch {
     return buildDefaultState();
@@ -615,6 +618,109 @@ export const fieldOpsActions = {
     });
     emit();
     return { claim, check };
+  },
+
+  addJournalEntry(input: {
+    reference: string;
+    account: string;
+    description: string;
+    debit: number;
+    credit: number;
+    postedBy?: string;
+    utrNumber?: string;
+    hasOrderRef?: boolean;
+    hasStampedDeliveryProof?: boolean;
+  }): { ok: boolean; error?: string; level?: 'verified' | 'review' | 'blocked'; entry?: JournalEntry } {
+    const amount = input.debit > 0 ? input.debit : input.credit;
+    const isDebit = input.debit > 0;
+    const refTrim = input.reference.trim();
+    const utrTrim = input.utrNumber?.trim() || undefined;
+
+    const existingRefs = new Set<string>(KNOWN_BANK_UTRS.map((u) => u.toUpperCase()));
+    for (const c of state.paymentClaims) {
+      if (c.utrNumber) existingRefs.add(c.utrNumber.trim().toUpperCase());
+    }
+    for (const je of state.journalEntries) {
+      if (je.reference) existingRefs.add(je.reference.trim().toUpperCase());
+    }
+
+    const checkRef = utrTrim || refTrim;
+    if (isDebit) {
+      const check = validatePaymentClaim(
+        {
+          id: `je-check-${Date.now()}`,
+          amount,
+          vendorOrPayee: input.account,
+          requestedBy: input.postedBy || 'Finance Controller',
+          hasOrderRef: input.hasOrderRef ?? true,
+          hasStampedDeliveryProof: input.hasStampedDeliveryProof ?? true,
+          utrNumber: checkRef || undefined,
+        },
+        existingRefs
+      );
+      if (check.level === 'blocked') {
+        return { ok: false, level: 'blocked', error: check.reasons[0] || 'Blocked by payment guard.' };
+      }
+      const entry: JournalEntry = {
+        id: `je-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+        reference: refTrim || `JV-2026-${state.journalEntries.length + 101}`,
+        account: input.account,
+        description: input.description.trim(),
+        debit: Number(input.debit),
+        credit: Number(input.credit),
+        postedBy: input.postedBy || 'Finance Controller',
+      };
+      const needsApproval = check.level === 'review';
+      const approval: ApprovalItem = {
+        id: `apr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        kind: 'Payment',
+        title: `Ledger debit: ₹${amount.toLocaleString('en-IN')} · ${entry.reference}`,
+        detail: `${needsApproval ? 'Needs Proof' : 'Verified Match'} — ${input.account}: ${entry.description} (${check.reasons.join(' · ')})`,
+        from: `${entry.postedBy} · Finance Ledger`,
+        site: state.siteName,
+        createdAt: new Date().toISOString(),
+        urgent: false,
+        status: 'pending',
+      };
+      state = {
+        ...state,
+        journalEntries: [entry, ...state.journalEntries],
+        approvals: [approval, ...state.approvals].slice(0, 50),
+        auditLog: [
+          makeAudit(entry.postedBy, `Posted debit ${entry.reference} (₹${amount.toLocaleString('en-IN')}) — ${needsApproval ? 'Needs Proof' : 'Verified'}`, 'Payment'),
+          ...state.auditLog,
+        ].slice(0, 60),
+      };
+      queueIfOffline('/api/field/ledger', { reference: entry.reference, debit: entry.debit, credit: entry.credit, account: entry.account, site: state.siteName });
+      emit();
+      return { ok: true, level: check.level, entry };
+    }
+
+    if (checkRef && existingRefs.has(checkRef.toUpperCase())) {
+      return { ok: false, level: 'blocked', error: `Duplicate reference/UTR blocked (${checkRef.toUpperCase()})` };
+    }
+    const entry: JournalEntry = {
+      id: `je-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      reference: refTrim || `JV-2026-${state.journalEntries.length + 101}`,
+      account: input.account,
+      description: input.description.trim(),
+      debit: Number(input.debit),
+      credit: Number(input.credit),
+      postedBy: input.postedBy || 'Finance Controller',
+    };
+    state = {
+      ...state,
+      journalEntries: [entry, ...state.journalEntries],
+      auditLog: [
+        makeAudit(entry.postedBy, `Posted credit ${entry.reference} (₹${amount.toLocaleString('en-IN')})`, 'Payment'),
+        ...state.auditLog,
+      ].slice(0, 60),
+    };
+    queueIfOffline('/api/field/ledger', { reference: entry.reference, debit: entry.debit, credit: entry.credit, account: entry.account, site: state.siteName });
+    emit();
+    return { ok: true, level: 'verified', entry };
   },
 
   resetDemoState() {

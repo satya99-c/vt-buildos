@@ -1,16 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ReceiptIndianRupee,
   ShieldCheck,
-  FileText,
-  Lock,
+  ShieldAlert,
   Plus,
   X,
-  CreditCard,
-  Building,
 } from 'lucide-react';
-import { JournalEntry } from '../types';
-import { initialJournalEntries } from '../data/mockData';
+import { useFieldOps, fieldOpsActions, KNOWN_BANK_UTRS } from '../lib/fieldOpsStore';
+import { validatePaymentClaim } from '../lib/paymentGuard';
 
 interface FinanceViewProps {
   autoOpenCreateModal?: boolean;
@@ -21,15 +19,26 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   autoOpenCreateModal,
   onModalConsumed,
 }) => {
-  const [entries, setEntries] = useState<JournalEntry[]>(initialJournalEntries);
+  const ops = useFieldOps();
+  const entries = ops.journalEntries;
+  const claims = ops.paymentClaims;
   const [showNewEntryModal, setShowNewEntryModal] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (autoOpenCreateModal) {
       setShowNewEntryModal(true);
       if (onModalConsumed) onModalConsumed();
     }
-  }, [autoOpenCreateModal]);
+  }, [autoOpenCreateModal, onModalConsumed]);
+
+  useEffect(() => {
+    if (!showNewEntryModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowNewEntryModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showNewEntryModal]);
 
   // Form states
   const [accountHead, setAccountHead] = useState('HDFC Bank Operative A/c');
@@ -37,32 +46,66 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [amount, setAmount] = useState<number>(0);
   const [description, setDescription] = useState('');
   const [voucherRef, setVoucherRef] = useState('');
+  const [utrNumber, setUtrNumber] = useState('');
+  const [hasOrderRef, setHasOrderRef] = useState(true);
+  const [hasProof, setHasProof] = useState(true);
+  const [formError, setFormError] = useState('');
+  const [bannerNotice, setBannerNotice] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
+
+  const getPriorUtrs = (index: number) => {
+    const set = new Set<string>(KNOWN_BANK_UTRS.map((u) => u.toUpperCase()));
+    for (let i = index + 1; i < claims.length; i += 1) {
+      const u = claims[i].utrNumber;
+      if (u) set.add(u.trim().toUpperCase());
+    }
+    return set;
+  };
 
   const totalDebit = entries.reduce((sum, e) => sum + e.debit, 0);
   const totalCredit = entries.reduce((sum, e) => sum + e.credit, 0);
   const isLedgerBalanced = totalDebit === totalCredit;
+  const verifiedClaimTotal = claims.reduce((sum, c, idx) => {
+    const check = validatePaymentClaim(c, getPriorUtrs(idx));
+    return check.level === 'verified' ? sum + c.amount : sum;
+  }, 0);
+  const blockedClaimCount = claims.filter((c, idx) => validatePaymentClaim(c, getPriorUtrs(idx)).level === 'blocked').length;
 
   const handlePostEntry = () => {
-    if (!description.trim() || amount <= 0) return;
+    if (!description.trim() || amount <= 0) {
+      setFormError('Enter a description and an amount greater than ₹0.');
+      return;
+    }
+    setFormError('');
 
     const refCode = voucherRef.trim() || `JV-2026-${(entries.length + 101).toString()}`;
-    const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-
-    const newEntry: JournalEntry = {
-      id: 'je-' + Date.now().toString().slice(-4),
-      date: today,
+    const res = fieldOpsActions.addJournalEntry({
       reference: refCode,
       account: accountHead,
       description: description.trim(),
       debit: entryType === 'debit' ? Number(amount) : 0,
       credit: entryType === 'credit' ? Number(amount) : 0,
       postedBy: 'Finance Controller',
-    };
+      utrNumber: utrNumber.trim() || undefined,
+      hasOrderRef,
+      hasStampedDeliveryProof: hasProof,
+    });
 
-    setEntries([newEntry, ...entries]);
+    if (!res.ok) {
+      setFormError(res.error || 'Entry blocked by payment guard.');
+      return;
+    }
+
+    setBannerNotice({
+      tone: res.level === 'review' ? 'warn' : 'ok',
+      text:
+        res.level === 'review'
+          ? `Posted ${res.entry?.reference} — flagged "Needs Proof" in Command Suite Approvals.`
+          : `Posted ${res.entry?.reference} & saved to shared ledger.`,
+    });
     setDescription('');
     setAmount(0);
     setVoucherRef('');
+    setUtrNumber('');
     setShowNewEntryModal(false);
   };
 
@@ -102,6 +145,27 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       </div>
 
       {/* Financial Health Overview */}
+      {bannerNotice && (
+        <div
+          role="status"
+          className={`px-4 py-2.5 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-2 ${
+            bannerNotice.tone === 'warn'
+              ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+          }`}
+        >
+          <span>{bannerNotice.text}</span>
+          <button
+            type="button"
+            onClick={() => setBannerNotice(null)}
+            className="text-slate-400 hover:text-white cursor-pointer"
+            aria-label="Dismiss notice"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-3xl bg-[#0E1424] border border-white/5">
           <div className="text-xs text-slate-400 font-medium">Total Ledger Debits</div>
@@ -131,6 +195,52 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           <div className="text-xs text-slate-400 font-medium">Permanent Vouchers</div>
           <div className="text-2xl font-bold text-white mt-1 font-mono-numbers">{entries.length} Entries</div>
           <div className="text-[11px] text-slate-500 mt-1">Tamper-evident logs</div>
+        </div>
+      </div>
+
+      {/* Synced Guarded Payout Claims (shared with SimpleMoneyBoard & Command Suite) */}
+      <div className="rounded-3xl border border-white/5 bg-[#0E1424] overflow-hidden">
+        <div className="p-4 border-b border-white/5 bg-[#090D16] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-400" />
+              Guarded Payout Claims (Synced with Money Board)
+            </h3>
+            <p className="text-xs text-slate-400">
+              Verified: ₹{verifiedClaimTotal.toLocaleString('en-IN')} · Blocked duplicate/invalid: {blockedClaimCount}
+            </p>
+          </div>
+          <span className="text-[11px] font-mono font-bold text-cyan-300 bg-cyan-500/10 px-3 py-1 rounded-full border border-cyan-500/30">
+            {claims.length} Claims
+          </span>
+        </div>
+        <div className="divide-y divide-white/5">
+          {claims.map((claim, idx) => {
+            const check = validatePaymentClaim(claim, getPriorUtrs(idx));
+            const badgeClass =
+              check.level === 'verified'
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                : check.level === 'review'
+                ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+            const label =
+              check.level === 'verified' ? 'Verified' : check.level === 'review' ? 'Needs Proof' : 'Blocked';
+            return (
+              <div key={claim.id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${badgeClass}`}>
+                      {label}
+                    </span>
+                    <span className="font-bold text-white">{claim.vendorOrPayee}</span>
+                    {claim.utrNumber && <span className="font-mono text-slate-400">{claim.utrNumber}</span>}
+                  </div>
+                  <div className="text-slate-400">{check.reasons.join(' · ')}</div>
+                </div>
+                <div className="font-mono font-bold text-white">₹{claim.amount.toLocaleString('en-IN')}</div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -188,17 +298,29 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         )}
       </div>
 
-      {/* Post Journal Entry Modal Dialog (Issue Fixed) */}
-      {showNewEntryModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+      {/* Post Journal Entry Modal Dialog (portaled above Sidebar stacking context) */}
+      {showNewEntryModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="post-je-title"
+          onClick={() => setShowNewEntryModal(false)}
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-2xl"
+          >
             <div className="flex justify-between items-center border-b border-white/5 pb-3">
               <div className="flex items-center gap-2">
                 <ReceiptIndianRupee className="w-5 h-5 text-cyan-400" />
-                <h3 className="text-base font-bold text-white">Post Double-Entry Journal Voucher</h3>
+                <h3 id="post-je-title" className="text-base font-bold text-white">Post Double-Entry Journal Voucher</h3>
               </div>
               <button
                 onClick={() => setShowNewEntryModal(false)}
+                aria-label="Close voucher modal"
                 className="p-1.5 rounded-full bg-slate-900 border border-white/10 text-slate-400 hover:text-white transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -286,6 +408,36 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   className="w-full bg-[#0E1424] border border-white/10 rounded-xl p-2.5 text-white focus:outline-none focus:border-cyan-400"
                 />
               </div>
+
+              <div>
+                <label className="text-slate-400 block mb-1">Bank UTR / Transaction Reference (optional — checked for duplicates)</label>
+                <input
+                  type="text"
+                  value={utrNumber}
+                  onChange={(e) => setUtrNumber(e.target.value)}
+                  placeholder="e.g. UTR20261222099"
+                  className="w-full bg-[#0E1424] border border-white/10 rounded-xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+
+              {entryType === 'debit' && (
+                <div className="flex flex-wrap gap-4 pt-1 text-slate-300">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={hasOrderRef} onChange={(e) => setHasOrderRef(e.target.checked)} />
+                    <span>PO Reference Attached</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={hasProof} onChange={(e) => setHasProof(e.target.checked)} />
+                    <span>GPS-Stamped Proof Photo</span>
+                  </label>
+                </div>
+              )}
+
+              {formError && (
+                <div role="alert" className="rounded-xl px-3 py-2 bg-rose-500/10 border border-rose-500/30 text-rose-300 font-semibold">
+                  {formError}
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-white/5 text-xs">
@@ -304,7 +456,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

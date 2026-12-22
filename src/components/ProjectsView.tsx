@@ -52,6 +52,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   const [floors, setFloors] = useState(0);
   const [buildingType, setBuildingType] = useState('Residential Villa');
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadDb() {
@@ -66,9 +67,10 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
 
   const handleCreateProject = async () => {
     if (!projectName.trim() || !clientName.trim()) {
-      alert('Please enter both Project Name and Client Name.');
+      setFormError('Please enter both Project Name and Client Name.');
       return;
     }
+    setFormError(null);
 
     setSaving(true);
     const newProjData: Omit<Project, 'id'> = {
@@ -335,6 +337,12 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
               </button>
             </div>
 
+            {formError && (
+              <div role="alert" className="rounded-xl px-3 py-2 text-xs bg-rose-500/10 border border-rose-500/30 text-rose-300">
+                {formError}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="bg-[#111726] p-3.5 rounded-2xl border border-slate-800">
                 <div className="text-slate-400">Client</div>
@@ -381,6 +389,12 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {formError && (
+              <div role="alert" className="rounded-xl px-3 py-2 text-xs bg-rose-500/10 border border-rose-500/30 text-rose-300">
+                {formError}
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div>

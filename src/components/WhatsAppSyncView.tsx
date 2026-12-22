@@ -172,7 +172,10 @@ export const WhatsAppSyncView: React.FC<WhatsAppSyncViewProps> = ({
 
   const handleSendLiveWhatsApp = async () => {
     if (!testRecipientPhone.trim()) {
-      alert('Please enter your WhatsApp phone number with country code (e.g. 919848012345 or 15551802984)');
+      setLiveSendResult({
+        success: false,
+        message: 'Please enter your WhatsApp phone number with country code (e.g. 919848012345 or 15551802984).',
+      });
       return;
     }
 

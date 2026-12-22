@@ -34,7 +34,10 @@ function safeCompareStrings(a: string, b: string): boolean {
 }
 
 function verifyMetaSignature(req: any, appSecret: string): boolean {
-  if (!appSecret) return true;
+  // Fail closed when WHATSAPP_APP_SECRET is missing in production
+  if (!appSecret) {
+    return process.env.NODE_ENV !== 'production';
+  }
   const signature = String(req.headers?.['x-hub-signature-256'] || '');
   if (!signature.startsWith('sha256=')) return false;
   const rawBody =
@@ -160,7 +163,7 @@ export default async function handler(req: any, res: any) {
           return res.status(400).json({ success: false, error: 'Please provide valid name, phone, and email.' });
         }
 
-        const adminTo = String(process.env.WHATSAPP_ADMIN_PHONE || '919848055442').replace(/[^0-9]/g, '');
+        const adminTo = String(process.env.WHATSAPP_ADMIN_PHONE || '').replace(/[^0-9]/g, '');
         if (!ACCESS_TOKEN || !PHONE_NUMBER_ID || !adminTo) {
           return res.status(200).json({
             success: true,
@@ -206,11 +209,15 @@ export default async function handler(req: any, res: any) {
             error: 'WhatsApp server environment variables are not configured.',
           });
         }
-        if (ADMIN_TEST_KEY) {
-          const provided = String(req.headers?.['x-vt-admin-key'] || '');
-          if (!provided || !safeCompareStrings(provided, ADMIN_TEST_KEY)) {
-            return res.status(401).json({ success: false, error: 'Unauthorized outbound request.' });
-          }
+        if (!ADMIN_TEST_KEY) {
+          return res.status(503).json({
+            success: false,
+            error: 'WHATSAPP_ADMIN_TEST_KEY must be configured on the server to allow outbound test sends.',
+          });
+        }
+        const provided = String(req.headers?.['x-vt-admin-key'] || '');
+        if (!provided || !safeCompareStrings(provided, ADMIN_TEST_KEY)) {
+          return res.status(401).json({ success: false, error: 'Unauthorized outbound request.' });
         }
         const rawTo = String(body.to || '').replace(/[^0-9]/g, '');
         if (rawTo.length < 10 || rawTo.length > 15) {

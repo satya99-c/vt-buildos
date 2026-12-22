@@ -62,6 +62,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [newContractVal, setNewContractVal] = useState(0);
   const [newBudgetVal, setNewBudgetVal] = useState(0);
   const [newFloors, setNewFloors] = useState(0);
+  const [quickAddError, setQuickAddError] = useState<string | null>(null);
 
   // Dynamic calculations based on projects
   const totalValue = projects.reduce((acc, p) => acc + p.contractAmount, 0);
@@ -156,9 +157,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const handleQuickAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProjName.trim()) {
-      alert('Please enter a project name');
+      setQuickAddError('Please enter a project name.');
       return;
     }
+    setQuickAddError(null);
     const createdProject: Project = {
       id: 'proj-' + Date.now(),
       code: 'VT-PRJ-' + (projects.length + 101),
@@ -764,6 +766,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             <form onSubmit={handleQuickAddSubmit} className="space-y-3 text-xs">
+              {quickAddError && (
+                <div role="alert" className="rounded-xl px-3 py-2 text-xs bg-rose-500/10 border border-rose-500/30 text-rose-300">
+                  {quickAddError}
+                </div>
+              )}
               <div>
                 <label className="text-slate-400 font-semibold block mb-1">Project Name *</label>
                 <input

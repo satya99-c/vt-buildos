@@ -17,6 +17,7 @@ import {
   X,
   Sun,
   Moon,
+  Menu,
 } from 'lucide-react';
 import { Organization, UserProfile, Project } from '../types';
 import { getSupabaseCredentials } from '../lib/supabase';
@@ -32,6 +33,7 @@ interface HeaderProps {
   onOpenSupabaseModal: () => void;
   onReplaySplash?: () => void;
   onNavigateTab?: (tabId: string) => void;
+  onOpenMobileMenu?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -45,6 +47,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSupabaseModal,
   onReplaySplash,
   onNavigateTab,
+  onOpenMobileMenu,
 }) => {
   const { url, key } = getSupabaseCredentials();
   const isConnected = Boolean(url && key);
@@ -127,11 +130,23 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="h-16 border-b border-white/5 bg-[#090D16] px-6 flex items-center justify-between sticky top-0 z-30">
+    <header className="h-16 border-b border-white/5 bg-[#090D16] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 sticky top-0 z-30">
+      {/* Mobile Sidebar Hamburger */}
+      {onOpenMobileMenu && (
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          aria-label="Open navigation menu"
+          className="lg:hidden p-2 rounded-xl bg-[#0E1424] border border-white/10 text-slate-200 hover:text-white shrink-0 cursor-pointer"
+        >
+          <Menu className="w-4 h-4" />
+        </button>
+      )}
+
       {/* Search Bar with Live Dropdown */}
-      <div ref={containerRef} className="relative flex-1 max-w-xl">
+      <div ref={containerRef} className="relative flex-1 min-w-0 max-w-xl">
         <div className="relative w-full">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             ref={searchInputRef}
             type="text"
@@ -142,7 +157,7 @@ export const Header: React.FC<HeaderProps> = ({
               setIsOpen(true);
             }}
             placeholder="Search projects, materials, workers…"
-            className="w-full bg-[#0E1424] border border-white/10 rounded-2xl pl-10 pr-16 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition-all truncate"
+            className="w-full bg-[#0E1424] border border-white/10 rounded-2xl pl-9 pr-9 2xl:pr-14 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition-all truncate"
           />
           {searchQuery ? (
             <button
@@ -150,12 +165,13 @@ export const Header: React.FC<HeaderProps> = ({
                 setSearchQuery('');
                 searchInputRef.current?.focus();
               }}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+              aria-label="Clear search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           ) : (
-            <kbd className="hidden sm:inline-block absolute right-3 top-1/2 -translate-y-1/2 text-[10px] bg-[#070B14] text-slate-400 border border-white/10 px-2 py-0.5 rounded-lg font-mono">
+            <kbd className="hidden 2xl:inline-block absolute right-3 top-1/2 -translate-y-1/2 text-[10px] bg-[#070B14] text-slate-400 border border-white/10 px-2 py-0.5 rounded-lg font-mono">
               ⌘K
             </kbd>
           )}
@@ -213,21 +229,21 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Right Tools & Status */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         {/* Replay Construction Intro Screen Button */}
         {onReplaySplash && (
           <button
             onClick={onReplaySplash}
             title="Replay Construction Intro Scene"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#0E1424] border border-white/10 text-xs font-semibold text-slate-300 hover:text-cyan-300 hover:border-cyan-500/40 transition cursor-pointer"
+            className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#0E1424] border border-white/10 text-xs font-semibold text-slate-300 hover:text-cyan-300 hover:border-cyan-500/40 transition cursor-pointer"
           >
             <HardHat className="w-3.5 h-3.5 text-cyan-400" />
-            <span className="hidden xl:inline text-[11px] font-mono">Site Intro</span>
+            <span className="hidden 2xl:inline text-[11px] font-mono">Site Intro</span>
           </button>
         )}
 
         {/* Weather & Site Live Status */}
-        <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#0E1424] border border-white/10 text-xs text-slate-300">
+        <div className="hidden 2xl:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#0E1424] border border-white/10 text-xs text-slate-300">
           <CloudSun className="w-4 h-4 text-amber-400" />
           <span className="font-semibold text-white">29°C</span>
           <span className="text-slate-400">Kakinada</span>
@@ -238,15 +254,16 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Supabase Connection Button / Badge */}
         <button
           onClick={onOpenSupabaseModal}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-2xl border text-xs font-semibold transition cursor-pointer ${
+          aria-label={isConnected ? 'Database Live' : 'Connect Database'}
+          className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-2xl border text-xs font-semibold transition cursor-pointer ${
             isConnected
               ? 'bg-[#102422] border-emerald-500/40 text-emerald-300 hover:bg-[#14302d]'
               : 'bg-[#261E14] border-amber-500/40 text-amber-300 hover:bg-[#332819]'
           }`}
         >
           <Database className={`w-3.5 h-3.5 ${isConnected ? 'text-emerald-400' : 'text-amber-400'}`} />
-          <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
-          <span>{isConnected ? 'Database Live' : 'Connect DB'}</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-current hidden sm:inline-block"></span>
+          <span className="hidden sm:inline">{isConnected ? 'Database Live' : 'Connect DB'}</span>
         </button>
 
         {/* Theme Mode Toggle (Dark / Light) */}
@@ -255,17 +272,17 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onToggleTheme}
             title={theme === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme'}
             aria-label="Toggle Theme"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#0E1424] border border-white/10 text-xs font-semibold text-slate-300 hover:text-cyan-400 hover:border-cyan-500/40 transition cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-2xl bg-[#0E1424] border border-white/10 text-xs font-semibold text-slate-300 hover:text-cyan-400 hover:border-cyan-500/40 transition cursor-pointer"
           >
             {theme === 'light' ? (
               <>
                 <Moon className="w-3.5 h-3.5 text-cyan-600" />
-                <span className="hidden sm:inline text-[11px] font-mono">Dark</span>
+                <span className="hidden md:inline text-[11px] font-mono">Dark</span>
               </>
             ) : (
               <>
                 <Sun className="w-3.5 h-3.5 text-amber-400" />
-                <span className="hidden sm:inline text-[11px] font-mono">Light</span>
+                <span className="hidden md:inline text-[11px] font-mono">Light</span>
               </>
             )}
           </button>
@@ -274,16 +291,18 @@ export const Header: React.FC<HeaderProps> = ({
         {/* AI Copilot Button */}
         <button
           onClick={onOpenAiAssistant}
-          className="flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-[#0E1424] border border-cyan-400/30 text-cyan-300 text-xs font-semibold hover:border-cyan-400 hover:bg-[#141C30] transition cursor-pointer"
+          aria-label="Open BuildOS AI Assistant"
+          className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-2xl bg-[#0E1424] border border-cyan-400/30 text-cyan-300 text-xs font-semibold hover:border-cyan-400 hover:bg-[#141C30] transition cursor-pointer"
         >
           <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-          <span>BuildOS AI</span>
+          <span className="hidden sm:inline">BuildOS AI</span>
         </button>
 
         {/* Quick Action Button */}
         <button
           onClick={onOpenQuickCreate}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs shadow-sm transition cursor-pointer"
+          aria-label="Quick Action"
+          className="flex items-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-xl sm:rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs shadow-sm transition cursor-pointer"
         >
           <Plus className="w-4 h-4 stroke-[3]" />
           <span className="hidden sm:inline">Quick Action</span>

@@ -62,6 +62,7 @@ export const App: React.FC = () => {
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [isQuickCreateOpen, setIsQuickCreateOpen] = useState(false);
   const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [activeActionModal, setActiveActionModal] = useState<string | null>(null);
 
   // Theme state: defaults to 'light' (Briklay-inspired Architectural Paper & Pine theme), toggleable to True Black 'dark'
@@ -460,11 +461,13 @@ export const App: React.FC = () => {
           theme={theme}
           onToggleTheme={handleToggleTheme}
           projectsCount={projects.length}
+          isOpenMobile={isMobileSidebarOpen}
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
         />
       </Suspense>
 
       {/* Main Content Area */}
-      <div className="relative z-[1] flex-1 flex flex-col h-screen overflow-hidden">
+      <div className="relative z-[1] flex-1 min-w-0 flex flex-col h-screen overflow-hidden">
         {/* Top Header */}
         <Suspense fallback={null}>
           <Header
@@ -478,12 +481,13 @@ export const App: React.FC = () => {
             onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
             onReplaySplash={() => setShowSplash(true)}
             onNavigateTab={(tab) => handleSelectErpTab(tab)}
+            onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
           />
         </Suspense>
 
         {/* View Content (Scrollable) */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 vt-arch-grid relative">
-          <div className="max-w-7xl mx-auto pb-12">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 vt-arch-grid relative">
+          <div className="max-w-7xl mx-auto pb-20 sm:pb-14">
             <Suspense fallback={<RouteFallback />}>
             {activeTab === 'dashboard' && (
               <DashboardView
@@ -617,23 +621,24 @@ export const App: React.FC = () => {
       )}
 
       {/* Discrete Atelier Workspace Switchers back to Command Inbox / Field Studio */}
-      <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2">
+      <div className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-30 flex items-center gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={() => handleSetWorkspaceMode('command')}
-          className="vt-tactile px-4 py-2.5 rounded-full text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-2 border"
+          className="vt-tactile px-3 sm:px-4 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-1.5 border"
           style={{
             backgroundColor: 'var(--vt-surface)',
             color: 'var(--vt-ink)',
             borderColor: 'var(--vt-border-strong)',
           }}
         >
-          <span>Command Brief</span>
+          <span className="sm:hidden">Command</span>
+          <span className="hidden sm:inline">Command Brief</span>
         </button>
         <button
           type="button"
           onClick={() => handleSetWorkspaceMode('user', 'Supervisor')}
-          className="vt-tactile vt-accent-btn px-4 py-2.5 rounded-full text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-2 border"
+          className="vt-tactile vt-accent-btn px-3 sm:px-4 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-1.5 border"
           style={{
             backgroundColor: 'var(--vt-accent)',
             color: 'var(--vt-accent-ink)',
@@ -644,7 +649,8 @@ export const App: React.FC = () => {
             <circle cx="12" cy="8" r="4" />
             <path d="M5 20a7 7 0 0 1 14 0" />
           </svg>
-          <span>Field Studio</span>
+          <span className="sm:hidden">Field</span>
+          <span className="hidden sm:inline">Field Studio</span>
         </button>
         {(auth.lockEnabled || auth.supabaseSignedIn) && (
           <button

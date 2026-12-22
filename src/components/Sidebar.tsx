@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Building2,
   LayoutDashboard,
@@ -20,6 +20,7 @@ import {
   MessageSquare,
   Sun,
   Moon,
+  X,
 } from 'lucide-react';
 import { Organization, TenantId, UserRole } from '../types';
 import { useFieldOps } from '../lib/fieldOpsStore';
@@ -35,6 +36,8 @@ interface SidebarProps {
   theme?: 'dark' | 'light';
   onToggleTheme?: () => void;
   projectsCount?: number;
+  isOpenMobile?: boolean;
+  onCloseMobile?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -48,8 +51,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
   theme = 'dark',
   onToggleTheme,
   projectsCount,
+  isOpenMobile = false,
+  onCloseMobile,
 }) => {
   const ops = useFieldOps();
+
+  useEffect(() => {
+    if (!isOpenMobile || !onCloseMobile) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpenMobile, onCloseMobile]);
   const roles: UserRole[] = [
     'Owner',
     'Administrator',
@@ -96,21 +110,45 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   return (
-    <aside className="relative z-40 w-68 bg-[#070B14] border-r border-slate-800/80 flex flex-col h-screen select-none shrink-0 backdrop-blur-xl">
-      {/* Brand & Platform Header - Solid Surface, No Gradient, Rounded Elements */}
-      <div className="p-4 border-b border-slate-800/80 bg-[#0C111E]">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#141C2E] border border-cyan-400/40 flex items-center justify-center">
-            <Building2 className="w-5 h-5 text-cyan-400" />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="vt-display font-medium text-lg tracking-tight text-white">VT BuildOS</span>
-              <span className="text-[9px] px-2 py-0.5 font-bold rounded-lg border" style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)', borderColor: 'transparent' }}>ERP</span>
+    <>
+      {isOpenMobile && (
+        <div
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+          aria-hidden="true"
+          onClick={onCloseMobile}
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform transition-transform duration-200 ease-out lg:relative lg:z-40 lg:w-68 lg:translate-x-0 bg-[#070B14] border-r border-slate-800/80 flex flex-col h-screen select-none shrink-0 backdrop-blur-xl ${
+          isOpenMobile ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+        }`}
+      >
+        {/* Brand & Platform Header */}
+        <div className="p-4 border-b border-slate-800/80 bg-[#0C111E]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-[#141C2E] border border-cyan-400/40 flex items-center justify-center shrink-0">
+                <Building2 className="w-5 h-5 text-cyan-400" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="vt-display font-medium text-lg tracking-tight text-white">VT BuildOS</span>
+                  <span className="text-[9px] px-2 py-0.5 font-bold rounded-lg border" style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)', borderColor: 'transparent' }}>ERP</span>
+                </div>
+                <p className="text-[11px] text-slate-400 font-medium truncate">Construction Management OS</p>
+              </div>
             </div>
-            <p className="text-[11px] text-slate-400 font-medium">Construction Management OS</p>
+            {onCloseMobile && (
+              <button
+                type="button"
+                onClick={onCloseMobile}
+                aria-label="Close navigation menu"
+                className="lg:hidden p-2 rounded-xl bg-[#111726] border border-slate-700/60 text-slate-300 hover:text-white cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
-        </div>
 
         {/* Tenant Selector */}
         <div className="mt-3.5 pt-3 border-t border-slate-800/60">
@@ -169,7 +207,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 return (
                   <button
                     key={item.id}
-                    onClick={() => onSelectTab(item.id)}
+                    onClick={() => {
+                      onSelectTab(item.id);
+                      onCloseMobile?.();
+                    }}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-2xl text-xs font-semibold transition-all cursor-pointer ${
                       isActive
                         ? 'bg-[#141C2E] text-cyan-300 border border-cyan-400/40 font-bold'
@@ -235,5 +276,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <span className="font-mono text-cyan-400 text-[10px]">v1.0.4-prod</span>
       </div>
     </aside>
+    </>
   );
 };

@@ -213,7 +213,7 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
   return (
     <div className="min-h-screen vt-arch-grid flex flex-col">
       {/* Minimal Editorial Header */}
-      <header className="max-w-6xl w-full mx-auto px-5 sm:px-8 py-6 flex flex-wrap items-center justify-between gap-4">
+      <header className="max-w-6xl w-full mx-auto px-5 sm:px-8 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3.5">
           <div
             className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
@@ -298,18 +298,25 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
       </header>
 
       {/* Main Selection Canvas */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 pb-12 pt-4 flex flex-col justify-center gap-10">
-        <div className="max-w-2xl space-y-4 vt-reveal">
-          <div className="flex items-center gap-3">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 pb-8 pt-2 flex flex-col justify-center gap-6 sm:gap-7">
+        <div className="max-w-2xl space-y-3 vt-reveal">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="vt-eyebrow">
               {c.eyebrow}
             </span>
-            <span className="h-px w-12" style={{ backgroundColor: 'var(--vt-brass)', opacity: 0.55 }} />
+            <span className="h-px w-10" style={{ backgroundColor: 'var(--vt-brass)', opacity: 0.55 }} />
+            <span
+              className="inline-flex items-center gap-1.5 text-[11px] font-medium"
+              style={{ color: 'var(--vt-muted)' }}
+            >
+              <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: 'var(--vt-ok)' }} />
+              <span>{lang === 'te' ? '3 సైట్లు · వాయిస్ & WhatsApp సిద్ధం' : lang === 'hi' ? '3 साइटें · वॉइस और WhatsApp तैयार' : '3 Active Sites · Voice & WhatsApp Ready'}</span>
+            </span>
           </div>
 
           <div className="flex items-start gap-4">
             <h1
-              className="vt-display text-4xl sm:text-6xl font-normal leading-[1.06]"
+              className="vt-display text-4xl sm:text-5xl font-normal leading-[1.06]"
               style={{ color: 'var(--vt-ink)' }}
             >
               {c.heading}
@@ -318,14 +325,14 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
               type="button"
               onClick={() => speakInLanguage(`${c.heading} ${c.sub}`, lang)}
               aria-label="Read aloud"
-              className="vt-tactile shrink-0 mt-1 w-12 h-12 rounded-full flex items-center justify-center cursor-pointer"
+              className="vt-tactile shrink-0 mt-1 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer"
               style={{
                 backgroundColor: 'var(--vt-surface)',
                 border: '1px solid var(--vt-border)',
                 color: 'var(--vt-ink)',
               }}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
                 <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                 <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                 <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
@@ -333,23 +340,23 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
             </button>
           </div>
 
-          <p className="text-sm sm:text-base leading-relaxed" style={{ color: 'var(--vt-muted)' }}>
+          <p className="text-sm sm:text-[15px] leading-relaxed" style={{ color: 'var(--vt-muted)' }}>
             {c.sub}
           </p>
         </div>
 
         {/* Role Grid — Generous, Architectural, Zero Emojis */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 vt-reveal">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 vt-reveal">
           {c.roles.map((r) => (
             <button
               key={r.role}
               type="button"
               onClick={() => onPickRole(r.role, r.shell)}
-              className="vt-tile rounded-3xl p-6 min-h-[196px] flex flex-col justify-between text-left cursor-pointer relative overflow-hidden"
+              className="group vt-tile rounded-3xl p-5 sm:p-6 min-h-[164px] flex flex-col justify-between text-left cursor-pointer relative overflow-hidden"
             >
               <div className="flex items-center justify-between w-full">
                 <div
-                  className="w-12 h-12 rounded-2xl flex items-center justify-center"
+                  className="w-11 h-11 rounded-2xl flex items-center justify-center transition-transform duration-200 group-hover:scale-105"
                   style={{
                     backgroundColor: 'var(--vt-surface-soft)',
                     border: '1px solid var(--vt-border)',
@@ -366,13 +373,22 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
                 </span>
               </div>
 
-              <div className="mt-6 space-y-1.5 flex flex-col justify-start min-h-[76px]">
-                <div className="vt-display text-2xl font-medium leading-tight" style={{ color: 'var(--vt-ink)' }}>
-                  {r.title}
+              <div className="mt-5 flex items-end justify-between gap-2">
+                <div className="space-y-1 flex flex-col justify-start min-h-[64px]">
+                  <div className="vt-display text-xl sm:text-[22px] font-medium leading-tight" style={{ color: 'var(--vt-ink)' }}>
+                    {r.title}
+                  </div>
+                  <div className="text-xs leading-relaxed" style={{ color: 'var(--vt-muted)' }}>
+                    {r.desc}
+                  </div>
                 </div>
-                <div className="text-xs leading-relaxed" style={{ color: 'var(--vt-muted)' }}>
-                  {r.desc}
-                </div>
+                <span
+                  className="shrink-0 mb-0.5 text-sm transition-transform duration-200 group-hover:translate-x-1"
+                  style={{ color: 'var(--vt-brass)' }}
+                  aria-hidden="true"
+                >
+                  →
+                </span>
               </div>
             </button>
           ))}

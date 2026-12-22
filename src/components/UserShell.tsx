@@ -452,8 +452,8 @@ export const UserShell: React.FC<UserShellProps> = ({
       )}
 
       <div className="max-w-6xl mx-auto px-4 sm:px-8 py-5 sm:py-7 space-y-6">
-        {/* Minimal Editorial Top Bar — zero admin dropdowns or jargon */}
-        <header className="vt-surface rounded-2xl px-4 sm:px-6 py-3.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-4">
+        {/* Minimal Editorial Top Bar — single row on tablet/desktop, zero jargon */}
+        <header className="vt-surface rounded-2xl px-4 sm:px-5 py-3 flex flex-wrap md:flex-nowrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
@@ -489,7 +489,7 @@ export const UserShell: React.FC<UserShellProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap md:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
             <div
               className="inline-flex items-center rounded-xl p-1 text-xs font-medium"
               style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)' }}

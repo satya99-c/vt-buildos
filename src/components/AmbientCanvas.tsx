@@ -136,9 +136,9 @@ export const AmbientCanvas: React.FC<AmbientCanvasProps> = ({ theme }) => {
         base.addColorStop(0.45, '#080807');
         base.addColorStop(1, '#15100a');
       } else {
-        base.addColorStop(0, '#f8f2e7');
-        base.addColorStop(0.5, '#efe5d4');
-        base.addColorStop(1, '#e4d5bc');
+        base.addColorStop(0, '#faf8f4');
+        base.addColorStop(0.5, '#f0ece3');
+        base.addColorStop(1, '#e6e0d4');
       }
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, width, height);
@@ -152,9 +152,9 @@ export const AmbientCanvas: React.FC<AmbientCanvasProps> = ({ theme }) => {
         g1.addColorStop(0.38, 'rgba(176, 128, 66, 0.12)');
         g1.addColorStop(1, 'rgba(0, 0, 0, 0)');
       } else {
-        g1.addColorStop(0, 'rgba(208, 162, 86, 0.28)');
-        g1.addColorStop(0.44, 'rgba(158, 124, 71, 0.11)');
-        g1.addColorStop(1, 'rgba(239, 229, 212, 0)');
+        g1.addColorStop(0, 'rgba(212, 168, 92, 0.34)');
+        g1.addColorStop(0.42, 'rgba(176, 130, 62, 0.14)');
+        g1.addColorStop(1, 'rgba(240, 236, 227, 0)');
       }
       ctx.fillStyle = g1;
       ctx.fillRect(0, 0, width, height);
@@ -167,9 +167,9 @@ export const AmbientCanvas: React.FC<AmbientCanvasProps> = ({ theme }) => {
         g2.addColorStop(0.45, 'rgba(38, 92, 74, 0.09)');
         g2.addColorStop(1, 'rgba(0, 0, 0, 0)');
       } else {
-        g2.addColorStop(0, 'rgba(25, 78, 62, 0.15)');
-        g2.addColorStop(0.48, 'rgba(25, 78, 62, 0.05)');
-        g2.addColorStop(1, 'rgba(239, 229, 212, 0)');
+        g2.addColorStop(0, 'rgba(42, 132, 98, 0.20)');
+        g2.addColorStop(0.45, 'rgba(32, 98, 72, 0.08)');
+        g2.addColorStop(1, 'rgba(240, 236, 227, 0)');
       }
       ctx.fillStyle = g2;
       ctx.fillRect(0, 0, width, height);
@@ -188,8 +188,9 @@ export const AmbientCanvas: React.FC<AmbientCanvasProps> = ({ theme }) => {
         g3.addColorStop(0.55, 'rgba(130, 88, 48, 0.05)');
         g3.addColorStop(1, 'rgba(0, 0, 0, 0)');
       } else {
-        g3.addColorStop(0, 'rgba(182, 132, 68, 0.14)');
-        g3.addColorStop(1, 'rgba(239, 229, 212, 0)');
+        g3.addColorStop(0, 'rgba(182, 130, 62, 0.18)');
+        g3.addColorStop(0.55, 'rgba(148, 102, 48, 0.06)');
+        g3.addColorStop(1, 'rgba(240, 236, 227, 0)');
       }
       ctx.fillStyle = g3;
       ctx.fillRect(0, 0, width, height);
@@ -203,10 +204,10 @@ export const AmbientCanvas: React.FC<AmbientCanvasProps> = ({ theme }) => {
         const bx = width * 0.5 + k * (width / (isMobile ? 8 : 12));
         const pGrad = ctx.createLinearGradient(vpX, horizonY, bx, height);
         const edgeFade = 1 - Math.abs(k) / (perspLines + 1);
-        const a = (dark ? 0.09 : 0.08) * edgeFade;
+        const a = (dark ? 0.09 : 0.12) * edgeFade;
         pGrad.addColorStop(0, 'rgba(201, 169, 116, 0)');
-        pGrad.addColorStop(0.35, dark ? `rgba(212, 174, 110, ${a.toFixed(3)})` : `rgba(19, 41, 37, ${a.toFixed(3)})`);
-        pGrad.addColorStop(1, dark ? `rgba(212, 174, 110, ${(a * 1.4).toFixed(3)})` : `rgba(19, 41, 37, ${(a * 1.2).toFixed(3)})`);
+        pGrad.addColorStop(0.35, dark ? `rgba(212, 174, 110, ${a.toFixed(3)})` : `rgba(18, 18, 16, ${a.toFixed(3)})`);
+        pGrad.addColorStop(1, dark ? `rgba(212, 174, 110, ${(a * 1.4).toFixed(3)})` : `rgba(143, 107, 48, ${(a * 1.35).toFixed(3)})`);
         ctx.beginPath();
         ctx.moveTo(vpX, horizonY);
         ctx.lineTo(bx, height);
@@ -220,13 +221,13 @@ export const AmbientCanvas: React.FC<AmbientCanvasProps> = ({ theme }) => {
         const u = r / (hCount + 0.5);
         const p = u * u;
         const ly = horizonY + p * (height - horizonY);
-        const alpha = (dark ? 0.11 : 0.09) * Math.sin(u * Math.PI);
+        const alpha = (dark ? 0.11 : 0.12) * Math.sin(u * Math.PI);
         ctx.beginPath();
         ctx.moveTo(0, ly);
         ctx.lineTo(width, ly);
         ctx.strokeStyle = dark
           ? `rgba(212, 174, 110, ${alpha.toFixed(3)})`
-          : `rgba(158, 124, 71, ${alpha.toFixed(3)})`;
+          : `rgba(143, 107, 48, ${alpha.toFixed(3)})`;
         ctx.lineWidth = 0.7;
         ctx.stroke();
       }
@@ -271,8 +272,8 @@ export const AmbientCanvas: React.FC<AmbientCanvasProps> = ({ theme }) => {
             ridgeFill.addColorStop(0, `rgba(218, 179, 114, ${(0.035 + ratio * 0.035).toFixed(3)})`);
             ridgeFill.addColorStop(1, 'rgba(0, 0, 0, 0)');
           } else {
-            ridgeFill.addColorStop(0, `rgba(158, 124, 71, ${(0.035 + ratio * 0.03).toFixed(3)})`);
-            ridgeFill.addColorStop(1, 'rgba(239, 229, 212, 0)');
+            ridgeFill.addColorStop(0, `rgba(143, 107, 48, ${(0.055 + ratio * 0.045).toFixed(3)})`);
+            ridgeFill.addColorStop(1, 'rgba(240, 236, 227, 0)');
           }
           ctx.fillStyle = ridgeFill;
           ctx.fill();
@@ -305,12 +306,13 @@ export const AmbientCanvas: React.FC<AmbientCanvasProps> = ({ theme }) => {
           strokeGrad.addColorStop(0.84, `rgba(98, 186, 154, ${(parseFloat(a) * 0.72).toFixed(3)})`);
           strokeGrad.addColorStop(1, 'rgba(222, 182, 114, 0.02)');
         } else {
-          const baseA = isIndex ? 0.19 + ratio * 0.18 : 0.09 + ratio * 0.14;
-          const a = (baseA + crest * 0.04).toFixed(3);
-          strokeGrad.addColorStop(0, `rgba(158, 124, 71, ${(parseFloat(a) * 0.2).toFixed(3)})`);
-          strokeGrad.addColorStop(0.32, `rgba(158, 124, 71, ${a})`);
-          strokeGrad.addColorStop(0.68, `rgba(19, 41, 37, ${(parseFloat(a) * 0.85).toFixed(3)})`);
-          strokeGrad.addColorStop(1, 'rgba(158, 124, 71, 0.02)');
+          const baseA = isIndex ? 0.28 + ratio * 0.22 : 0.13 + ratio * 0.16;
+          const a = (baseA + crest * 0.06).toFixed(3);
+          strokeGrad.addColorStop(0, `rgba(143, 107, 48, ${(parseFloat(a) * 0.24).toFixed(3)})`);
+          strokeGrad.addColorStop(0.28, `rgba(143, 107, 48, ${a})`);
+          strokeGrad.addColorStop(0.58, `rgba(24, 24, 22, ${(parseFloat(a) * 0.78).toFixed(3)})`);
+          strokeGrad.addColorStop(0.84, `rgba(27, 127, 90, ${(parseFloat(a) * 0.68).toFixed(3)})`);
+          strokeGrad.addColorStop(1, 'rgba(143, 107, 48, 0.03)');
         }
         ctx.strokeStyle = strokeGrad;
         ctx.lineWidth = isIndex ? 1.6 : 0.9;

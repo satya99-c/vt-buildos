@@ -371,10 +371,10 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
             style={{
               backgroundColor: 'var(--vt-surface)',
               borderColor: 'var(--vt-border-strong)',
-              color: 'var(--vt-brass)',
+              color: 'var(--vt-ink)',
             }}
           >
-            <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
+            <CalendarCheck className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--vt-brass)' }} />
             <span className="hidden sm:inline">
               {lang === 'te' ? 'డెమో బుక్ చేయండి' : lang === 'hi' ? 'डेमो बुक करें' : 'Book a Demo'}
             </span>
@@ -493,8 +493,8 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
             className="vt-tactile vt-stagger w-full rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer"
             style={{
               animationDelay: '145ms',
-              backgroundColor: 'rgba(217, 107, 99, 0.10)',
-              border: '1px solid rgba(217, 107, 99, 0.34)',
+              backgroundColor: 'var(--vt-danger-bg)',
+              border: '1px solid var(--vt-danger-border)',
               backdropFilter: 'blur(14px)',
             }}
           >
@@ -526,7 +526,11 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
               className="vt-tactile vt-surface rounded-xl px-2 py-2.5 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
               style={
                 qa.danger
-                  ? { borderColor: 'rgba(217, 107, 99, 0.35)', color: 'var(--vt-danger)' }
+                  ? {
+                      backgroundColor: 'var(--vt-danger-bg)',
+                      borderColor: 'var(--vt-danger-border)',
+                      color: 'var(--vt-danger)',
+                    }
                   : { color: 'var(--vt-ink)' }
               }
             >

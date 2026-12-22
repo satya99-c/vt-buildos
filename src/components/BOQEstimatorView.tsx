@@ -1,18 +1,28 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Calculator,
   Download,
   Printer,
-  FileCheck,
-  Building,
-  Check,
   X,
-  FileText,
+  Save,
+  Copy,
+  Trash2,
+  FolderPlus,
+  RotateCcw,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
+import { useFieldOps, fieldOpsActions, BOQProposal } from '../lib/fieldOpsStore';
+import { Project } from '../types';
 
-export const BOQEstimatorView: React.FC = () => {
-  // Input parameters - Defaulted to 0 with manual entry (Issue 1)
+interface BOQEstimatorViewProps {
+  onCreateProject?: (project: Project) => void;
+}
+
+export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProject }) => {
+  const ops = useFieldOps();
+  const savedProposals = ops.boqProposals;
+  // Input parameters - Defaulted to 0 with manual entry
   const [plotWidth, setPlotWidth] = useState<number>(0);
   const [plotLength, setPlotLength] = useState<number>(0);
   const [floors, setFloors] = useState<number>(0);
@@ -23,6 +33,21 @@ export const BOQEstimatorView: React.FC = () => {
   const [projectName, setProjectName] = useState<string>('');
 
   const [showPdfModal, setShowPdfModal] = useState<boolean>(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!showPdfModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowPdfModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showPdfModal]);
+
+  const showNotice = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3200);
+  };
 
   const totalBuiltUpArea = (builtUpPerFloor || 0) * (floors || 0);
   const plotAreaSqFt = (plotWidth || 0) * (plotLength || 0);
@@ -489,6 +514,69 @@ export const BOQEstimatorView: React.FC = () => {
     setShowPdfModal(false);
   };
 
+  const handleSaveProposal = () => {
+    if (totalBuiltUpArea <= 0) {
+      showNotice('Enter floors and area per floor before saving an estimate.');
+      return;
+    }
+    const created = fieldOpsActions.saveBOQProposal({
+      clientName: clientName.trim() || 'Valued Client',
+      projectName: projectName.trim() || 'Residential Construction Turnkey',
+      plotWidth,
+      plotLength,
+      floors,
+      builtUpPerFloor,
+      finishQuality,
+      contractorMarginPct,
+      totalBuiltUpArea,
+      grandTotal: grandQuotationTotal,
+      ratePerSqFt,
+    });
+    showNotice(`Saved estimate ${created.refCode}`);
+  };
+
+  const handleReopenProposal = (p: BOQProposal) => {
+    setClientName(p.clientName);
+    setProjectName(p.projectName);
+    setPlotWidth(p.plotWidth);
+    setPlotLength(p.plotLength);
+    setFloors(p.floors);
+    setBuiltUpPerFloor(p.builtUpPerFloor);
+    setFinishQuality(p.finishQuality);
+    setContractorMarginPct(p.contractorMarginPct);
+    showNotice(`Loaded ${p.refCode} into estimator`);
+  };
+
+  const handlePromoteToProject = (p: BOQProposal) => {
+    if (!onCreateProject) return;
+    const newId = `PRJ-${Date.now().toString().slice(-4)}`;
+    const project: Project = {
+      id: newId,
+      code: newId,
+      name: p.projectName,
+      client: p.clientName,
+      location: 'Hyderabad',
+      siteAddress: 'Site address pending survey',
+      plotDimensions: `${p.plotWidth} ft x ${p.plotLength} ft`,
+      buildingType: 'Residential',
+      floors: Math.max(1, p.floors),
+      contractAmount: p.grandTotal,
+      budget: p.grandTotal,
+      spent: 0,
+      progress: 0,
+      status: 'Design',
+      startDate: new Date().toISOString().slice(0, 10),
+      completionDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      projectManager: 'Owner / Admin',
+      teamSize: 0,
+      cpi: 1.0,
+      spi: 1.0,
+      image: 'https://images.unsplash.com/photo-1541888946425-d0fbb18015f6?auto=format&fit=crop&w=800&q=80',
+    };
+    fieldOpsActions.linkBOQProposalProject(p.id, newId);
+    onCreateProject(project);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -507,7 +595,15 @@ export const BOQEstimatorView: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-start md:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          <button
+            type="button"
+            onClick={handleSaveProposal}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#0E1424] hover:bg-[#162038] border border-cyan-400/40 text-cyan-300 font-bold text-xs transition cursor-pointer"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>Save Estimate</span>
+          </button>
           <button
             onClick={() => setShowPdfModal(true)}
             className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs transition cursor-pointer"
@@ -517,6 +613,18 @@ export const BOQEstimatorView: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {toast && (
+        <div
+          role="status"
+          className="px-4 py-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-between gap-2"
+        >
+          <span>{toast}</span>
+          <button type="button" onClick={() => setToast(null)} className="text-slate-400 hover:text-white cursor-pointer" aria-label="Dismiss">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Input Parameters Section - Solid Surface, Default 0 with manual typing */}
       <div className="bg-[#0E1424] p-6 rounded-3xl border border-white/5 space-y-4">
@@ -529,6 +637,29 @@ export const BOQEstimatorView: React.FC = () => {
           </h3>
 
           <span className="text-xs text-slate-400">Enter parameters below</span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div>
+            <label className="text-slate-400 block mb-1 font-medium">Client Name</label>
+            <input
+              type="text"
+              value={clientName}
+              onChange={(e) => setClientName(e.target.value)}
+              placeholder="e.g. Srikanth Varma"
+              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white focus:outline-none focus:border-cyan-400"
+            />
+          </div>
+          <div>
+            <label className="text-slate-400 block mb-1 font-medium">Project / Proposal Name</label>
+            <input
+              type="text"
+              value={projectName}
+              onChange={(e) => setProjectName(e.target.value)}
+              placeholder="e.g. Skyline Villa - Residential Turnkey"
+              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white focus:outline-none focus:border-cyan-400"
+            />
+          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
@@ -726,18 +857,118 @@ export const BOQEstimatorView: React.FC = () => {
         </div>
       </div>
 
-      {/* PDF Export Modal (Issue 2) */}
-      {showPdfModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+      {/* Saved BOQ Proposals & Quotations (Persisted in fieldOpsStore) */}
+      <div className="bg-[#0E1424] rounded-3xl border border-white/5 overflow-hidden">
+        <div className="p-4 border-b border-white/5 bg-[#090D16] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-white">Saved Client Quotes &amp; BOQ Proposals</h3>
+            <p className="text-xs text-slate-400">
+              Reopen, duplicate, delete, or promote any saved quote straight into Projects.
+            </p>
+          </div>
+          <span className="text-xs text-cyan-300 font-mono">{savedProposals.length} Saved</span>
+        </div>
+
+        {savedProposals.length === 0 ? (
+          <div className="p-8 text-center text-xs text-slate-400">
+            No saved estimates yet. Enter dimensions above and click <strong>Save Estimate</strong>.
+          </div>
+        ) : (
+          <div className="divide-y divide-white/5">
+            {savedProposals.map((p) => (
+              <div key={p.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-bold text-cyan-400">{p.refCode}</span>
+                    <span className="font-bold text-white">{p.projectName}</span>
+                    {p.linkedProjectId && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        Linked · {p.linkedProjectId}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-slate-400">
+                    {p.clientName} · {p.totalBuiltUpArea.toLocaleString()} sq.ft · {p.finishQuality} · Saved {p.savedAt}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono font-bold text-white mr-1">
+                    ₹{p.grandTotal.toLocaleString('en-IN')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleReopenProposal(p)}
+                    title="Reopen in estimator"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#090D16] hover:bg-slate-800 border border-white/10 text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Open</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const dup = fieldOpsActions.duplicateBOQProposal(p.id);
+                      if (dup) showNotice(`Duplicated as ${dup.refCode}`);
+                    }}
+                    title="Duplicate quote"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#090D16] hover:bg-slate-800 border border-white/10 text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>Copy</span>
+                  </button>
+                  {onCreateProject && !p.linkedProjectId && (
+                    <button
+                      type="button"
+                      onClick={() => handlePromoteToProject(p)}
+                      className="px-3 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <FolderPlus className="w-3 h-3" />
+                      <span>Create Project</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fieldOpsActions.deleteBOQProposal(p.id);
+                      showNotice(`Deleted ${p.refCode}`);
+                    }}
+                    aria-label={`Delete ${p.refCode}`}
+                    className="p-1.5 rounded-lg bg-[#090D16] hover:bg-rose-500/20 border border-white/10 text-slate-400 hover:text-rose-300 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* PDF Export Modal (portaled above Sidebar stacking context) */}
+      {showPdfModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="boq-pdf-title"
+          onClick={() => setShowPdfModal(false)}
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-2xl"
+          >
             <div className="flex justify-between items-center border-b border-white/5 pb-3">
               <div className="flex items-center gap-2">
                 <Printer className="w-5 h-5 text-cyan-400" />
-                <h3 className="text-base font-bold text-white">Export Client Quotation PDF</h3>
+                <h3 id="boq-pdf-title" className="text-base font-bold text-white">Export Client Quotation PDF</h3>
               </div>
               <button
                 onClick={() => setShowPdfModal(false)}
-                className="p-1.5 rounded-full bg-slate-900 border border-white/10 text-slate-400 hover:text-white transition"
+                aria-label="Close export PDF modal"
+                className="p-1.5 rounded-full bg-slate-900 border border-white/10 text-slate-400 hover:text-white transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -809,7 +1040,8 @@ export const BOQEstimatorView: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

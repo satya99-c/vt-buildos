@@ -112,6 +112,24 @@ export interface MilestoneItem {
   assignedEngineer: string;
 }
 
+export interface BOQProposal {
+  id: string;
+  refCode: string;
+  clientName: string;
+  projectName: string;
+  plotWidth: number;
+  plotLength: number;
+  floors: number;
+  builtUpPerFloor: number;
+  finishQuality: 'Standard' | 'Premium' | 'Luxury';
+  contractorMarginPct: number;
+  totalBuiltUpArea: number;
+  grandTotal: number;
+  ratePerSqFt: number;
+  savedAt: string;
+  linkedProjectId?: string;
+}
+
 export interface FieldOpsState {
   siteName: string;
   workers: WorkerAttendance[];
@@ -130,6 +148,7 @@ export interface FieldOpsState {
   hazards: SafetyHazard[];
   inspections: InspectionRecord[];
   milestones: MilestoneItem[];
+  boqProposals: BOQProposal[];
 }
 
 const DEFAULT_HAZARDS: SafetyHazard[] = [
@@ -388,6 +407,7 @@ const buildDefaultState = (): FieldOpsState => ({
   hazards: DEFAULT_HAZARDS,
   inspections: [],
   milestones: DEFAULT_MILESTONES,
+  boqProposals: [],
 });
 
 function loadState(): FieldOpsState {
@@ -410,6 +430,7 @@ function loadState(): FieldOpsState {
       hazards: Array.isArray(parsed.hazards) ? parsed.hazards : DEFAULT_HAZARDS,
       inspections: Array.isArray(parsed.inspections) ? parsed.inspections : [],
       milestones: Array.isArray(parsed.milestones) ? parsed.milestones : DEFAULT_MILESTONES,
+      boqProposals: Array.isArray(parsed.boqProposals) ? parsed.boqProposals : [],
     };
   } catch {
     return buildDefaultState();
@@ -1161,6 +1182,68 @@ export const fieldOpsActions = {
       ].slice(0, 60),
     };
     queueIfOffline('/api/field/milestones/progress', { id: target.id, progress: nextVal, status: nextStatus });
+    emit();
+  },
+
+  saveBOQProposal(input: Omit<BOQProposal, 'id' | 'refCode' | 'savedAt'>, actor = 'Estimator') {
+    const proposal: BOQProposal = {
+      ...input,
+      id: `boq-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      refCode: `VT-QUOT-${Date.now().toString().slice(-6)}`,
+      savedAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+    };
+    state = {
+      ...state,
+      boqProposals: [proposal, ...state.boqProposals],
+      auditLog: [
+        makeAudit(actor, `Saved BOQ quote ${proposal.refCode}: ${proposal.projectName} (₹${proposal.grandTotal.toLocaleString('en-IN')})`, 'System'),
+        ...state.auditLog,
+      ].slice(0, 60),
+    };
+    queueIfOffline('/api/field/boq', { refCode: proposal.refCode, projectName: proposal.projectName, grandTotal: proposal.grandTotal });
+    emit();
+    return proposal;
+  },
+
+  deleteBOQProposal(id: string, actor = 'Estimator') {
+    const target = state.boqProposals.find((b) => b.id === id);
+    if (!target) return;
+    state = {
+      ...state,
+      boqProposals: state.boqProposals.filter((b) => b.id !== id),
+      auditLog: [makeAudit(actor, `Deleted BOQ quote ${target.refCode}`, 'System'), ...state.auditLog].slice(0, 60),
+    };
+    emit();
+  },
+
+  duplicateBOQProposal(id: string, actor = 'Estimator') {
+    const target = state.boqProposals.find((b) => b.id === id);
+    if (!target) return null;
+    const copy: BOQProposal = {
+      ...target,
+      id: `boq-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      refCode: `VT-QUOT-${Date.now().toString().slice(-6)}`,
+      projectName: `${target.projectName} (Copy)`,
+      linkedProjectId: undefined,
+      savedAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+    };
+    state = {
+      ...state,
+      boqProposals: [copy, ...state.boqProposals],
+      auditLog: [makeAudit(actor, `Duplicated BOQ quote ${target.refCode} → ${copy.refCode}`, 'System'), ...state.auditLog].slice(0, 60),
+    };
+    emit();
+    return copy;
+  },
+
+  linkBOQProposalProject(proposalId: string, projectId: string, actor = 'Estimator') {
+    const target = state.boqProposals.find((b) => b.id === proposalId);
+    if (!target) return;
+    state = {
+      ...state,
+      boqProposals: state.boqProposals.map((b) => (b.id === proposalId ? { ...b, linkedProjectId: projectId } : b)),
+      auditLog: [makeAudit(actor, `Promoted BOQ ${target.refCode} to Project ${projectId}`, 'System'), ...state.auditLog].slice(0, 60),
+    };
     emit();
   },
 

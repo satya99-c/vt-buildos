@@ -535,7 +535,14 @@ export const App: React.FC = () => {
               />
             )}
 
-            {activeTab === 'boq' && <BOQEstimatorView />}
+            {activeTab === 'boq' && (
+              <BOQEstimatorView
+                onCreateProject={(newP) => {
+                  handleAddProject(newP);
+                  handleSelectErpTab('projects');
+                }}
+              />
+            )}
 
             {activeTab === 'siteops' && <SiteOperationsView />}
 

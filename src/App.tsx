@@ -1,36 +1,47 @@
-import React, { useState, useEffect } from 'react';
-import { Sidebar } from './components/Sidebar';
-import { Header } from './components/Header';
-import { DashboardView } from './components/DashboardView';
-import { ProjectsView } from './components/ProjectsView';
-import { WorkforceView } from './components/WorkforceView';
-import { InventoryView } from './components/InventoryView';
-import { ProcurementView } from './components/ProcurementView';
-import { FinanceView } from './components/FinanceView';
-import { BOQEstimatorView } from './components/BOQEstimatorView';
-import { SiteOperationsView } from './components/SiteOperationsView';
-import { QualitySafetyView } from './components/QualitySafetyView';
-import { SchedulingView } from './components/SchedulingView';
-import { CRMView } from './components/CRMView';
-import { CustomerPortalView } from './components/CustomerPortalView';
-import { MobileSimulatorView } from './components/MobileSimulatorView';
-import { DataImportCenterView } from './components/DataImportCenterView';
-import { ReferenceGalleryView } from './components/ReferenceGalleryView';
-import { WhatsAppSyncView } from './components/WhatsAppSyncView';
-import { AICopilotDrawer } from './components/AICopilotDrawer';
-import { QuickCreateModal } from './components/QuickCreateModal';
-import { SupabaseModal } from './components/SupabaseModal';
-import { ConstructionSplashScreen } from './components/ConstructionSplashScreen';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { SimpleLoginView } from './components/SimpleLoginView';
-import { UserShell } from './components/UserShell';
-import { AdminCommandView } from './components/AdminCommandView';
-import { HomeownerPortalAtelier } from './components/HomeownerPortalAtelier';
 import { AmbientCanvas } from './components/AmbientCanvas';
 import { FieldLang } from './components/VoiceAperture';
 import { fieldOpsActions } from './lib/fieldOpsStore';
 import { organizations, initialProjects, demoProjects } from './data/mockData';
 import { Organization, TenantId, UserProfile, UserRole, Project } from './types';
 import { dbFetchProjects } from './lib/supabase';
+
+const Sidebar = lazy(() => import('./components/Sidebar').then((m) => ({ default: m.Sidebar })));
+const Header = lazy(() => import('./components/Header').then((m) => ({ default: m.Header })));
+const AICopilotDrawer = lazy(() => import('./components/AICopilotDrawer').then((m) => ({ default: m.AICopilotDrawer })));
+const QuickCreateModal = lazy(() => import('./components/QuickCreateModal').then((m) => ({ default: m.QuickCreateModal })));
+const SupabaseModal = lazy(() => import('./components/SupabaseModal').then((m) => ({ default: m.SupabaseModal })));
+const UserShell = lazy(() => import('./components/UserShell').then((m) => ({ default: m.UserShell })));
+
+const DashboardView = lazy(() => import('./components/DashboardView').then((m) => ({ default: m.DashboardView })));
+const ProjectsView = lazy(() => import('./components/ProjectsView').then((m) => ({ default: m.ProjectsView })));
+const WorkforceView = lazy(() => import('./components/WorkforceView').then((m) => ({ default: m.WorkforceView })));
+const InventoryView = lazy(() => import('./components/InventoryView').then((m) => ({ default: m.InventoryView })));
+const ProcurementView = lazy(() => import('./components/ProcurementView').then((m) => ({ default: m.ProcurementView })));
+const FinanceView = lazy(() => import('./components/FinanceView').then((m) => ({ default: m.FinanceView })));
+const BOQEstimatorView = lazy(() => import('./components/BOQEstimatorView').then((m) => ({ default: m.BOQEstimatorView })));
+const SiteOperationsView = lazy(() => import('./components/SiteOperationsView').then((m) => ({ default: m.SiteOperationsView })));
+const QualitySafetyView = lazy(() => import('./components/QualitySafetyView').then((m) => ({ default: m.QualitySafetyView })));
+const SchedulingView = lazy(() => import('./components/SchedulingView').then((m) => ({ default: m.SchedulingView })));
+const CRMView = lazy(() => import('./components/CRMView').then((m) => ({ default: m.CRMView })));
+const CustomerPortalView = lazy(() => import('./components/CustomerPortalView').then((m) => ({ default: m.CustomerPortalView })));
+const MobileSimulatorView = lazy(() => import('./components/MobileSimulatorView').then((m) => ({ default: m.MobileSimulatorView })));
+const DataImportCenterView = lazy(() => import('./components/DataImportCenterView').then((m) => ({ default: m.DataImportCenterView })));
+const ReferenceGalleryView = lazy(() => import('./components/ReferenceGalleryView').then((m) => ({ default: m.ReferenceGalleryView })));
+const WhatsAppSyncView = lazy(() => import('./components/WhatsAppSyncView').then((m) => ({ default: m.WhatsAppSyncView })));
+const ConstructionSplashScreen = lazy(() => import('./components/ConstructionSplashScreen').then((m) => ({ default: m.ConstructionSplashScreen })));
+const AdminCommandView = lazy(() => import('./components/AdminCommandView').then((m) => ({ default: m.AdminCommandView })));
+const HomeownerPortalAtelier = lazy(() => import('./components/HomeownerPortalAtelier').then((m) => ({ default: m.HomeownerPortalAtelier })));
+
+const RouteFallback: React.FC = () => (
+  <div className="min-h-[40vh] flex items-center justify-center p-8">
+    <div className="vt-surface px-4 py-2.5 rounded-full text-xs flex items-center gap-2.5" style={{ color: 'var(--vt-muted)' }}>
+      <span className="vt-live-dot" aria-hidden="true" />
+      <span>Loading workspace…</span>
+    </div>
+  </div>
+);
 
 export const App: React.FC = () => {
   // Splash screen starts false so user lands directly into BuildOS
@@ -298,35 +309,39 @@ export const App: React.FC = () => {
       return (
         <>
           <AmbientCanvas theme={theme} />
-          <HomeownerPortalAtelier
-            theme={theme}
-            onToggleTheme={handleToggleTheme}
-            lang={fieldLang}
-            onSelectLang={handleSelectFieldLang}
-            onSwitchRole={() => handleSetWorkspaceMode('landing')}
-            onOpenAdmin={() => {
-              setCurrentRole('Owner');
-              handleSetWorkspaceMode('command');
-            }}
-          />
+          <Suspense fallback={<RouteFallback />}>
+            <HomeownerPortalAtelier
+              theme={theme}
+              onToggleTheme={handleToggleTheme}
+              lang={fieldLang}
+              onSelectLang={handleSelectFieldLang}
+              onSwitchRole={() => handleSetWorkspaceMode('landing')}
+              onOpenAdmin={() => {
+                setCurrentRole('Owner');
+                handleSetWorkspaceMode('command');
+              }}
+            />
+          </Suspense>
         </>
       );
     }
     return (
       <>
         <AmbientCanvas theme={theme} />
-        <UserShell
-          role={currentRole}
-          project={projects[0] || demoProjects[0]}
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          lang={fieldLang}
-          onSelectLang={handleSelectFieldLang}
-          onSwitchRole={() => handleSetWorkspaceMode('landing')}
-          onOpenAdmin={() => handleSetWorkspaceMode('command', 'Owner')}
-          initialAction={pendingFieldAction}
-          onActionConsumed={() => setPendingFieldAction(null)}
-        />
+        <Suspense fallback={<RouteFallback />}>
+          <UserShell
+            role={currentRole}
+            project={projects[0] || demoProjects[0]}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            lang={fieldLang}
+            onSelectLang={handleSelectFieldLang}
+            onSwitchRole={() => handleSetWorkspaceMode('landing')}
+            onOpenAdmin={() => handleSetWorkspaceMode('command', 'Owner')}
+            initialAction={pendingFieldAction}
+            onActionConsumed={() => setPendingFieldAction(null)}
+          />
+        </Suspense>
       </>
     );
   }
@@ -335,13 +350,15 @@ export const App: React.FC = () => {
     return (
       <>
         <AmbientCanvas theme={theme} />
-        <AdminCommandView
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          onOpenFieldStudio={() => handleSetWorkspaceMode('user', 'Supervisor')}
-          onOpenFullErp={() => handleSetWorkspaceMode('admin', 'Owner')}
-          onSwitchRole={() => handleSetWorkspaceMode('landing')}
-        />
+        <Suspense fallback={<RouteFallback />}>
+          <AdminCommandView
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onOpenFieldStudio={() => handleSetWorkspaceMode('user', 'Supervisor')}
+            onOpenFullErp={() => handleSetWorkspaceMode('admin', 'Owner')}
+            onSwitchRole={() => handleSetWorkspaceMode('landing')}
+          />
+        </Suspense>
       </>
     );
   }
@@ -354,37 +371,42 @@ export const App: React.FC = () => {
       } overflow-hidden`}
     >
       {/* Left Sidebar */}
-      <Sidebar
-        currentOrg={currentOrg}
-        organizations={organizations}
-        onSelectOrg={handleSelectOrg}
-        currentRole={currentRole}
-        onSelectRole={handleSelectRole}
-        activeTab={activeTab}
-        onSelectTab={handleSelectErpTab}
-        theme={theme}
-        onToggleTheme={handleToggleTheme}
-      />
+      <Suspense fallback={null}>
+        <Sidebar
+          currentOrg={currentOrg}
+          organizations={organizations}
+          onSelectOrg={handleSelectOrg}
+          currentRole={currentRole}
+          onSelectRole={handleSelectRole}
+          activeTab={activeTab}
+          onSelectTab={handleSelectErpTab}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+        />
+      </Suspense>
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col h-screen overflow-hidden">
         {/* Top Header */}
-        <Header
-          currentOrg={currentOrg}
-          user={currentUser}
-          projects={projects}
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          onOpenQuickCreate={() => setIsQuickCreateOpen(true)}
-          onOpenAiAssistant={() => setIsAiOpen(true)}
-          onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
-          onReplaySplash={() => setShowSplash(true)}
-          onNavigateTab={(tab) => handleSelectErpTab(tab)}
-        />
+        <Suspense fallback={null}>
+          <Header
+            currentOrg={currentOrg}
+            user={currentUser}
+            projects={projects}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onOpenQuickCreate={() => setIsQuickCreateOpen(true)}
+            onOpenAiAssistant={() => setIsAiOpen(true)}
+            onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
+            onReplaySplash={() => setShowSplash(true)}
+            onNavigateTab={(tab) => handleSelectErpTab(tab)}
+          />
+        </Suspense>
 
         {/* View Content (Scrollable) */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 vt-arch-grid relative">
           <div className="max-w-7xl mx-auto pb-12">
+            <Suspense fallback={<RouteFallback />}>
             {activeTab === 'dashboard' && (
               <DashboardView
                 projects={projects}
@@ -462,36 +484,47 @@ export const App: React.FC = () => {
             )}
 
             {activeTab === 'references' && <ReferenceGalleryView />}
+            </Suspense>
           </div>
         </main>
       </div>
 
       {/* Supabase Live Settings & Schema Modal */}
-      <SupabaseModal
-        isOpen={isSupabaseModalOpen}
-        onClose={() => setIsSupabaseModalOpen(false)}
-        onConnectionChange={() => refreshProjectsFromDb()}
-      />
+      <Suspense fallback={null}>
+        <SupabaseModal
+          isOpen={isSupabaseModalOpen}
+          onClose={() => setIsSupabaseModalOpen(false)}
+          onConnectionChange={() => refreshProjectsFromDb()}
+        />
+      </Suspense>
 
       {/* AI Copilot Drawer */}
-      <AICopilotDrawer
-        isOpen={isAiOpen}
-        onClose={() => setIsAiOpen(false)}
-        onNavigateToBoq={() => {
-          setIsAiOpen(false);
-          setActiveTab('boq');
-        }}
-      />
+      <Suspense fallback={null}>
+        <AICopilotDrawer
+          isOpen={isAiOpen}
+          onClose={() => setIsAiOpen(false)}
+          onNavigateToBoq={() => {
+            setIsAiOpen(false);
+            setActiveTab('boq');
+          }}
+        />
+      </Suspense>
 
       {/* Quick Action Modal */}
-      <QuickCreateModal
-        isOpen={isQuickCreateOpen}
-        onClose={() => setIsQuickCreateOpen(false)}
-        onSelectAction={handleSelectQuickAction}
-      />
+      <Suspense fallback={null}>
+        <QuickCreateModal
+          isOpen={isQuickCreateOpen}
+          onClose={() => setIsQuickCreateOpen(false)}
+          onSelectAction={handleSelectQuickAction}
+        />
+      </Suspense>
 
       {/* Animated Construction Intro Splash Screen (Click anywhere to enter) */}
-      {showSplash && <ConstructionSplashScreen onEnter={() => setShowSplash(false)} />}
+      {showSplash && (
+        <Suspense fallback={null}>
+          <ConstructionSplashScreen onEnter={() => setShowSplash(false)} />
+        </Suspense>
+      )}
 
       {/* Discrete Atelier Workspace Switchers back to Command Inbox / Field Studio */}
       <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2">

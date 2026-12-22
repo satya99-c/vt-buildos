@@ -11,21 +11,11 @@ import {
   X,
   UserPlus,
 } from 'lucide-react';
-
-interface ClientLead {
-  id: string;
-  name: string;
-  phone: string;
-  email: string;
-  location: string;
-  buildingType: string;
-  budget: number;
-  stage: '1. New Enquiries' | '2. Site Survey Done' | '3. BOQ Proposal Sent' | '4. Final Negotiation' | '5. Contract Signed';
-  dateAdded: string;
-}
+import { useFieldOps, fieldOpsActions, ClientLead } from '../lib/fieldOpsStore';
 
 export const CRMView: React.FC = () => {
-  const [leads, setLeads] = useState<ClientLead[]>([]);
+  const ops = useFieldOps();
+  const leads = ops.leads;
   const [showAddModal, setShowAddModal] = useState(false);
 
   // Form states
@@ -40,8 +30,7 @@ export const CRMView: React.FC = () => {
   const handleAddLead = () => {
     if (!leadName.trim()) return;
 
-    const newLead: ClientLead = {
-      id: 'LD-' + Date.now().toString().slice(-4),
+    fieldOpsActions.addLead({
       name: leadName.trim(),
       phone: leadPhone.trim() || '+91 98490 XXXXX',
       email: leadEmail.trim() || 'client@example.com',
@@ -49,10 +38,8 @@ export const CRMView: React.FC = () => {
       buildingType: leadBuildingType,
       budget: Number(leadBudget) || 0,
       stage: leadStage,
-      dateAdded: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-    };
-
-    setLeads([newLead, ...leads]);
+      source: 'Manual',
+    });
     setLeadName('');
     setLeadPhone('');
     setLeadEmail('');

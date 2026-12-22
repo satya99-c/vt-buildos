@@ -107,6 +107,7 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ lang, onClose }) =
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [submittedUrl, setSubmittedUrl] = useState<string | null>(null);
+  const [serverNotice, setServerNotice] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -146,16 +147,27 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ lang, onClose }) =
 
     const waUrl = `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`;
 
-    // Log into VT BuildOS Command Suite inbox so Owner/Admin sees it inside the app too
+    // Log into VT BuildOS Command Suite inbox & CRM pipeline so Owner/Admin sees it everywhere
     fieldOpsActions.submitApproval({
-      kind: 'Voice',
+      kind: 'Demo',
       title: `Demo request: ${cleanName}`,
       detail: `Phone: ${cleanPhone} · Email: ${cleanEmail}`,
       from: cleanName,
       urgent: false,
     });
+    fieldOpsActions.addLead({
+      name: cleanName,
+      phone: cleanPhone,
+      email: cleanEmail,
+      location: 'Inbound Web Enquiry',
+      buildingType: 'VT BuildOS Demo',
+      budget: 0,
+      stage: '1. New Enquiries',
+      source: 'Book a Demo',
+    });
 
     // Also attempt background notification via server WhatsApp Cloud API if configured
+    setServerNotice('Saved to CRM & Approvals');
     void fetch('/api/whatsapp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -165,9 +177,16 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ lang, onClose }) =
         phone: cleanPhone,
         email: cleanEmail,
       }),
-    }).catch(() => {
-      // Non-blocking: WhatsApp deep link opens directly for instant delivery
-    });
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success && data?.id) {
+          setServerNotice('Saved to CRM · Server WhatsApp notified');
+        }
+      })
+      .catch(() => {
+        // Non-blocking: WhatsApp deep link opens directly for instant delivery
+      });
 
     // Open WhatsApp directly to the admin number
     window.open(waUrl, '_blank', 'noopener,noreferrer');
@@ -227,8 +246,15 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ lang, onClose }) =
                 className="w-5 h-5 shrink-0 mt-0.5"
                 style={{ color: 'var(--vt-ok)' }}
               />
-              <div className="text-sm leading-relaxed" style={{ color: 'var(--vt-muted)' }}>
-                {t.successDesc}
+              <div className="space-y-1">
+                <div className="text-sm leading-relaxed" style={{ color: 'var(--vt-muted)' }}>
+                  {t.successDesc}
+                </div>
+                {serverNotice && (
+                  <div className="text-[11px] font-medium" style={{ color: 'var(--vt-ok)' }}>
+                    {serverNotice}
+                  </div>
+                )}
               </div>
             </div>
 

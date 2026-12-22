@@ -2,7 +2,20 @@ import { useSyncExternalStore } from 'react';
 import { WorkerAttendance, InventoryItem, UserRole } from '../types';
 import { demoWorkers, demoInventory } from '../data/mockData';
 
-export type ApprovalKind = 'Safety' | 'Delivery' | 'Material' | 'Photo' | 'Attendance' | 'Voice';
+export type ApprovalKind = 'Safety' | 'Delivery' | 'Material' | 'Photo' | 'Attendance' | 'Voice' | 'Demo';
+
+export interface ClientLead {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  location: string;
+  buildingType: string;
+  budget: number;
+  stage: '1. New Enquiries' | '2. Site Survey Done' | '3. BOQ Proposal Sent' | '4. Final Negotiation' | '5. Contract Signed';
+  dateAdded: string;
+  source?: 'Book a Demo' | 'Manual';
+}
 
 export interface FieldTask {
   id: string;
@@ -59,6 +72,7 @@ export interface FieldOpsState {
   photoCount: number;
   tasks: FieldTask[];
   team: TeamMember[];
+  leads: ClientLead[];
 }
 
 const STORAGE_KEY = 'vt_field_ops_v1';
@@ -131,6 +145,7 @@ const buildDefaultState = (): FieldOpsState => ({
     { id: 'tm-4', name: 'Suresh Sharma', role: 'Project Manager', site: 'All 3 Active Sites', lang: 'en', easyMode: false, active: true, contact: '+91 98480 55442' },
     { id: 'tm-5', name: 'Kiran Steel Co.', role: 'Supplier', site: 'VT Horizon Commercial Hub', lang: 'hi', easyMode: true, active: true, contact: '+91 98480 66221' },
   ],
+  leads: [],
 });
 
 function loadState(): FieldOpsState {
@@ -145,6 +160,7 @@ function loadState(): FieldOpsState {
     return {
       ...buildDefaultState(),
       ...parsed,
+      leads: Array.isArray(parsed.leads) ? parsed.leads : [],
     };
   } catch {
     return buildDefaultState();
@@ -465,6 +481,21 @@ export const fieldOpsActions = {
       auditLog: [makeAudit('Owner / Admin', `Added ${member.name} (${member.role}) to ${member.site}`, 'System'), ...state.auditLog].slice(0, 60),
     };
     emit();
+  },
+
+  addLead(lead: Omit<ClientLead, 'id' | 'dateAdded'>) {
+    const newLead: ClientLead = {
+      ...lead,
+      id: `LD-${Date.now().toString().slice(-4)}`,
+      dateAdded: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+    };
+    state = {
+      ...state,
+      leads: [newLead, ...state.leads],
+      auditLog: [makeAudit(lead.source === 'Book a Demo' ? 'Demo Form' : 'Owner / Admin', `Added CRM lead: ${lead.name}`, 'Demo'), ...state.auditLog].slice(0, 60),
+    };
+    emit();
+    return newLead;
   },
 
   resetDemoState() {

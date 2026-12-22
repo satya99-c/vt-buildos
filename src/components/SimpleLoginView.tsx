@@ -325,12 +325,65 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
   const homeowner = c.roles[2];
   const supplier = c.roles[3];
 
-  const previewMap: Record<string, string> = {
-    Supervisor: 'Roster · Voice log · GPS photos · Safety · Tasks',
-    Storekeeper: 'Cement & steel · In/Out taps · Low-stock alerts',
-    Customer: 'Live stage · Verified photos · Milestone payments',
-    Supplier: 'Truck check-in · Bill photo · Delivery confirmation',
+  const previewMap: Record<FieldLang, Record<string, string>> = {
+    en: {
+      Supervisor: 'Roster · Voice log · GPS photos · Safety · Tasks',
+      Storekeeper: 'Cement & steel · In/Out taps · Low-stock alerts',
+      Customer: 'Live stage · Verified photos · Milestone payments',
+      Supplier: 'Truck check-in · Bill photo · Delivery confirmation',
+    },
+    te: {
+      Supervisor: 'హాజరు · వాయిస్ లాగ్ · GPS ఫోటోలు · భద్రత · పనులు',
+      Storekeeper: 'సిమెంట్ & స్టీల్ · ఇన్/అవుట్ ట్యాప్‌లు · లో-స్టాక్ అలర్ట్స్',
+      Customer: 'లైవ్ దశ · ధృవీకరించిన ఫోటోలు · మైల్‌స్టోన్ చెల్లింపులు',
+      Supplier: 'ట్రక్ చెక్-ఇన్ · బిల్లు ఫోటో · డెలివరీ నిర్ధారణ',
+    },
+    hi: {
+      Supervisor: 'हाज़िरी · वॉइस लॉग · GPS फ़ोटो · सुरक्षा · काम',
+      Storekeeper: 'सीमेंट व स्टील · इन/आउट टैप · लो-स्टॉक अलर्ट',
+      Customer: 'लाइव चरण · सत्यापित फ़ोटो · माइलस्टोन भुगतान',
+      Supplier: 'ट्रक चेक-इन · बिल फ़ोटो · डिलीवरी पुष्टि',
+    },
   };
+
+  const ui = {
+    en: {
+      crew: 'crew',
+      open: 'open',
+      live: 'live',
+      bags: 'bags',
+      low: 'LOW',
+      due: 'due',
+      gateOpen: 'Gate open',
+      proofPhotos: 'proof photos',
+      supplierHint: 'Tap to check in truck & attach gate bill',
+      idleHint: 'Hover or tap any workspace — live site data updates in real time.',
+    },
+    te: {
+      crew: 'సిబ్బంది',
+      open: 'పెండింగ్',
+      live: 'లైవ్',
+      bags: 'బస్తాలు',
+      low: 'తక్కువ',
+      due: 'బాకీ',
+      gateOpen: 'గేట్ ఓపెన్',
+      proofPhotos: 'రుజువు ఫోటోలు',
+      supplierHint: 'ట్రక్ చెక్-ఇన్ & గేట్ బిల్లు జతచేయడానికి నొక్కండి',
+      idleHint: 'ఏదైనా వర్క్‌స్పేస్‌పై నొక్కండి — లైవ్ సైట్ డేటా వెంటనే అప్‌డేట్ అవుతుంది.',
+    },
+    hi: {
+      crew: 'कर्मचारी',
+      open: 'बाकी',
+      live: 'लाइव',
+      bags: 'बैग',
+      low: 'कम',
+      due: 'बाकी',
+      gateOpen: 'गेट खुला',
+      proofPhotos: 'प्रूफ़ फ़ोटो',
+      supplierHint: 'ट्रक चेक-इन और गेट बिल जोड़ने के लिए टैप करें',
+      idleHint: 'किसी भी कार्यक्षेत्र पर टैप करें — लाइव साइट डेटा तुरंत अपडेट होता है।',
+    },
+  }[lang];
 
   return (
     <div className="min-h-screen vt-arch-grid flex flex-col">
@@ -471,13 +524,13 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
               </span>
               <span className="h-3 w-px shrink-0" style={{ backgroundColor: 'var(--vt-border-strong)' }} />
               <span className="vt-num shrink-0" style={{ color: 'var(--vt-brass)' }}>
-                {presentCrew}/{totalCrew} crew
+                {presentCrew}/{totalCrew} {ui.crew}
               </span>
               {pendingApprovals > 0 && (
                 <>
                   <span className="hidden sm:inline-block h-3 w-px shrink-0" style={{ backgroundColor: 'var(--vt-border-strong)' }} />
                   <span className="hidden sm:inline vt-num shrink-0" style={{ color: 'var(--vt-ok)' }}>
-                    {pendingApprovals} open
+                    {pendingApprovals} {ui.open}
                   </span>
                 </>
               )}
@@ -584,7 +637,7 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
                     color: 'var(--vt-ok)',
                   }}
                 >
-                  {String(presentCrew).padStart(2, '0')}/{String(totalCrew).padStart(2, '0')} live
+                  {String(presentCrew).padStart(2, '0')}/{String(totalCrew).padStart(2, '0')} {ui.live}
                 </span>
               </div>
 
@@ -642,7 +695,7 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
                 >
                   {cementBags}
                   <span className="block text-[9px] font-normal uppercase tracking-wider" style={{ color: isLowCement ? 'var(--vt-warn)' : 'var(--vt-muted)' }}>
-                    {isLowCement ? 'LOW' : 'bags'}
+                    {isLowCement ? ui.low : ui.bags}
                   </span>
                 </span>
               </div>
@@ -740,7 +793,7 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
                       color: pendingDeliveries > 0 ? 'var(--vt-warn)' : 'var(--vt-muted)',
                     }}
                   >
-                    {pendingDeliveries > 0 ? `${pendingDeliveries} due` : 'Gate open'}
+                    {pendingDeliveries > 0 ? `${pendingDeliveries} ${ui.due}` : ui.gateOpen}
                   </span>
                   <svg
                     width="14"
@@ -758,9 +811,9 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
               </div>
 
               <div className="hidden sm:flex items-center gap-4 mt-4 pt-3 border-t text-[11px]" style={{ borderColor: 'var(--vt-border)', color: 'var(--vt-muted)' }}>
-                <span className="vt-num">{ops.photoCount} proof photos</span>
+                <span className="vt-num">{ops.photoCount} {ui.proofPhotos}</span>
                 <span>·</span>
-                <span>Tap to check in truck &amp; attach gate bill</span>
+                <span>{ui.supplierHint}</span>
               </div>
             </InteractiveCard>
           </div>
@@ -776,13 +829,7 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
             className="hidden sm:inline text-xs text-left transition-all duration-300 vt-reveal"
             style={{ color: hoveredRole ? 'var(--vt-brass)' : 'var(--vt-muted)' }}
           >
-            {hoveredRole && lang === 'en'
-              ? previewMap[hoveredRole]
-              : lang === 'te'
-              ? 'ప్రారంభించడానికి మీ కార్డుపై ఒకసారి నొక్కండి.'
-              : lang === 'hi'
-              ? 'शुरू करने के लिए अपने कार्ड पर एक बार टैप करें।'
-              : 'Hover or tap any workspace — live site data updates in real time.'}
+            {hoveredRole ? previewMap[lang][hoveredRole] : ui.idleHint}
           </span>
           <button
             type="button"

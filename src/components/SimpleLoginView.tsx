@@ -1,7 +1,8 @@
-import React from 'react';
-import { Sun, Moon } from 'lucide-react';
+import React, { useState } from 'react';
+import { Sun, Moon, CalendarCheck } from 'lucide-react';
 import { UserRole } from '../types';
 import { FieldLang, speakInLanguage } from './VoiceAperture';
+import { BookDemoModal } from './BookDemoModal';
 
 interface SimpleLoginViewProps {
   theme: 'dark' | 'light';
@@ -207,6 +208,7 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
   onPickRole,
 }) => {
   const c = COPY[lang];
+  const [showDemoModal, setShowDemoModal] = useState(false);
 
   return (
     <div className="min-h-screen vt-arch-grid flex flex-col">
@@ -238,6 +240,23 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2.5">
+          {/* Book a Demo Button */}
+          <button
+            type="button"
+            onClick={() => setShowDemoModal(true)}
+            className="vt-tactile inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl text-xs font-semibold cursor-pointer border"
+            style={{
+              backgroundColor: 'var(--vt-accent)',
+              borderColor: 'var(--vt-accent)',
+              color: 'var(--vt-accent-ink)',
+            }}
+          >
+            <CalendarCheck className="w-3.5 h-3.5" />
+            <span>
+              {lang === 'te' ? 'డెమో బుక్ చేయండి' : lang === 'hi' ? 'डेमो बुक करें' : 'Book a Demo'}
+            </span>
+          </button>
+
           {/* Language Picker */}
           <div
             className="inline-flex items-center rounded-xl p-1 text-xs font-medium"
@@ -381,6 +400,10 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
           </button>
         </div>
       </main>
+
+      {showDemoModal && (
+        <BookDemoModal lang={lang} onClose={() => setShowDemoModal(false)} />
+      )}
     </div>
   );
 };

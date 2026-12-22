@@ -149,6 +149,55 @@ export default async function handler(req: any, res: any) {
     try {
       const body = req.body || {};
 
+      // 2A-0. Public "Book a Demo" Lead Notification (strictly to configured admin WhatsApp)
+      if (body.action === 'demo_request') {
+        const cleanName = String(body.name || '').trim().slice(0, 120);
+        const cleanPhone = String(body.phone || '').trim().slice(0, 30);
+        const cleanEmail = String(body.email || '').trim().slice(0, 160);
+        const phoneDigits = cleanPhone.replace(/[^0-9]/g, '');
+
+        if (!cleanName || phoneDigits.length < 10 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+          return res.status(400).json({ success: false, error: 'Please provide valid name, phone, and email.' });
+        }
+
+        const adminTo = String(process.env.WHATSAPP_ADMIN_PHONE || '919848055442').replace(/[^0-9]/g, '');
+        if (!ACCESS_TOKEN || !PHONE_NUMBER_ID || !adminTo) {
+          return res.status(200).json({
+            success: true,
+            queued: false,
+            message: 'Demo request accepted (server Cloud API not configured; client WhatsApp link handles dispatch).',
+          });
+        }
+
+        const demoMsg = [
+          'New VT BuildOS Demo Request',
+          `Name: ${cleanName}`,
+          `Phone: ${cleanPhone}`,
+          `Email: ${cleanEmail}`,
+        ].join('\n');
+
+        const metaRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${ACCESS_TOKEN}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to: adminTo,
+            type: 'text',
+            text: { preview_url: false, body: demoMsg },
+          }),
+        });
+        const metaData = await metaRes.json();
+        return res.status(200).json({
+          success: metaRes.ok,
+          id: metaData.messages?.[0]?.id || null,
+          error: metaRes.ok ? undefined : metaData.error?.message || 'Meta API dispatch failed',
+        });
+      }
+
       // 2A. Direct Outbound Test Send
       if (body.action === 'send_test' || (body.to && body.message)) {
         if (!ACCESS_TOKEN || !PHONE_NUMBER_ID) {

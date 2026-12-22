@@ -67,7 +67,11 @@ export const QualitySafetyView: React.FC = () => {
           ? 'Concrete Batch Pour & Cube Compressive Test'
           : 'Site Safety, PPE & HSE Compliance Audit',
       engineer: formEngineer.trim() || 'Rajesh Varma (Chartered Engineer)',
-      status: isAllPassed ? 'Passed (100% Compliant)' : `Passed (${checkedCount}/${totalCount} Verified)`,
+      status: isAllPassed
+        ? 'Passed (100% Compliant)'
+        : checkedCount === 0
+        ? `Failed (0/${totalCount} Verified)`
+        : `Incomplete (${checkedCount}/${totalCount} Verified)`,
       date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
       checklistPassedCount: checkedCount,
       totalChecklistCount: totalCount,

@@ -161,6 +161,10 @@ export const SchedulingView: React.FC = () => {
   const handleAddMilestone = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTask.trim()) return;
+    if (newStartDate && newEndDate && newEndDate < newStartDate) {
+      alert('End date cannot be earlier than start date.');
+      return;
+    }
 
     const created: MilestoneItem = {
       id: 'MS-' + (milestones.length + 101),

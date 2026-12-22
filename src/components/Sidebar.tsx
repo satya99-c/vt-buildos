@@ -22,6 +22,7 @@ import {
   Moon,
 } from 'lucide-react';
 import { Organization, TenantId, UserRole } from '../types';
+import { useFieldOps } from '../lib/fieldOpsStore';
 
 interface SidebarProps {
   currentOrg: Organization;
@@ -33,6 +34,7 @@ interface SidebarProps {
   onSelectTab: (tab: string) => void;
   theme?: 'dark' | 'light';
   onToggleTheme?: () => void;
+  projectsCount?: number;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -45,7 +47,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectTab,
   theme = 'dark',
   onToggleTheme,
+  projectsCount,
 }) => {
+  const ops = useFieldOps();
   const roles: UserRole[] = [
     'Owner',
     'Administrator',
@@ -62,7 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: 'CORE PLATFORM',
       items: [
         { id: 'dashboard', label: 'Executive Dashboard', icon: LayoutDashboard, badge: 'WBS' },
-        { id: 'projects', label: 'Projects & Portfolio', icon: FolderKanban, count: currentOrg.activeProjectsCount },
+        { id: 'projects', label: 'Projects & Portfolio', icon: FolderKanban, count: projectsCount ?? currentOrg.activeProjectsCount },
         { id: 'workforce', label: 'Workforce & Wages', icon: Users2, badge: 'Muster' },
         { id: 'inventory', label: 'Inventory & Materials', icon: Boxes, badge: 'Ledger' },
         { id: 'procurement', label: 'Procurement & Orders', icon: ShoppingCart, badge: 'RFQ' },
@@ -76,7 +80,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'siteops', label: 'Site Operations & AI Voice', icon: HardHat, badge: 'AI Voice' },
         { id: 'quality', label: 'Quality & Safety', icon: ShieldAlert, badge: 'HSE' },
         { id: 'scheduling', label: 'Scheduling & Timeline', icon: CalendarDays },
-        { id: 'crm', label: 'CRM & Client Pipeline', icon: UserCheck, count: 0 },
+        { id: 'crm', label: 'CRM & Client Pipeline', icon: UserCheck, count: ops.leads.length },
       ],
     },
     {
@@ -92,7 +96,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   return (
-    <aside className="w-68 bg-[#070B14] border-r border-slate-800/80 flex flex-col h-screen select-none shrink-0 z-40">
+    <aside className="relative z-40 w-68 bg-[#070B14] border-r border-slate-800/80 flex flex-col h-screen select-none shrink-0 backdrop-blur-xl">
       {/* Brand & Platform Header - Solid Surface, No Gradient, Rounded Elements */}
       <div className="p-4 border-b border-slate-800/80 bg-[#0C111E]">
         <div className="flex items-center gap-3">
@@ -101,8 +105,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-base tracking-tight text-white">VT BuildOS</span>
-              <span className="text-[9px] px-2 py-0.5 bg-[#141C2E] text-cyan-300 font-bold rounded-lg border border-cyan-400/30">ERP</span>
+              <span className="vt-display font-medium text-lg tracking-tight text-white">VT BuildOS</span>
+              <span className="text-[9px] px-2 py-0.5 font-bold rounded-lg border" style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)', borderColor: 'transparent' }}>ERP</span>
             </div>
             <p className="text-[11px] text-slate-400 font-medium">Construction Management OS</p>
           </div>

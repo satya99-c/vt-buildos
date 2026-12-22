@@ -150,7 +150,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   background-color: #000000 !important;
 }
 
-/* Header, Sidebar, and top-level strips */
+/* Header, Sidebar, and top-level strips -> Frosted Atelier Obsidian */
 [data-theme="dark"] .bg-\[\#070B14\],
 [data-theme="dark"] .bg-\[\#070D1E\],
 [data-theme="dark"] .bg-\[\#090D16\],
@@ -169,10 +169,11 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .dark-theme [class*="bg-[#070B14]"],
 .dark-theme [class*="bg-[#090D16]"],
 .dark-theme [class*="bg-[#0C111E]"] {
-  background-color: #080808 !important;
+  background-color: rgba(12, 12, 11, 0.78) !important;
+  backdrop-filter: blur(18px);
 }
 
-/* Cards, Modals, Panels, and Drawers */
+/* Cards, Modals, Panels, and Drawers -> Frosted Atelier Surface */
 [data-theme="dark"] .bg-\[\#0E1424\],
 [data-theme="dark"] .bg-\[\#0E1526\],
 [data-theme="dark"] .bg-\[\#0A0E1A\],
@@ -185,7 +186,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .dark-theme [class*="bg-[#0E1424]"],
 .dark-theme [class*="bg-[#0E1526]"],
 .dark-theme [class*="bg-[#0A0E1A]"] {
-  background-color: #0F0F0F !important;
+  background-color: var(--vt-surface) !important;
+  backdrop-filter: blur(18px);
 }
 
 /* Sub-panels, stat tiles, inputs, and secondary boxes */
@@ -378,11 +380,11 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .light-theme {
   color-scheme: light;
   font-family: 'Inter', system-ui, sans-serif;
-  color: #16302b;
-  background-color: #fcfaf6;
+  color: var(--vt-ink, #121210);
+  background-color: var(--vt-bg, #f4f1ec);
 }
 
-/* Editorial Serif Headings in Architectural Theme */
+/* Editorial Serif Headings in Unified Architectural Daylight Theme */
 [data-theme="light"] h1,
 [data-theme="light"] h2,
 [data-theme="light"] h3,
@@ -392,18 +394,18 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   font-family: 'Fraunces', Georgia, serif !important;
   font-variation-settings: "SOFT" 60, "WONK" 0;
   letter-spacing: -0.025em;
-  color: #16302b !important;
+  color: var(--vt-ink, #121210) !important;
 }
 
-/* Page canvas and outer scroll areas -> Warm Architectural Paper (#fcfaf6) */
+/* Page canvas and outer scroll areas -> Unified Architectural Alabaster */
 [data-theme="light"] .bg-\[\#050811\],
 [data-theme="light"] [class*="bg-[#050811]"],
 .light-theme .bg-\[\#050811\],
 .light-theme [class*="bg-[#050811]"] {
-  background-color: #fcfaf6 !important;
+  background-color: var(--vt-bg, #f4f1ec) !important;
 }
 
-/* Header, Sidebar, and navigation strips -> Warm Cream Sand (#faf8f4) */
+/* Header, Sidebar, and navigation strips -> Frosted Alabaster Chrome */
 [data-theme="light"] .bg-\[\#070B14\],
 [data-theme="light"] .bg-\[\#070D1E\],
 [data-theme="light"] .bg-\[\#090D16\],
@@ -422,10 +424,11 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .light-theme [class*="bg-[#070B14]"],
 .light-theme [class*="bg-[#090D16]"],
 .light-theme [class*="bg-[#0C111E]"] {
-  background-color: #faf8f4 !important;
+  background-color: rgba(244, 241, 236, 0.80) !important;
+  backdrop-filter: blur(18px);
 }
 
-/* Cards, Modals, Panels, and Drawers -> Crisp White with Soft Pine Shadow */
+/* Cards, Modals, Panels, and Drawers -> Unified Frosted Daylight Glass */
 [data-theme="light"] .bg-\[\#0E1424\],
 [data-theme="light"] .bg-\[\#0E1526\],
 [data-theme="light"] .bg-\[\#0A0E1A\],
@@ -438,8 +441,9 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .light-theme [class*="bg-[#0E1424]"],
 .light-theme [class*="bg-[#0E1526]"],
 .light-theme [class*="bg-[#0A0E1A]"] {
-  background-color: #ffffff !important;
-  box-shadow: 0 20px 40px -28px rgba(22, 48, 43, 0.14);
+  background-color: var(--vt-surface, rgba(255, 255, 255, 0.62)) !important;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 20px 40px -28px rgba(18, 18, 16, 0.14);
 }
 
 /* Sub-panels, stat tiles, table rows, and secondary boxes -> Warm Limestone (#f4f2ee) */
@@ -510,32 +514,32 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   background-color: #ebe8e2 !important;
 }
 
-/* Botanical Pine Ink Text Hierarchy */
+/* Unified Obsidian Ink Text Hierarchy (matching SimpleLoginView & Command Suite) */
 [data-theme="light"] .text-white,
 .light-theme .text-white {
-  color: #16302b !important;
+  color: var(--vt-ink, #121210) !important;
 }
 
 [data-theme="light"] .text-slate-100,
 [data-theme="light"] .text-slate-200,
 .light-theme .text-slate-100,
 .light-theme .text-slate-200 {
-  color: #16302b !important;
+  color: var(--vt-ink, #121210) !important;
 }
 
 [data-theme="light"] .text-slate-300,
 .light-theme .text-slate-300 {
-  color: rgba(22, 48, 43, 0.82) !important;
+  color: rgba(18, 18, 16, 0.80) !important;
 }
 
 [data-theme="light"] .text-slate-400,
 [data-theme="light"] .text-slate-500,
 .light-theme .text-slate-400,
 .light-theme .text-slate-500 {
-  color: rgba(22, 48, 43, 0.56) !important;
+  color: var(--vt-muted, rgba(18, 18, 16, 0.56)) !important;
 }
 
-/* Replace Neon Cyan, Purple, Blue & Indigo Accents with Deep Forest Pine & Muted Sage */
+/* Replace Neon Cyan, Purple, Blue & Indigo Accents with Unified Obsidian & Brass */
 [data-theme="light"] .text-cyan-400,
 [data-theme="light"] .text-cyan-300,
 [data-theme="light"] .text-sky-400,
@@ -550,7 +554,31 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .light-theme .text-indigo-400,
 .light-theme .text-purple-400,
 .light-theme .text-purple-300 {
-  color: #16302b !important;
+  color: var(--vt-brass, #8f6b30) !important;
+}
+
+/* Fix dark *-950 pills in Light mode (eliminates dark-text-on-dark-pill bug on Scheduling/Projects) */
+[data-theme="light"] [class*="bg-cyan-950"],
+[data-theme="light"] [class*="bg-sky-950"],
+.light-theme [class*="bg-cyan-950"],
+.light-theme [class*="bg-sky-950"] {
+  background-color: rgba(143, 107, 48, 0.12) !important;
+  border-color: rgba(143, 107, 48, 0.30) !important;
+}
+[data-theme="light"] [class*="bg-emerald-950"],
+.light-theme [class*="bg-emerald-950"] {
+  background-color: rgba(47, 122, 91, 0.12) !important;
+  border-color: rgba(47, 122, 91, 0.30) !important;
+}
+[data-theme="light"] [class*="bg-rose-950"],
+.light-theme [class*="bg-rose-950"] {
+  background-color: var(--vt-danger-bg) !important;
+  border-color: var(--vt-danger-border) !important;
+}
+[data-theme="light"] [class*="bg-amber-950"],
+.light-theme [class*="bg-amber-950"] {
+  background-color: rgba(154, 91, 19, 0.12) !important;
+  border-color: rgba(154, 91, 19, 0.30) !important;
 }
 
 [data-theme="light"] .text-emerald-400,

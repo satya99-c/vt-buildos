@@ -441,10 +441,12 @@ export const App: React.FC = () => {
   return (
     <div
       data-theme={theme}
-      className={`flex h-screen ${
-        theme === 'light' ? 'light-theme bg-[#fcfaf6] text-[#16302b]' : 'dark-theme bg-[#000000] text-slate-100'
+      className={`relative flex h-screen ${
+        theme === 'light' ? 'light-theme' : 'dark-theme'
       } overflow-hidden`}
+      style={{ backgroundColor: 'var(--vt-bg)', color: 'var(--vt-ink)' }}
     >
+      <AmbientCanvas theme={theme} />
       {/* Left Sidebar */}
       <Suspense fallback={null}>
         <Sidebar
@@ -457,11 +459,12 @@ export const App: React.FC = () => {
           onSelectTab={handleSelectErpTab}
           theme={theme}
           onToggleTheme={handleToggleTheme}
+          projectsCount={projects.length}
         />
       </Suspense>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      <div className="relative z-[1] flex-1 flex flex-col h-screen overflow-hidden">
         {/* Top Header */}
         <Suspense fallback={null}>
           <Header

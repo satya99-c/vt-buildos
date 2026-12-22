@@ -36,11 +36,13 @@ export const AICopilotDrawer: React.FC<AICopilotDrawerProps> = ({
     setInput('');
 
     setTimeout(() => {
+      const lower = textToSend.toLowerCase();
       let reply = '';
-      if (textToSend.includes('project')) {
+      if (lower.includes('project')) {
         reply = 'You can click "+ Add New Project" under the Projects & Portfolio tab or use the "Quick Create" button at the top header to enter your site name, client, and contract budget.';
-      } else if (textToSend.includes('boq') || textToSend.includes('estimate')) {
+      } else if (lower.includes('boq') || lower.includes('estimate')) {
         reply = 'Opening the BOQ & Cost Estimator! You can enter your plot dimensions (width × length), number of floors, and finish quality to calculate concrete, steel, sand, and bricks.';
+        onNavigateToBoq();
       } else {
         reply = `Logged "${textToSend}". I am synchronized with your VT BuildOS database.`;
       }

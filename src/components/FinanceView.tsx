@@ -38,9 +38,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [description, setDescription] = useState('');
   const [voucherRef, setVoucherRef] = useState('');
 
-  const totalDebit = entries.reduce((sum, e) => sum + e.debit, 0);
-  const totalCredit = entries.reduce((sum, e) => sum + e.credit, 0);
-  const isLedgerBalanced = totalDebit === totalCredit;
+  const totalDebit = entries.reduce((sum, e) => sum + (e.debit ?? 0), 0);
+  const totalCredit = entries.reduce((sum, e) => sum + (e.credit ?? 0), 0);
+  const isLedgerBalanced = Math.abs(totalDebit - totalCredit) < 0.01;
 
   const handlePostEntry = () => {
     if (!description.trim() || amount <= 0) return;

@@ -47,9 +47,20 @@ const ALL_WORDS = ['all', 'everyone', 'same', 'yesterday', 'andaruu', 'andaru', 
 const HALF_WORDS = ['half', 'lunch', 'sagam', 'aadha', 'adha'];
 const ABSENT_WORDS = ['absent', 'off', 'leave', 'missing', 'did not come', "didn't come", 'not come', 'raaledu', 'raledu', 'nahi', 'nahin', 'gair'];
 
+function hasWord(text: string, words: string[]): boolean {
+  return words.some((w) => {
+    const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i').test(text);
+  });
+}
+
 function extractNumber(text: string): number | null {
-  const match = text.match(/\b(\d{1,5})\b/);
-  return match ? Number(match[1]) : null;
+  // Strip block/floor identifiers like "block 2" before extracting quantity
+  const cleaned = text.replace(/\b(?:block|floor|level|phase)\s*\d+\b/gi, '');
+  const match = cleaned.match(/(-?\d+(?:\.\d+)?)/);
+  if (!match) return null;
+  const num = Number(match[1]);
+  return Number.isFinite(num) && num > 0 ? Math.min(num, 99999) : null;
 }
 
 /**
@@ -64,8 +75,10 @@ export function parseVoiceCommand(
   const text = rawTranscript.trim();
   const lower = text.toLowerCase();
 
-  // 1. Safety / Hazard Alert detection
-  if (SAFETY_WORDS.some((w) => lower.includes(w))) {
+  // 1. Safety / Hazard Alert detection (ignore negated phrases like "no problem")
+  const hasNegatedProblem = /\bno\s+problem\b/i.test(lower);
+  const safetyMatched = hasWord(lower, SAFETY_WORDS.filter((w) => !(w === 'problem' && hasNegatedProblem)));
+  if (safetyMatched) {
     return {
       type: 'safety-alert',
       summary: 'Flag priority safety alert',
@@ -74,10 +87,11 @@ export function parseVoiceCommand(
   }
 
   // 2. Crew Roll Call ("all came except Raju half day", "same as yesterday except Kiran absent")
-  const hasAll = ALL_WORDS.some((w) => lower.includes(w));
+  const hasAll = hasWord(lower, ALL_WORDS);
+  const hasExceptionCue = /\b(except|but|leave|absent|half|tappa|chhod)\b/i.test(lower);
   const mentionedWorkers = workers.filter((w) => {
     const firstName = w.name.toLowerCase().split(' ')[0];
-    return lower.includes(firstName) || lower.includes(w.name.toLowerCase());
+    return hasWord(lower, [firstName, w.name.toLowerCase()]);
   });
 
   if (hasAll || mentionedWorkers.length > 0) {
@@ -89,18 +103,18 @@ export function parseVoiceCommand(
       });
     }
 
-    // Apply per-worker exception clauses
+    // Apply per-worker exception clauses scoped to each worker's local phrase
     mentionedWorkers.forEach((w) => {
       const firstName = w.name.toLowerCase().split(' ')[0];
       const idx = lower.indexOf(firstName);
-      const localWindow = lower.slice(Math.max(0, idx - 18), Math.min(lower.length, idx + 36));
-      let nextStatus: 'P' | 'H' | 'A' = hasAll ? 'A' : 'P';
-      if (HALF_WORDS.some((hw) => localWindow.includes(hw))) {
+      const afterText = lower.slice(idx, Math.min(lower.length, idx + 28)).split(/[,.;]/)[0];
+      let nextStatus: 'P' | 'H' | 'A' = 'P';
+      if (hasWord(afterText, HALF_WORDS)) {
         nextStatus = 'H';
-      } else if (ABSENT_WORDS.some((aw) => localWindow.includes(aw))) {
+      } else if (hasWord(afterText, ABSENT_WORDS)) {
         nextStatus = 'A';
-      } else if (!hasAll) {
-        nextStatus = 'P';
+      } else if (hasAll && hasExceptionCue && !hasWord(afterText, IN_WORDS) && !/\bincluding\b/i.test(lower)) {
+        nextStatus = 'A';
       }
 
       const existing = updates.find((u) => u.id === w.id);
@@ -120,7 +134,6 @@ export function parseVoiceCommand(
         halfCount > 0 ? `${halfCount} Half` : '',
         offCount > 0 ? `${offCount} Off` : '',
       ].filter(Boolean);
-      const hasExceptionCue = /\b(except|but|only|leave|absent|half|tappa|chhod)\b/i.test(lower);
       const unmatchedWarning =
         hasExceptionCue && mentionedWorkers.length === 0 ? ' (check spelling — name not found)' : '';
       return {
@@ -140,11 +153,17 @@ export function parseVoiceCommand(
   ];
 
   for (const matcher of matMatchers) {
-    if (matcher.match.some((kw) => lower.includes(kw))) {
-      const item = materials.find((m) => m.category === matcher.category) || materials[0];
+    if (hasWord(lower, matcher.match)) {
+      const candidates = materials.filter((m) => m.category === matcher.category);
+      let item = candidates[0];
+      if (matcher.category === 'Steel' && lower.includes('12mm')) {
+        item = candidates.find((m) => m.name.includes('12mm')) || item;
+      } else if (matcher.category === 'Steel' && lower.includes('16mm')) {
+        item = candidates.find((m) => m.name.includes('16mm')) || item;
+      }
       if (item) {
         const qty = extractNumber(lower) ?? matcher.defaultStep;
-        const isOut = OUT_WORDS.some((ow) => lower.includes(ow)) && !IN_WORDS.some((iw) => lower.includes(iw));
+        const isOut = hasWord(lower, OUT_WORDS);
         const delta = isOut ? -qty : qty;
         const shortName =
           item.category === 'Cement'

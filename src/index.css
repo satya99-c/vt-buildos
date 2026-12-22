@@ -800,6 +800,10 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   --vt-warn: #d8a657;
   --vt-danger: #d96b63;
   --vt-grid: rgba(245, 242, 235, 0.032);
+  --vt-bg-photo: url('/site-hero.jpg');
+  --vt-bg-wash-top: rgba(5, 5, 5, 0.94);
+  --vt-bg-wash-mid: rgba(5, 5, 5, 0.86);
+  --vt-bg-wash-bot: rgba(5, 5, 5, 0.82);
   --vt-shadow: 0 1px 2px rgba(0, 0, 0, 0.45),
                0 26px 60px -30px rgba(0, 0, 0, 0.85);
 }
@@ -821,6 +825,10 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   --vt-warn: #9a6b1f;
   --vt-danger: #9f332b;
   --vt-grid: rgba(19, 41, 37, 0.038);
+  --vt-bg-photo: url('/intro-stage-2.jpg');
+  --vt-bg-wash-top: rgba(246, 242, 234, 0.94);
+  --vt-bg-wash-mid: rgba(246, 242, 234, 0.87);
+  --vt-bg-wash-bot: rgba(246, 242, 234, 0.84);
   --vt-shadow: 0 1px 2px rgba(19, 41, 37, 0.05),
                0 22px 48px -28px rgba(19, 41, 37, 0.16);
 }
@@ -843,8 +851,18 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   background-image:
     radial-gradient(ellipse 80% 50% at 50% 0%, var(--vt-brass-soft), transparent 70%),
     linear-gradient(to right, var(--vt-grid) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--vt-grid) 1px, transparent 1px);
-  background-size: 100% 100%, 44px 44px, 44px 44px;
+    linear-gradient(to bottom, var(--vt-grid) 1px, transparent 1px),
+    linear-gradient(
+      to bottom,
+      var(--vt-bg-wash-top) 0%,
+      var(--vt-bg-wash-mid) 45%,
+      var(--vt-bg-wash-bot) 100%
+    ),
+    var(--vt-bg-photo);
+  background-size: 100% 100%, 44px 44px, 44px 44px, 100% 100%, cover;
+  background-position: center top, 0 0, 0 0, center center, center bottom;
+  background-attachment: scroll, scroll, scroll, fixed, fixed;
+  background-repeat: no-repeat, repeat, repeat, no-repeat, no-repeat;
 }
 
 .vt-surface {

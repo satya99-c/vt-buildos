@@ -355,7 +355,7 @@ export const App: React.FC = () => {
         />
 
         {/* View Content (Scrollable) */}
-        <main className={`flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 ${theme === 'light' ? 'bg-[#fcfaf6]' : 'bg-[#000000]'} relative`}>
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 vt-arch-grid relative">
           <div className="max-w-7xl mx-auto pb-12">
             {activeTab === 'dashboard' && (
               <DashboardView

@@ -97,13 +97,15 @@ export async function stampProofPhoto(file: File, siteName: string): Promise<Sta
   const titleSize = Math.max(16, Math.round(barHeight * 0.27));
   const metaSize = Math.max(12, Math.round(barHeight * 0.2));
 
+  const maxTextWidth = Math.max(80, width - padX * 2);
+
   ctx.fillStyle = '#f5f3ef';
   ctx.font = `600 ${titleSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  ctx.fillText(`VT BUILDOS  ·  ${siteName.toUpperCase()}`, padX, y + barHeight * 0.44);
+  ctx.fillText(`VT BUILDOS  ·  ${siteName.toUpperCase()}`, padX, y + barHeight * 0.44, maxTextWidth);
 
   ctx.fillStyle = '#b9c0bc';
   ctx.font = `500 ${metaSize}px "JetBrains Mono", ui-monospace, monospace`;
-  ctx.fillText(`${stampedAt}  |  ${gpsLabel}  |  VERIFIED PROOF`, padX, y + barHeight * 0.77);
+  ctx.fillText(`${stampedAt}  |  ${gpsLabel}  |  VERIFIED PROOF`, padX, y + barHeight * 0.77, maxTextWidth);
 
   const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
   const sizeKb = Math.round((dataUrl.length * 3) / 4 / 1024);

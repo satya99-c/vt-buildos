@@ -31,13 +31,19 @@ export function speakInLanguage(text: string, lang: FieldLang): void {
     if (synth.getVoices().length > 0) {
       assignVoice();
     } else {
+      let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
       const onReady = () => {
+        if (fallbackTimer) {
+          clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
         synth.removeEventListener('voiceschanged', onReady);
         assignVoice();
       };
       synth.addEventListener('voiceschanged', onReady);
       // Fallback in case browser never fires voiceschanged
-      setTimeout(() => {
+      fallbackTimer = setTimeout(() => {
+        fallbackTimer = null;
         if (!synth.speaking) {
           synth.removeEventListener('voiceschanged', onReady);
           synth.speak(utterance);
@@ -83,12 +89,16 @@ export const VoiceAperture: React.FC<VoiceApertureProps> = ({
       timerRef.current = null;
     }
     if (recognitionRef.current) {
+      const rec = recognitionRef.current;
+      recognitionRef.current = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
       try {
-        recognitionRef.current.stop();
+        rec.abort();
       } catch {
         // ignore
       }
-      recognitionRef.current = null;
     }
   }, []);
 
@@ -97,7 +107,7 @@ export const VoiceAperture: React.FC<VoiceApertureProps> = ({
   const startListening = () => {
     if (status === 'listening') {
       stopSession();
-      setStatus(transcript ? 'captured' : 'idle');
+      setStatus(transcript.trim() ? 'captured' : 'idle');
       return;
     }
 
@@ -127,6 +137,7 @@ export const VoiceAperture: React.FC<VoiceApertureProps> = ({
       recognitionRef.current = recognition;
 
       let latest = '';
+      let hadError = false;
 
       recognition.onresult = (event: any) => {
         let combined = '';
@@ -138,12 +149,14 @@ export const VoiceAperture: React.FC<VoiceApertureProps> = ({
       };
 
       recognition.onerror = () => {
+        hadError = true;
         setStatus('error');
         recognitionRef.current = null;
       };
 
       recognition.onend = () => {
         recognitionRef.current = null;
+        if (hadError) return;
         if (latest) {
           setStatus('captured');
         } else {
@@ -158,7 +171,8 @@ export const VoiceAperture: React.FC<VoiceApertureProps> = ({
   };
 
   const handleConfirm = () => {
-    const finalText = transcript.trim() || sampleTranscript;
+    const finalText = transcript.trim();
+    if (!finalText || status === 'error') return;
     onConfirm(finalText);
     setTranscript('');
     setStatus('idle');
@@ -270,29 +284,30 @@ export const VoiceAperture: React.FC<VoiceApertureProps> = ({
                 {status === 'listening'
                   ? transcript || listeningText
                   : status === 'error'
-                  ? sampleTranscript
+                  ? (lang === 'te' ? 'మైక్ అనుమతి లేదా నెట్‌వర్క్ సమస్య. మళ్ళీ ప్రయత్నించండి.' : lang === 'hi' ? 'माइक या नेटवर्क की समस्या। फिर से प्रयास करें।' : 'Microphone unavailable — tap Speak Again to retry.')
                   : `“${transcript}”`}
               </span>
               <span
                 className="vt-num text-[11px] uppercase tracking-wider shrink-0"
                 style={{ color: status === 'error' ? 'var(--vt-warn)' : 'var(--vt-muted)' }}
               >
-                {status === 'listening' ? 'Live' : status === 'error' ? 'Offline' : 'Captured'}
+                {status === 'listening' ? 'Live' : status === 'error' ? 'Error' : 'Captured'}
               </span>
             </div>
-            {(status === 'captured' || status === 'error') && previewIntent && (
+            {status === 'captured' && previewIntent && transcript.trim() && (
               <div
                 className="text-xs font-semibold px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5"
                 style={{ backgroundColor: 'var(--vt-surface)', border: '1px solid var(--vt-border)', color: 'var(--vt-ok)' }}
               >
                 <span>→</span>
-                <span>{previewIntent(transcript.trim() || sampleTranscript)}</span>
+                <span>{previewIntent(transcript.trim())}</span>
               </div>
             )}
           </div>
 
           {(status === 'captured' || status === 'error') && (
             <div className="flex flex-wrap sm:flex-nowrap gap-2.5 pt-1">
+              {status === 'captured' && (
               <button
                 type="button"
                 onClick={handleConfirm}
@@ -312,6 +327,7 @@ export const VoiceAperture: React.FC<VoiceApertureProps> = ({
                 </svg>
                 <span>{confirmText}</span>
               </button>
+              )}
               <button
                 type="button"
                 onClick={handleCancel}

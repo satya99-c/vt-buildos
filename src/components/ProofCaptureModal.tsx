@@ -24,11 +24,11 @@ export const ProofCaptureModal: React.FC<ProofCaptureModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !busy) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, busy, onClose]);
 
   if (!isOpen) return null;
 
@@ -46,6 +46,8 @@ export const ProofCaptureModal: React.FC<ProofCaptureModalProps> = ({
       });
       onCaptured(`Stamped & routed · ${stamped.gpsLabel}`);
       onClose();
+    } catch {
+      onCaptured('Could not read photo — please retake or pick a JPG/PNG');
     } finally {
       setBusy(false);
     }

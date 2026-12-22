@@ -467,12 +467,12 @@ export const UserShell: React.FC<UserShellProps> = ({
               </svg>
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2.5">
-                <span className="vt-display text-lg font-medium leading-none truncate" style={{ color: 'var(--vt-ink)' }}>
+              <div className="flex items-center gap-2 whitespace-nowrap">
+                <span className="vt-display text-base sm:text-lg font-medium leading-none" style={{ color: 'var(--vt-ink)' }}>
                   VT BuildOS
                 </span>
-                <span className="hidden sm:inline-block h-3.5 w-px" style={{ backgroundColor: 'var(--vt-border)' }} />
-                <span className="hidden sm:inline-block text-[11px] uppercase tracking-[0.14em]" style={{ color: 'var(--vt-muted)' }}>
+                <span className="hidden lg:inline-block h-3.5 w-px" style={{ backgroundColor: 'var(--vt-border)' }} />
+                <span className="hidden lg:inline-block text-[11px] uppercase tracking-[0.14em]" style={{ color: 'var(--vt-muted)' }}>
                   {role}
                 </span>
               </div>
@@ -530,7 +530,7 @@ export const UserShell: React.FC<UserShellProps> = ({
             <button
               type="button"
               onClick={() => setShowWhatsApp(true)}
-              className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap"
+              className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap hidden lg:inline-flex items-center"
               style={{
                 backgroundColor: 'var(--vt-bg)',
                 border: '1px solid var(--vt-border)',

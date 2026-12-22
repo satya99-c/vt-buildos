@@ -41,7 +41,7 @@ const TEXT: Record<
     subtitle:
       'Share your details below and your inquiry will be sent directly to our WhatsApp admin team.',
     nameLabel: 'Full Name *',
-    namePlaceholder: 'e.g. John David',
+    namePlaceholder: 'Full Name',
     phoneLabel: 'Phone Number *',
     phonePlaceholder: 'e.g. 9198XXXXX9',
     emailLabel: 'Email Address *',
@@ -62,7 +62,7 @@ const TEXT: Record<
     subtitle:
       'మీ వివరాలు నమోదు చేయండి. మీ అభ్యర్థన నేరుగా మా WhatsApp అడ్మిన్‌కు పంపబడుతుంది.',
     nameLabel: 'పూర్తి పేరు *',
-    namePlaceholder: 'ఉదా: John',
+    namePlaceholder: 'పూర్తి పేరు',
     phoneLabel: 'ఫోన్ నంబర్ *',
     phonePlaceholder: 'ఉదా: 9198XXXXX9',
     emailLabel: 'ఈమెయిల్ *',
@@ -83,7 +83,7 @@ const TEXT: Record<
     subtitle:
       'अपनी जानकारी नीचे भरें, आपका अनुरोध सीधे हमारे WhatsApp एडमिन को भेजा जाएगा।',
     nameLabel: 'पूरा नाम *',
-    namePlaceholder: 'उदा: John',
+    namePlaceholder: 'पूरा नाम',
     phoneLabel: 'फ़ोन नंबर *',
     phonePlaceholder: 'उदा: 9198XXXXX9',
     emailLabel: 'ईमेल पता *',

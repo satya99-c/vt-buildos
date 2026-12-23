@@ -9,14 +9,22 @@
 
 export type NormBuildingType = 'individual' | 'group' | 'apartment';
 
+export interface CustomSetbacksFt {
+  front?: number | null;
+  rear?: number | null;
+  left?: number | null;
+  right?: number | null;
+}
+
 export interface NormInputs {
   plotWidthFt: number;
   plotLengthFt: number;
-  /** Number of upper floors above Ground (0 = G only, 3 = G+3) */
+  /** Number of upper floors above Ground (0 = G only, 3 = G+3, or custom) */
   floorsAboveGround: number;
   roadWidthM: number;
   buildingType: NormBuildingType;
   hasStilt: boolean;
+  customSetbacksFt?: CustomSetbacksFt;
 }
 
 export interface NormResult {
@@ -26,9 +34,14 @@ export interface NormResult {
   frontSetbackM: number;
   rearSetbackM: number;
   sideSetbackM: number;
+  leftSetbackM: number;
+  rightSetbackM: number;
   frontSetbackFt: number;
   rearSetbackFt: number;
   sideSetbackFt: number;
+  leftSetbackFt: number;
+  rightSetbackFt: number;
+  isCustomSetback: boolean;
   buildableWidthFt: number;
   buildableLengthFt: number;
   footprintSqFt: number;
@@ -75,7 +88,7 @@ function round2(n: number): number {
 export function calculateKakinadaNorms(input: NormInputs): NormResult {
   const w = Math.max(0, Number(input.plotWidthFt) || 0);
   const l = Math.max(0, Number(input.plotLengthFt) || 0);
-  const aboveG = Math.min(3, Math.max(0, Math.floor(Number(input.floorsAboveGround) || 0)));
+  const aboveG = Math.min(10, Math.max(0, Math.floor(Number(input.floorsAboveGround) || 0)));
   const roadM = Math.max(0, Number(input.roadWidthM) || 9);
   const type = input.buildingType;
   const hasStilt = Boolean(input.hasStilt);
@@ -130,11 +143,29 @@ export function calculateKakinadaNorms(input: NormInputs): NormResult {
 
   const rearSetbackM = sideSetbackM;
 
-  const frontSetbackFt = round2(frontSetbackM * M_TO_FT);
-  const rearSetbackFt = round2(rearSetbackM * M_TO_FT);
-  const sideSetbackFt = round2(sideSetbackM * M_TO_FT);
+  const autoFrontFt = round2(frontSetbackM * M_TO_FT);
+  const autoRearFt = round2(rearSetbackM * M_TO_FT);
+  const autoSideFt = round2(sideSetbackM * M_TO_FT);
 
-  const buildableWidthFt = Math.max(0, round2(w - 2 * sideSetbackFt));
+  const custom = input.customSetbacksFt;
+  const hasCustomFront = typeof custom?.front === 'number' && Number.isFinite(custom.front) && custom.front >= 0;
+  const hasCustomRear = typeof custom?.rear === 'number' && Number.isFinite(custom.rear) && custom.rear >= 0;
+  const hasCustomLeft = typeof custom?.left === 'number' && Number.isFinite(custom.left) && custom.left >= 0;
+  const hasCustomRight = typeof custom?.right === 'number' && Number.isFinite(custom.right) && custom.right >= 0;
+  const isCustomSetback = hasCustomFront || hasCustomRear || hasCustomLeft || hasCustomRight;
+
+  const frontSetbackFt = hasCustomFront ? round2(custom!.front!) : autoFrontFt;
+  const rearSetbackFt = hasCustomRear ? round2(custom!.rear!) : autoRearFt;
+  const leftSetbackFt = hasCustomLeft ? round2(custom!.left!) : autoSideFt;
+  const rightSetbackFt = hasCustomRight ? round2(custom!.right!) : autoSideFt;
+  const sideSetbackFt = round2((leftSetbackFt + rightSetbackFt) / 2);
+
+  const effFrontM = round2(frontSetbackFt / M_TO_FT);
+  const effRearM = round2(rearSetbackFt / M_TO_FT);
+  const effLeftM = round2(leftSetbackFt / M_TO_FT);
+  const effRightM = round2(rightSetbackFt / M_TO_FT);
+
+  const buildableWidthFt = Math.max(0, round2(w - leftSetbackFt - rightSetbackFt));
   const buildableLengthFt = Math.max(0, round2(l - frontSetbackFt - rearSetbackFt));
 
   const footprintSqFt = Math.round(buildableWidthFt * buildableLengthFt);
@@ -167,12 +198,17 @@ export function calculateKakinadaNorms(input: NormInputs): NormResult {
     plotAreaSqFt: Math.round(plotAreaSqFt),
     plotAreaSqYds: Number(plotAreaSqYds.toFixed(1)),
     plotAreaSqM: Number(plotAreaSqM.toFixed(1)),
-    frontSetbackM,
-    rearSetbackM,
-    sideSetbackM,
+    frontSetbackM: effFrontM,
+    rearSetbackM: effRearM,
+    sideSetbackM: round2((effLeftM + effRightM) / 2),
+    leftSetbackM: effLeftM,
+    rightSetbackM: effRightM,
     frontSetbackFt,
     rearSetbackFt,
     sideSetbackFt,
+    leftSetbackFt,
+    rightSetbackFt,
+    isCustomSetback,
     buildableWidthFt,
     buildableLengthFt,
     footprintSqFt,
@@ -184,6 +220,8 @@ export function calculateKakinadaNorms(input: NormInputs): NormResult {
     netBuiltUpTotalSqFt,
     effectiveBoqAreaSqFt,
     warnings,
-    applicableRule: 'AP Building Rules 2017 · G.O.Ms.No.119 · Table-17 (Non-High-Rise, up to G+3)',
+    applicableRule: isCustomSetback
+      ? 'Custom Setbacks Override (base: AP G.O.Ms.No.119 · Table-17)'
+      : 'AP Building Rules 2017 · G.O.Ms.No.119 · Table-17 (Non-High-Rise, up to G+3)',
   };
 }

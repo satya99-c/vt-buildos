@@ -10,6 +10,7 @@ import {
   Trash2,
   FolderPlus,
   RotateCcw,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { useFieldOps, fieldOpsActions, BOQProposal } from '../lib/fieldOpsStore';
@@ -17,6 +18,7 @@ import {
   calculateKakinadaNorms,
   BUILDING_TYPE_META,
   NormBuildingType,
+  CustomSetbacksFt,
 } from '../lib/apBuildingNorms';
 import { Project } from '../types';
 
@@ -44,6 +46,27 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
   const [roadWidthM, setRoadWidthM] = useState<number>(9);
   const [hasStilt, setHasStilt] = useState<boolean>(false);
 
+  // Customizable setback & unit-rate overrides
+  const [showCustomize, setShowCustomize] = useState<boolean>(false);
+  const [customSetbacks, setCustomSetbacks] = useState<CustomSetbacksFt>({});
+  const [customRates, setCustomRates] = useState<{
+    cement?: number;
+    steel?: number;
+    sand?: number;
+    agg?: number;
+    brick?: number;
+    tile?: number;
+    woodwork?: number;
+    paint?: number;
+    sanitary?: number;
+    shuttering?: number;
+    mep?: number;
+    labour?: number;
+  }>({});
+
+  const hasCustomRates = Object.values(customRates).some((v) => typeof v === 'number');
+  const hasCustomSetbacks = Object.values(customSetbacks).some((v) => typeof v === 'number');
+
   const [showPdfModal, setShowPdfModal] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -68,6 +91,7 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
     roadWidthM,
     buildingType,
     hasStilt,
+    customSetbacksFt: customSetbacks,
   });
 
   const activeFloors = useGovtNorms ? norms.habitableFloors : Math.max(0, floors || 0);
@@ -84,20 +108,38 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
     Luxury: { tile: 220, woodwork: 420, paint: 260, sanitary: 330, shuttering: 175, mep: 410, labour: 560 },
   } as const;
 
-  // Base structural rates per sq.ft (IS 456 / AP-TS turnkey norms)
-  const CEMENT_RATE = 390;
-  const STEEL_RATE = 66000;
-  const SAND_RATE = 4200;
-  const AGG_RATE = 3400;
-  const BRICK_RATE = 9.5;
+  // Base structural rates (customizable; defaults grounded in IS 456 / AP-TS turnkey norms)
+  const CEMENT_RATE = customRates.cement ?? 390;
+  const STEEL_RATE = customRates.steel ?? 66000;
+  const SAND_RATE = customRates.sand ?? 4200;
+  const AGG_RATE = customRates.agg ?? 3400;
+  const BRICK_RATE = customRates.brick ?? 9.5;
   const BASE_STRUCTURAL_PER_SQFT = 0.45 * CEMENT_RATE + 0.0038 * STEEL_RATE + 0.018 * SAND_RATE + 0.015 * AGG_RATE + 8.2 * BRICK_RATE;
 
   const tierEstimateRate = (tier: 'Standard' | 'Premium' | 'Luxury') => {
     const t = TIER_RATES[tier];
-    return Math.round(BASE_STRUCTURAL_PER_SQFT + t.tile * 1.2 + t.woodwork + t.paint + t.sanitary + t.shuttering + t.mep + t.labour);
+    return Math.round(
+      BASE_STRUCTURAL_PER_SQFT +
+        (customRates.tile ?? t.tile) * 1.2 +
+        (customRates.woodwork ?? t.woodwork) +
+        (customRates.paint ?? t.paint) +
+        (customRates.sanitary ?? t.sanitary) +
+        (customRates.shuttering ?? t.shuttering) +
+        (customRates.mep ?? t.mep) +
+        (customRates.labour ?? t.labour)
+    );
   };
 
-  const tr = TIER_RATES[finishQuality];
+  const baseTr = TIER_RATES[finishQuality];
+  const tr = {
+    tile: customRates.tile ?? baseTr.tile,
+    woodwork: customRates.woodwork ?? baseTr.woodwork,
+    paint: customRates.paint ?? baseTr.paint,
+    sanitary: customRates.sanitary ?? baseTr.sanitary,
+    shuttering: customRates.shuttering ?? baseTr.shuttering,
+    mep: customRates.mep ?? baseTr.mep,
+    labour: customRates.labour ?? baseTr.labour,
+  };
 
   // Single source of truth used by UI table, jsPDF download, and Print iframe
   const cementBags = totalBuiltUpArea > 0 ? Math.round(totalBuiltUpArea * 0.45) : 0;
@@ -803,9 +845,132 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
               </div>
             )}
 
-            <div className="text-[10px] text-slate-400">
-              {norms.applicableRule} · Reference preliminary estimate — verify final sanction with a licensed AP architect / KMC DPMS.
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[10px] text-slate-400">
+                {norms.applicableRule} · Reference preliminary estimate — verify final sanction with a licensed AP architect / KMC DPMS.
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCustomize((prev) => !prev)}
+                className="px-3 py-1.5 rounded-xl bg-[#0E1424] hover:bg-[#162038] border border-cyan-400/30 text-cyan-300 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>
+                  {showCustomize ? 'Hide Customize' : 'Customize Setbacks & Rates'}
+                  {(hasCustomSetbacks || hasCustomRates) ? ' ●' : ''}
+                </span>
+              </button>
             </div>
+
+            {showCustomize && (
+              <div className="p-4 rounded-2xl bg-[#0E1424] border border-cyan-400/30 space-y-4 text-xs">
+                {/* Custom Setbacks (ft) */}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-white">Custom Setbacks (ft) — Front, Rear, Left, Right</span>
+                    <button
+                      type="button"
+                      onClick={() => setCustomSetbacks({})}
+                      className="text-[11px] font-mono text-cyan-300 underline cursor-pointer"
+                    >
+                      Reset to Govt Norms
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    {(
+                      [
+                        { key: 'front', label: 'Front (ft)', placeholder: norms.frontSetbackFt },
+                        { key: 'rear', label: 'Rear (ft)', placeholder: norms.rearSetbackFt },
+                        { key: 'left', label: 'Left Side (ft)', placeholder: norms.leftSetbackFt },
+                        { key: 'right', label: 'Right Side (ft)', placeholder: norms.rightSetbackFt },
+                      ] as const
+                    ).map((s) => (
+                      <div key={s.key}>
+                        <label className="text-[10px] text-slate-400 block mb-1">{s.label}</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.5"
+                          value={customSetbacks[s.key] ?? ''}
+                          placeholder={String(s.placeholder)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setCustomSetbacks((prev) => ({
+                              ...prev,
+                              [s.key]: val === '' ? null : Math.max(0, Number(val)),
+                            }));
+                          }}
+                          className="w-full bg-[#090D16] border border-white/10 rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none"
+                        />
+                      </div>
+                    ))}
+                    <div>
+                      <label className="text-[10px] text-slate-400 block mb-1">Upper Floors (G+N)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={10}
+                        step={1}
+                        value={floorsAboveGround}
+                        onChange={(e) => setFloorsAboveGround(Math.min(10, Math.max(0, Math.floor(Number(e.target.value) || 0))))}
+                        className="w-full bg-[#090D16] border border-white/10 rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Custom Unit Rates */}
+                <div className="space-y-2 pt-3 border-t border-white/5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-white">Custom Material &amp; Labour Rates (₹)</span>
+                    <button
+                      type="button"
+                      onClick={() => setCustomRates({})}
+                      className="text-[11px] font-mono text-cyan-300 underline cursor-pointer"
+                    >
+                      Reset to Default Rates
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                    {(
+                      [
+                        { key: 'cement', label: 'Cement / Bag', def: 390 },
+                        { key: 'steel', label: 'Steel / MT', def: 66000 },
+                        { key: 'sand', label: 'Sand / Brass', def: 4200 },
+                        { key: 'agg', label: 'Agg. / Brass', def: 3400 },
+                        { key: 'brick', label: 'Brick / Pc', def: 9.5 },
+                        { key: 'tile', label: 'Tiles / sqft', def: baseTr.tile },
+                        { key: 'woodwork', label: 'Woodwork / sqft', def: baseTr.woodwork },
+                        { key: 'paint', label: 'Painting / sqft', def: baseTr.paint },
+                        { key: 'sanitary', label: 'Sanitary / sqft', def: baseTr.sanitary },
+                        { key: 'shuttering', label: 'Shuttering / sqft', def: baseTr.shuttering },
+                        { key: 'mep', label: 'MEP / sqft', def: baseTr.mep },
+                        { key: 'labour', label: 'Labour / sqft', def: baseTr.labour },
+                      ] as const
+                    ).map((r) => (
+                      <div key={r.key}>
+                        <label className="text-[10px] text-slate-400 block mb-1">{r.label}</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={customRates[r.key] ?? ''}
+                          placeholder={String(r.def)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setCustomRates((prev) => ({
+                              ...prev,
+                              [r.key]: val === '' ? undefined : Math.max(0, Number(val)),
+                            }));
+                          }}
+                          className="w-full bg-[#090D16] border border-white/10 rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

@@ -196,9 +196,7 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
 
   const totalMaterialCost = boqItems.slice(0, -1).reduce((sum, item) => sum + item.amount, 0);
   const directCivilCost = totalMaterialCost + labourCost;
-  const safeMarginPct = Math.min(100, Math.max(0, contractorMarginPct || 0));
-  const contractorMargin = Math.round(directCivilCost * (safeMarginPct / 100));
-  const grandQuotationTotal = directCivilCost + contractorMargin;
+  const grandQuotationTotal = directCivilCost;
   const ratePerSqFt = totalBuiltUpArea > 0 ? Math.round(grandQuotationTotal / totalBuiltUpArea) : 0;
 
   // Direct 1-Click PDF Download using jsPDF (Issue Fixed: No popup blocker, direct file download)
@@ -363,19 +361,16 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
       doc.text('Direct Site Labour:', summaryX + 4, y + 11);
       doc.text(`INR ${labourCost.toLocaleString()}`, 192, y + 11, { align: 'right' });
 
-      doc.text(`Contractor Margin (${contractorMarginPct}%):`, summaryX + 4, y + 16);
-      doc.text(`+INR ${contractorMargin.toLocaleString()}`, 192, y + 16, { align: 'right' });
-
       // Grand Total Highlight
       doc.setFillColor(15, 23, 42);
-      doc.rect(summaryX, y + 20, 86, 12, 'F');
+      doc.rect(summaryX, y + 16, 86, 12, 'F');
 
       doc.setTextColor(255, 255, 255);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9);
-      doc.text('GRAND TOTAL ESTIMATE:', summaryX + 4, y + 26);
+      doc.text('GRAND TOTAL ESTIMATE:', summaryX + 4, y + 22);
       doc.setFontSize(10);
-      doc.text(`INR ${grandQuotationTotal.toLocaleString('en-IN')}`, 192, y + 26, { align: 'right' });
+      doc.text(`INR ${grandQuotationTotal.toLocaleString('en-IN')}`, 192, y + 22, { align: 'right' });
 
       doc.setFontSize(7.5);
       doc.setTextColor(56, 189, 248);
@@ -532,10 +527,6 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
           <tr>
             <td>Subtotal Direct Construction:</td>
             <td class="text-right font-mono"><strong>₹${directCivilCost.toLocaleString()}</strong></td>
-          </tr>
-          <tr>
-            <td>Builder Overhead & Margin (${contractorMarginPct}%):</td>
-            <td class="text-right font-mono">+₹${contractorMargin.toLocaleString()}</td>
           </tr>
           <tr class="grand-total">
             <td>GRAND TOTAL ESTIMATE:</td>
@@ -768,21 +759,6 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
               </select>
               <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
             </div>
-          </div>
-
-          <div>
-            <label className="text-slate-400 block mb-1 font-medium">Builder Margin (%)</label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={contractorMarginPct === 0 ? '' : contractorMarginPct}
-              placeholder="0"
-              onChange={(e) =>
-                setContractorMarginPct(e.target.value === '' ? 0 : Math.min(100, Math.max(0, Number(e.target.value))))
-              }
-              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400"
-            />
           </div>
         </div>
 
@@ -1215,10 +1191,6 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
           <div className="flex justify-between text-slate-300">
             <span>Subtotal Direct Construction Cost:</span>
             <span className="font-mono font-bold text-white">₹{directCivilCost.toLocaleString()}</span>
-          </div>
-          <div className="flex justify-between text-cyan-400">
-            <span>Builder Overhead & Margin ({contractorMarginPct}%):</span>
-            <span className="font-mono font-bold">+₹{contractorMargin.toLocaleString()}</span>
           </div>
           <div className="flex justify-between text-base font-extrabold text-white pt-3 border-t border-white/5">
             <span className="text-white">Grand Quotation Total:</span>

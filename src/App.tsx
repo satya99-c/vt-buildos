@@ -39,7 +39,6 @@ const MobileSimulatorView = lazy(() => import('./components/MobileSimulatorView'
 const DataImportCenterView = lazy(() => import('./components/DataImportCenterView').then((m) => ({ default: m.DataImportCenterView })));
 const ReferenceGalleryView = lazy(() => import('./components/ReferenceGalleryView').then((m) => ({ default: m.ReferenceGalleryView })));
 const WhatsAppSyncView = lazy(() => import('./components/WhatsAppSyncView').then((m) => ({ default: m.WhatsAppSyncView })));
-const ConstructionSplashScreen = lazy(() => import('./components/ConstructionSplashScreen').then((m) => ({ default: m.ConstructionSplashScreen })));
 const AdminCommandView = lazy(() => import('./components/AdminCommandView').then((m) => ({ default: m.AdminCommandView })));
 const HomeownerPortalAtelier = lazy(() => import('./components/HomeownerPortalAtelier').then((m) => ({ default: m.HomeownerPortalAtelier })));
 
@@ -53,8 +52,6 @@ const RouteFallback: React.FC = () => (
 );
 
 export const App: React.FC = () => {
-  // Splash screen starts false so user lands directly into BuildOS
-  const [showSplash, setShowSplash] = useState(false);
   const [currentOrgId, setCurrentOrgId] = useState<TenantId>('vt-dev');
   const [currentRole, setCurrentRole] = useState<UserRole>('Owner');
   const [activeTab, setActiveTab] = useState<string>('dashboard');
@@ -479,7 +476,6 @@ export const App: React.FC = () => {
             onOpenQuickCreate={() => setIsQuickCreateOpen(true)}
             onOpenAiAssistant={() => setIsAiOpen(true)}
             onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
-            onReplaySplash={() => setShowSplash(true)}
             onNavigateTab={(tab) => handleSelectErpTab(tab)}
             onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
           />
@@ -612,13 +608,6 @@ export const App: React.FC = () => {
           onSelectAction={handleSelectQuickAction}
         />
       </Suspense>
-
-      {/* Animated Construction Intro Splash Screen (Click anywhere to enter) */}
-      {showSplash && (
-        <Suspense fallback={null}>
-          <ConstructionSplashScreen onEnter={() => setShowSplash(false)} />
-        </Suspense>
-      )}
 
       {/* Discrete Atelier Workspace Switchers back to Command Inbox / Field Studio */}
       <div className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-30 flex items-center gap-1.5 sm:gap-2">

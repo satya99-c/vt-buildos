@@ -32,7 +32,6 @@ interface HeaderProps {
   onOpenQuickCreate: () => void;
   onOpenAiAssistant: () => void;
   onOpenSupabaseModal: () => void;
-  onReplaySplash?: () => void;
   onNavigateTab?: (tabId: string) => void;
   onOpenMobileMenu?: () => void;
 }
@@ -46,7 +45,6 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenQuickCreate,
   onOpenAiAssistant,
   onOpenSupabaseModal,
-  onReplaySplash,
   onNavigateTab,
   onOpenMobileMenu,
 }) => {
@@ -310,18 +308,6 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right Tools & Status */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-        {/* Replay Construction Intro Screen Button */}
-        {onReplaySplash && (
-          <button
-            onClick={onReplaySplash}
-            title="Replay Construction Intro Scene"
-            className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#0E1424] border border-white/10 text-xs font-semibold text-slate-300 hover:text-cyan-300 hover:border-cyan-500/40 transition cursor-pointer"
-          >
-            <HardHat className="w-3.5 h-3.5 text-cyan-400" />
-            <span className="hidden 2xl:inline text-[11px] font-mono">Site Intro</span>
-          </button>
-        )}
-
         {/* Weather & Site Live Status */}
         <div className="hidden 2xl:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#0E1424] border border-white/10 text-xs text-slate-300">
           <CloudSun className="w-4 h-4 text-amber-400" />

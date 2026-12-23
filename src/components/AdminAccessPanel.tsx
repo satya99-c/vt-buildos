@@ -53,12 +53,12 @@ export const AdminAccessPanel: React.FC = () => {
 
   const handleApproveRequest = async (req: UserAccountRecord) => {
     setRequestMsg(null);
-    const res = await updateUserAccountStatus(req.id, 'approved', 'Admin');
+    const roleTyped = (ALL_ROLES.includes(req.role as UserRole) ? req.role : 'Supervisor') as UserRole;
+    const res = await updateUserAccountStatus(req.id, 'approved', roleTyped);
     if (!res.ok) {
       setRequestMsg({ tone: 'err', text: res.error || 'Could not approve user.' });
       return;
     }
-    const roleTyped = (ALL_ROLES.includes(req.role as UserRole) ? req.role : 'Supervisor') as UserRole;
     fieldOpsActions.addTeamMember({
       name: req.name,
       role: roleTyped,
@@ -73,7 +73,7 @@ export const AdminAccessPanel: React.FC = () => {
 
   const handleRejectRequest = async (req: UserAccountRecord) => {
     setRequestMsg(null);
-    const res = await updateUserAccountStatus(req.id, 'rejected', 'Admin');
+    const res = await updateUserAccountStatus(req.id, 'rejected');
     if (!res.ok) {
       setRequestMsg({ tone: 'err', text: res.error || 'Could not reject request.' });
       return;

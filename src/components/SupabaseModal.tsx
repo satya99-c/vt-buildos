@@ -223,7 +223,7 @@ CREATE POLICY "Allow public read/write materials" ON public.materials FOR ALL US
             </button>
           </div>
           <p className="text-slate-400">
-            Open your <strong>Supabase Dashboard → SQL Editor</strong> and run in order: <code className="text-cyan-300">supabase_schema.sql</code>, <code className="text-cyan-300">supabase_rls_hardening.sql</code>, then <code className="text-cyan-300">supabase_payments_and_whatsapp.sql</code>.
+            Open your <strong>Supabase Dashboard → SQL Editor</strong> and run in order: <code className="text-cyan-300">supabase_schema.sql</code>, <code className="text-cyan-300">supabase_rls_hardening.sql</code>, <code className="text-cyan-300">supabase_payments_and_whatsapp.sql</code>, then <code className="text-cyan-300">supabase_auth_profiles.sql</code>.
           </p>
         </div>
 

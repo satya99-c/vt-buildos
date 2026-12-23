@@ -160,7 +160,7 @@ flowchart LR
 
 ### Authentication & Access Control (Optional, Off by Default)
 - **4-Digit Owner PIN Lock (`src/lib/authService.ts`):** Salted SHA-256 hash stored locally, session-scoped unlock (`sessionStorage`), 5-attempt / 30-second lockout, and direct URL gating (`?mode=command`, `?mode=admin`).
-- **Individual Login & Admin Approval (`UserLoginModal.tsx`, `AdminAccessPanel.tsx`):** Sign In / Request Access modal with pending approval queue in Command Brief (`Approve` / `Reject` synced to the Access Matrix). *(Note: requires the `user_accounts` table in Supabase; for production harden by migrating password verification to Supabase Auth.)*
+- **Individual Login & Admin Approval (`UserLoginModal.tsx`, `AdminAccessPanel.tsx`, `supabase_auth_profiles.sql`):** Backed by **Supabase Auth** (`signUp` / `signInWithPassword`) and an RLS-locked `public.user_profiles` table (`status` defaults to `'pending'` via trigger, zero `anon` access, zero client-side password hashes). Pending users cannot enter until an approved admin grants access and `approved_role` from Command Brief.
 - **Auto-Activating Supabase Auth Adapter:** Sign In, Create Account, and Magic Link tabs inside the lazy-loaded Atelier `AuthGateModal.tsx` when Supabase credentials are configured.
 - **Site Gate QR Role Lock:** Field links with `?mode=user&role=...` hide `Switch Role` and `Command Suite` navigation automatically.
 
@@ -265,10 +265,11 @@ vt-buildos/
 │                                         # BOQEstimatorView, + 15 other ERP modules
 ├── supabase_schema.sql                   # 1. Core tables (canonical)
 ├── supabase_rls_hardening.sql            # 2. Multi-tenant RBAC, RLS & immutable audit log
-└── supabase_payments_and_whatsapp.sql    # 3. whatsapp_messages & verified_payments
+├── supabase_payments_and_whatsapp.sql    # 3. whatsapp_messages & verified_payments
+└── supabase_auth_profiles.sql            # 4. Supabase Auth profiles & RLS admin approval
 ```
 
-Run those 3 SQL files **in exact order** inside **Supabase Dashboard → SQL Editor** (the obsolete duplicate `schema.sql` has been removed).
+Run those 4 SQL files **in exact order** inside **Supabase Dashboard → SQL Editor** (the obsolete duplicate `schema.sql` has been removed).
 
 **Typecheck:** `npm run typecheck` &nbsp;·&nbsp; **Production build:** `npm run build` → `dist/` &nbsp;·&nbsp; **CI template:** move `docs/ci-workflow.yml` to `.github/workflows/ci.yml`.
 

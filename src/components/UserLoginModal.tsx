@@ -78,7 +78,6 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
         }
       } else {
         const res = await signInWithCredentials({
-          role,
           identifier: email,
           password,
         });
@@ -90,7 +89,7 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
         } else if (res.account) {
           const targetRole = (ALL_ROLES.includes(res.account.role as UserRole)
             ? res.account.role
-            : role) as UserRole;
+            : 'Supervisor') as UserRole;
           const shell: 'user' | 'admin' = ADMIN_ROLES.includes(targetRole) ? 'admin' : 'user';
           onSuccess(targetRole, shell);
         }
@@ -186,23 +185,25 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="space-y-1">
-            <label className="text-[11px] font-medium" style={{ color: 'var(--vt-muted)' }}>
-              Role
-            </label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as UserRole)}
-              className="w-full min-h-[42px] rounded-xl px-3 text-xs border cursor-pointer focus:outline-none"
-              style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
-            >
-              {ALL_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </div>
+          {mode === 'request' && (
+            <div className="space-y-1">
+              <label className="text-[11px] font-medium" style={{ color: 'var(--vt-muted)' }}>
+                Requested Role
+              </label>
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value as UserRole)}
+                className="w-full py-[11px] rounded-xl px-3 text-xs leading-4 border cursor-pointer focus:outline-none"
+                style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
+              >
+                {ALL_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {mode === 'request' && (
             <div className="space-y-1">
@@ -223,14 +224,14 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
 
           <div className="space-y-1">
             <label className="text-[11px] font-medium" style={{ color: 'var(--vt-muted)' }}>
-              {mode === 'signin' ? 'Email or Phone' : 'Email'}
+              Email
             </label>
             <input
-              type={mode === 'request' ? 'email' : 'text'}
+              type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder={mode === 'signin' ? 'name@example.com or phone' : 'name@example.com'}
+              placeholder="name@example.com"
               className="w-full min-h-[42px] rounded-xl px-3 text-xs border focus:outline-none"
               style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
             />
@@ -259,10 +260,10 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
             <input
               type="password"
               required
-              minLength={4}
+              minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 4 characters"
+              placeholder="Minimum 8 characters"
               className="w-full min-h-[42px] rounded-xl px-3 text-xs border focus:outline-none"
               style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
             />

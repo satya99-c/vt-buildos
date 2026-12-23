@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { getSupabaseCredentials } from '../lib/supabase';
 import { getQueuedCount } from '../lib/offlineQueue';
 import { fieldOpsActions } from '../lib/fieldOpsStore';
@@ -6,8 +6,25 @@ import { fieldOpsActions } from '../lib/fieldOpsStore';
 export const AdminOpsHealthBar: React.FC = () => {
   const { url, key } = getSupabaseCredentials();
   const dbConnected = Boolean(url && key);
-  const queued = getQueuedCount();
-  const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+  const [queued, setQueued] = useState<number>(() => getQueuedCount());
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+
+  useEffect(() => {
+    const syncHealth = () => {
+      setIsOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
+      setQueued(getQueuedCount());
+    };
+    window.addEventListener('online', syncHealth);
+    window.addEventListener('offline', syncHealth);
+    window.addEventListener('storage', syncHealth);
+    return () => {
+      window.removeEventListener('online', syncHealth);
+      window.removeEventListener('offline', syncHealth);
+      window.removeEventListener('storage', syncHealth);
+    };
+  }, []);
 
   return (
     <section

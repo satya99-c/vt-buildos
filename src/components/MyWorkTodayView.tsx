@@ -41,6 +41,8 @@ export const MyWorkTodayView: React.FC<MyWorkTodayViewProps> = ({ lang, actor, o
       const stamped = await stampProofPhoto(file, ops.siteName);
       fieldOpsActions.attachTaskPhoto(activePhotoTaskId, stamped.dataUrl, stamped.gpsLabel, actor);
       onNotify(`Proof attached · ${stamped.gpsLabel}`);
+    } catch {
+      onNotify('Could not read photo — please retake or pick JPG/PNG');
     } finally {
       setActivePhotoTaskId(null);
     }

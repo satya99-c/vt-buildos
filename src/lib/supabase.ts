@@ -121,8 +121,8 @@ export async function dbInsertProject(p: Omit<Project, 'id'>): Promise<Project |
         spent: p.spent,
         progress: p.progress,
         status: p.status,
-        start_date: p.startDate,
-        completion_date: p.completionDate,
+        start_date: p.startDate || null,
+        completion_date: p.completionDate || null,
         project_manager: p.projectManager,
         team_size: p.teamSize,
         cpi: p.cpi,
@@ -279,7 +279,7 @@ export async function dbInsertMaterial(m: Omit<InventoryItem, 'id' | 'closingSto
   return {
     ...m,
     id: data.id,
-    closingStock: Number(data.closing_stock || m.openingStock),
+    closingStock: Number(data.closing_stock ?? m.openingStock),
     lastUpdated: 'Just now',
   };
 }
@@ -288,7 +288,9 @@ export async function dbInsertMaterial(m: Omit<InventoryItem, 'id' | 'closingSto
 export async function testSupabaseConnection(url: string, key: string): Promise<{ success: boolean; message: string }> {
   try {
     const testClient = createClient(url, key);
-    const { data, error } = await testClient.from('organizations').select('count').limit(1);
+    const { error } = await testClient
+      .from('organizations')
+      .select('id', { count: 'exact', head: true });
 
     if (error) {
       if (error.code === '42P01') {

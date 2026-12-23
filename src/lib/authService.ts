@@ -463,7 +463,7 @@ export async function requestUserAccess(input: {
       role: input.role,
       password_hash: passwordHash,
       status: 'pending',
-      site: input.site?.trim() || 'VT Grandeur Luxury Towers',
+      site: '',
       lang: input.lang || 'en',
     },
   ]);
@@ -613,7 +613,8 @@ export async function fetchUserAccounts(): Promise<UserAccountRecord[]> {
 export async function updateUserAccountStatus(
   id: string,
   status: 'approved' | 'rejected',
-  approvedRole?: string
+  approvedRole?: string,
+  assignedSite?: string
 ): Promise<{ ok: boolean; error?: string }> {
   const supabase = getSupabase();
   if (!supabase) return { ok: false, error: 'Database is not connected.' };
@@ -626,6 +627,9 @@ export async function updateUserAccountStatus(
   };
   if (status === 'approved' && approvedRole) {
     patch.role = approvedRole;
+  }
+  if (status === 'approved' && typeof assignedSite === 'string') {
+    patch.site = assignedSite.trim();
   }
 
   const { error } = await supabase

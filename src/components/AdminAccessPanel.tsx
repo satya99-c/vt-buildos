@@ -35,6 +35,7 @@ export const AdminAccessPanel: React.FC = () => {
   const [requests, setRequests] = useState<UserAccountRecord[]>([]);
   const [loadingRequests, setLoadingRequests] = useState(false);
   const [requestMsg, setRequestMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const [assignSites, setAssignSites] = useState<Record<string, string>>({});
 
   const loadRequests = async () => {
     setLoadingRequests(true);
@@ -50,7 +51,8 @@ export const AdminAccessPanel: React.FC = () => {
   const handleApproveRequest = async (req: UserAccountRecord) => {
     setRequestMsg(null);
     const roleTyped = (ALL_ROLES.includes(req.role as UserRole) ? req.role : 'Supervisor') as UserRole;
-    const res = await updateUserAccountStatus(req.id, 'approved', roleTyped);
+    const assignedSite = (assignSites[req.id] ?? req.site ?? '').trim() || 'Unassigned';
+    const res = await updateUserAccountStatus(req.id, 'approved', roleTyped, assignedSite);
     if (!res.ok) {
       setRequestMsg({ tone: 'err', text: res.error || 'Could not approve user.' });
       return;
@@ -58,12 +60,12 @@ export const AdminAccessPanel: React.FC = () => {
     fieldOpsActions.addTeamMember({
       name: req.name,
       role: roleTyped,
-      site: req.site || ops.siteName,
+      site: assignedSite,
       lang: req.lang || 'en',
       easyMode: roleTyped !== 'Owner',
       contact: req.phone || req.email,
     });
-    setRequestMsg({ tone: 'ok', text: `${req.name} approved and added to the team.` });
+    setRequestMsg({ tone: 'ok', text: `${req.name} approved (${assignedSite}) and added to the team.` });
     await loadRequests();
   };
 
@@ -340,10 +342,19 @@ export const AdminAccessPanel: React.FC = () => {
                     </span>
                   </div>
                   <div className="text-xs mt-0.5 truncate" style={{ color: 'var(--vt-muted)' }}>
-                    {req.email}{req.phone ? ` · ${req.phone}` : ''} · {req.site}
+                    {req.email}{req.phone ? ` · ${req.phone}` : ''} · {req.site || 'Unassigned'}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <input
+                    type="text"
+                    value={assignSites[req.id] ?? req.site ?? ''}
+                    onChange={(e) => setAssignSites((prev) => ({ ...prev, [req.id]: e.target.value }))}
+                    placeholder="Assign site / project"
+                    aria-label={`Assign site for ${req.name}`}
+                    className="min-h-[36px] w-44 rounded-xl px-2.5 text-xs border focus:outline-none"
+                    style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
+                  />
                   <button
                     type="button"
                     onClick={() => void handleApproveRequest(req)}

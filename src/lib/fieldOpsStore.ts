@@ -998,6 +998,71 @@ export const fieldOpsActions = {
     return item;
   },
 
+  updateMaterial(
+    materialId: string,
+    patch: Partial<Pick<InventoryItem, 'name' | 'category' | 'unit' | 'unitRate' | 'openingStock' | 'purchased' | 'issued' | 'minSafetyLevel'>>,
+    actor = 'Inventory Manager'
+  ) {
+    let updated: InventoryItem | null = null;
+    const nextMaterials = state.materials.map((m) => {
+      if (m.id !== materialId) return m;
+      const openingStock = Math.max(0, Number(patch.openingStock ?? m.openingStock) || 0);
+      const purchased = Math.max(0, Number(patch.purchased ?? m.purchased) || 0);
+      const issued = Math.max(0, Number(patch.issued ?? m.issued) || 0);
+      const unitRate = Math.max(0, Number(patch.unitRate ?? m.unitRate) || 0);
+      const minSafetyLevel = Math.max(0, Number(patch.minSafetyLevel ?? m.minSafetyLevel) || 0);
+      const nextName = patch.name !== undefined ? patch.name.trim() || m.name : m.name;
+      const nextUnit = patch.unit !== undefined ? patch.unit.trim() || m.unit : m.unit;
+      updated = {
+        ...m,
+        ...patch,
+        name: nextName,
+        unit: nextUnit,
+        unitRate,
+        openingStock,
+        purchased,
+        issued,
+        closingStock: Math.max(0, openingStock + purchased - issued),
+        minSafetyLevel,
+        lastUpdated: new Date().toISOString().slice(0, 10),
+      };
+      return updated;
+    });
+    if (!updated) return null;
+    const mat = updated as InventoryItem;
+    state = {
+      ...state,
+      materials: nextMaterials,
+      auditLog: [
+        makeAudit(actor, `Updated ${mat.name} (₹${mat.unitRate}/${mat.unit}, stock ${mat.closingStock}, min ${mat.minSafetyLevel})`, 'Material'),
+        ...state.auditLog,
+      ].slice(0, 60),
+    };
+    queueIfOffline('/api/field/materials/update', {
+      materialId,
+      name: mat.name,
+      unitRate: mat.unitRate,
+      closingStock: mat.closingStock,
+      minSafetyLevel: mat.minSafetyLevel,
+      site: state.siteName,
+    });
+    emit();
+    return mat;
+  },
+
+  deleteMaterial(materialId: string, actor = 'Inventory Manager') {
+    const target = state.materials.find((m) => m.id === materialId);
+    if (!target) return false;
+    state = {
+      ...state,
+      materials: state.materials.filter((m) => m.id !== materialId),
+      auditLog: [makeAudit(actor, `Deleted material ${target.name}`, 'Material'), ...state.auditLog].slice(0, 60),
+    };
+    queueIfOffline('/api/field/materials/delete', { materialId, name: target.name, site: state.siteName });
+    emit();
+    return true;
+  },
+
   addPurchaseOrder(
     input: Omit<PurchaseOrder, 'id' | 'poNumber' | 'date'>,
     actor = 'Procurement'

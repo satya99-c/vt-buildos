@@ -3,10 +3,13 @@ import { createPortal } from 'react-dom';
 import {
   Boxes,
   MessageSquare,
+  Pencil,
   Plus,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
+import { InventoryItem } from '../types';
 
 interface InventoryViewProps {
   autoOpenAddModal?: boolean;
@@ -22,11 +25,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [selectedCategory] = useState<string>('All');
   const [searchTerm] = useState('');
 
-  // New item modal
+  // Add / Edit material modal
   const [showAddItemModal, setShowAddItemModal] = useState(false);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
     if (autoOpenAddModal) {
+      setEditingItemId(null);
       setShowAddItemModal(true);
       if (onModalConsumed) onModalConsumed();
     }
@@ -35,7 +41,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   useEffect(() => {
     if (!showAddItemModal) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowAddItemModal(false);
+      if (e.key === 'Escape') {
+        setShowAddItemModal(false);
+        setEditingItemId(null);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -45,24 +54,71 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [newItemCat, setNewItemCat] = useState<'Cement' | 'Steel' | 'Aggregates' | 'Masonry' | 'Electrical' | 'Plumbing' | 'Finishes'>('Cement');
   const [newItemUnit, setNewItemUnit] = useState('Bags');
   const [newItemStock, setNewItemStock] = useState(0);
+  const [newItemPurchased, setNewItemPurchased] = useState(0);
+  const [newItemIssued, setNewItemIssued] = useState(0);
   const [newItemRate, setNewItemRate] = useState(0);
   const [newItemMin, setNewItemMin] = useState(50);
 
-  const handleAddItem = () => {
+  const openAddModal = () => {
+    setEditingItemId(null);
+    setNewItemName('');
+    setNewItemCat('Cement');
+    setNewItemUnit('Bags');
+    setNewItemStock(0);
+    setNewItemPurchased(0);
+    setNewItemIssued(0);
+    setNewItemRate(0);
+    setNewItemMin(50);
+    setShowAddItemModal(true);
+  };
+
+  const openEditModal = (item: InventoryItem) => {
+    setEditingItemId(item.id);
+    setNewItemName(item.name);
+    setNewItemCat(item.category);
+    setNewItemUnit(item.unit);
+    setNewItemStock(item.openingStock);
+    setNewItemPurchased(item.purchased);
+    setNewItemIssued(item.issued);
+    setNewItemRate(item.unitRate);
+    setNewItemMin(item.minSafetyLevel);
+    setConfirmDeleteId(null);
+    setShowAddItemModal(true);
+  };
+
+  const handleSaveItem = () => {
     if (!newItemName.trim()) return;
-    fieldOpsActions.addMaterial({
-      name: newItemName,
-      category: newItemCat,
-      unit: newItemUnit,
-      openingStock: Number(newItemStock),
-      minSafetyLevel: Number(newItemMin),
-      unitRate: Number(newItemRate),
-    });
+    if (editingItemId) {
+      fieldOpsActions.updateMaterial(editingItemId, {
+        name: newItemName,
+        category: newItemCat,
+        unit: newItemUnit,
+        openingStock: Number(newItemStock),
+        purchased: Number(newItemPurchased),
+        issued: Number(newItemIssued),
+        minSafetyLevel: Number(newItemMin),
+        unitRate: Number(newItemRate),
+      });
+    } else {
+      fieldOpsActions.addMaterial({
+        name: newItemName,
+        category: newItemCat,
+        unit: newItemUnit,
+        openingStock: Number(newItemStock),
+        minSafetyLevel: Number(newItemMin),
+        unitRate: Number(newItemRate),
+      });
+    }
+    setEditingItemId(null);
     setNewItemName('');
     setNewItemStock(0);
+    setNewItemPurchased(0);
+    setNewItemIssued(0);
     setNewItemRate(0);
     setShowAddItemModal(false);
   };
+
+  const previewClosingStock = Math.max(0, Number(newItemStock) + Number(newItemPurchased) - Number(newItemIssued));
 
   const categories = ['All', 'Cement', 'Steel', 'Aggregates', 'Masonry', 'Electrical', 'Plumbing', 'Finishes'];
 
@@ -97,7 +153,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
 
         <button
-          onClick={() => setShowAddItemModal(true)}
+          onClick={openAddModal}
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/20 transition cursor-pointer self-start md:self-auto"
         >
           <Plus className="w-4 h-4 stroke-[3]" />
@@ -156,6 +212,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <th className="p-4 text-right font-mono">Unit Rate</th>
                   <th className="p-4 text-center">Quick Adjust</th>
                   <th className="p-4 text-center">Safety Level</th>
+                  <th className="p-4 text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5 font-medium">
@@ -223,6 +280,50 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         )}
                       </div>
                     </td>
+                    <td className="p-4 text-center">
+                      {confirmDeleteId === item.id ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              fieldOpsActions.deleteMaterial(item.id);
+                              setConfirmDeleteId(null);
+                            }}
+                            className="px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="px-2 py-1 rounded-lg border border-white/10 text-slate-400 text-[10px] cursor-pointer"
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(item)}
+                            aria-label={`Edit ${item.name}`}
+                            title="Edit material details"
+                            className="p-1.5 rounded-lg border border-white/10 text-slate-300 hover:text-cyan-300 hover:border-cyan-400/40 transition cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(item.id)}
+                            aria-label={`Delete ${item.name}`}
+                            title="Delete material"
+                            className="p-1.5 rounded-lg border border-white/10 text-slate-400 hover:text-rose-300 hover:border-rose-400/40 transition cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </td>
                   </tr>
                   );
                 })}
@@ -240,7 +341,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-material-title"
-          onClick={() => setShowAddItemModal(false)}
+          onClick={() => {
+            setShowAddItemModal(false);
+            setEditingItemId(null);
+          }}
           className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
@@ -248,8 +352,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl"
           >
             <div className="flex justify-between items-center border-b border-white/5 pb-3">
-              <h3 id="add-material-title" className="text-base font-bold text-white">Add New Material Item</h3>
-              <button onClick={() => setShowAddItemModal(false)} aria-label="Close material modal" className="p-1.5 rounded-full bg-slate-900 border border-white/10 text-slate-400 hover:text-white transition cursor-pointer">
+              <h3 id="add-material-title" className="text-base font-bold text-white">
+                {editingItemId ? 'Edit Material Details' : 'Add New Material Item'}
+              </h3>
+              <button
+                onClick={() => {
+                  setShowAddItemModal(false);
+                  setEditingItemId(null);
+                }}
+                aria-label="Close material modal"
+                className="p-1.5 rounded-full bg-slate-900 border border-white/10 text-slate-400 hover:text-white transition cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -311,9 +424,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <label className="text-slate-400 block mb-1">Opening Stock</label>
                   <input
                     type="number"
+                    min={0}
                     value={newItemStock === 0 ? '' : newItemStock}
                     placeholder="0"
-                    onChange={(e) => setNewItemStock(e.target.value === '' ? 0 : Number(e.target.value))}
+                    onChange={(e) => setNewItemStock(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
                     className="w-full bg-[#0E1424] border border-white/10 rounded-xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-500/50"
                   />
                 </div>
@@ -321,21 +435,66 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <label className="text-slate-400 block mb-1">Min Safety Threshold</label>
                   <input
                     type="number"
+                    min={0}
                     value={newItemMin === 0 ? '' : newItemMin}
                     placeholder="0"
-                    onChange={(e) => setNewItemMin(e.target.value === '' ? 0 : Number(e.target.value))}
+                    onChange={(e) => setNewItemMin(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
                     className="w-full bg-[#0E1424] border border-white/10 rounded-xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-500/50"
                   />
                 </div>
               </div>
+
+              {editingItemId && (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-slate-400 block mb-1">Purchased (+)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={newItemPurchased === 0 ? '' : newItemPurchased}
+                        placeholder="0"
+                        onChange={(e) => setNewItemPurchased(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
+                        className="w-full bg-[#0E1424] border border-white/10 rounded-xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-500/50"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-slate-400 block mb-1">Issued to Sites (−)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={newItemIssued === 0 ? '' : newItemIssued}
+                        placeholder="0"
+                        onChange={(e) => setNewItemIssued(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
+                        className="w-full bg-[#0E1424] border border-white/10 rounded-xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-500/50"
+                      />
+                    </div>
+                  </div>
+                  <div className="rounded-xl px-3 py-2 border border-white/10 bg-[#0E1424] flex items-center justify-between text-[11px] font-mono">
+                    <span className="text-slate-400">Closing Stock (auto):</span>
+                    <strong className="text-cyan-300">
+                      {previewClosingStock.toLocaleString('en-IN')} {newItemUnit}
+                    </strong>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-white/5 text-xs">
-              <button onClick={() => setShowAddItemModal(false)} className="px-4 py-2 rounded-xl bg-slate-900 border border-white/10 text-slate-300 hover:text-white transition">
+              <button
+                onClick={() => {
+                  setShowAddItemModal(false);
+                  setEditingItemId(null);
+                }}
+                className="px-4 py-2 rounded-xl bg-slate-900 border border-white/10 text-slate-300 hover:text-white transition cursor-pointer"
+              >
                 Cancel
               </button>
-              <button onClick={handleAddItem} className="px-5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 font-bold text-slate-950 transition">
-                Save Material
+              <button
+                onClick={handleSaveItem}
+                className="px-5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 font-bold text-slate-950 transition cursor-pointer"
+              >
+                {editingItemId ? 'Save Changes' : 'Save Material'}
               </button>
             </div>
           </div>

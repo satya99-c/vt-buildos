@@ -13,12 +13,8 @@ CREATE TABLE IF NOT EXISTS public.organization_members (
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   role text NOT NULL CHECK (role IN (
     'Owner',
-    'Administrator',
-    'Finance Manager',
-    'Project Manager',
     'Site Engineer',
     'Supervisor',
-    'Storekeeper',
     'Customer',
     'Supplier'
   )),
@@ -65,7 +61,7 @@ LANGUAGE sql
 IMMUTABLE
 SET search_path = ''
 AS $$
-  SELECT role_name IN ('Owner', 'Administrator', 'Finance Manager', 'Project Manager');
+  SELECT role_name = 'Owner';
 $$;
 
 -- 3. Immutable Audit Log Table (Append-Only)

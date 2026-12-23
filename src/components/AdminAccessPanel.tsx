@@ -13,12 +13,8 @@ import {
 
 const ALL_ROLES: UserRole[] = [
   'Owner',
-  'Administrator',
-  'Finance Manager',
-  'Project Manager',
   'Site Engineer',
   'Supervisor',
-  'Storekeeper',
   'Customer',
   'Supplier',
 ];
@@ -53,18 +49,18 @@ export const AdminAccessPanel: React.FC = () => {
 
   const handleApproveRequest = async (req: UserAccountRecord) => {
     setRequestMsg(null);
-    const res = await updateUserAccountStatus(req.id, 'approved', 'Admin');
+    const roleTyped = (ALL_ROLES.includes(req.role as UserRole) ? req.role : 'Supervisor') as UserRole;
+    const res = await updateUserAccountStatus(req.id, 'approved', roleTyped);
     if (!res.ok) {
       setRequestMsg({ tone: 'err', text: res.error || 'Could not approve user.' });
       return;
     }
-    const roleTyped = (ALL_ROLES.includes(req.role as UserRole) ? req.role : 'Supervisor') as UserRole;
     fieldOpsActions.addTeamMember({
       name: req.name,
       role: roleTyped,
       site: req.site || ops.siteName,
       lang: req.lang || 'en',
-      easyMode: !['Owner', 'Administrator', 'Finance Manager', 'Project Manager'].includes(roleTyped),
+      easyMode: roleTyped !== 'Owner',
       contact: req.phone || req.email,
     });
     setRequestMsg({ tone: 'ok', text: `${req.name} approved and added to the team.` });
@@ -73,7 +69,7 @@ export const AdminAccessPanel: React.FC = () => {
 
   const handleRejectRequest = async (req: UserAccountRecord) => {
     setRequestMsg(null);
-    const res = await updateUserAccountStatus(req.id, 'rejected', 'Admin');
+    const res = await updateUserAccountStatus(req.id, 'rejected');
     if (!res.ok) {
       setRequestMsg({ tone: 'err', text: res.error || 'Could not reject request.' });
       return;
@@ -125,7 +121,7 @@ export const AdminAccessPanel: React.FC = () => {
       role,
       site: site.trim() || ops.siteName,
       lang,
-      easyMode: !['Owner', 'Administrator', 'Finance Manager', 'Project Manager'].includes(role),
+      easyMode: role !== 'Owner',
       contact: contact.trim() || '+91 —',
     });
     setName('');

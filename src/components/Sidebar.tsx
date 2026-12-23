@@ -14,7 +14,6 @@ import {
   UserCheck,
   Smartphone,
   FileSpreadsheet,
-  ChevronDown,
   Building,
   Image as ImageIcon,
   MessageSquare,
@@ -24,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Organization, TenantId, UserRole } from '../types';
 import { useFieldOps } from '../lib/fieldOpsStore';
+import { AtelierSelect } from './AtelierSelect';
 
 interface SidebarProps {
   currentOrg: Organization;
@@ -66,13 +66,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, [isOpenMobile, onCloseMobile]);
   const roles: UserRole[] = [
     'Owner',
-    'Administrator',
-    'Finance Manager',
-    'Project Manager',
     'Site Engineer',
     'Supervisor',
-    'Storekeeper',
     'Customer',
+    'Supplier',
   ];
 
   const navSections = [
@@ -155,20 +152,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block mb-1">
             Active Tenant / Company
           </label>
-          <div className="relative">
-            <select
-              value={currentOrg.id}
-              onChange={(e) => onSelectOrg(e.target.value as TenantId)}
-              className="w-full bg-[#111726] border border-cyan-400/30 text-xs text-slate-200 rounded-xl px-3 py-1.5 pr-7 focus:outline-none focus:border-cyan-400 cursor-pointer appearance-none font-medium"
-            >
-              {organizations.map((org) => (
-                <option key={org.id} value={org.id} className="bg-[#090D16] text-slate-200">
-                  {org.name} ({org.plan})
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-cyan-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
+          <AtelierSelect<TenantId>
+            size="sm"
+            ariaLabel="Active Tenant"
+            value={currentOrg.id}
+            onChange={onSelectOrg}
+            options={organizations.map((org) => ({
+              value: org.id,
+              label: org.name,
+              sublabel: org.plan,
+            }))}
+          />
         </div>
 
         {/* Role Switcher */}
@@ -176,20 +170,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block mb-1">
             Simulate Role (RBAC)
           </label>
-          <div className="relative">
-            <select
-              value={currentRole}
-              onChange={(e) => onSelectRole(e.target.value as UserRole)}
-              className="w-full bg-[#111726] border border-slate-700/60 text-xs text-slate-300 rounded-xl px-3 py-1.5 pr-7 focus:outline-none focus:border-cyan-400 cursor-pointer appearance-none font-medium"
-            >
-              {roles.map((r) => (
-                <option key={r} value={r} className="bg-[#090D16] text-slate-200">
-                  Role: {r}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
+          <AtelierSelect<UserRole>
+            size="sm"
+            ariaLabel="Simulate Role"
+            value={currentRole}
+            onChange={onSelectRole}
+            options={roles.map((r) => ({ value: r, label: `Role: ${r}` }))}
+          />
         </div>
       </div>
 

@@ -11,9 +11,9 @@ import {
   FolderPlus,
   RotateCcw,
   SlidersHorizontal,
-  ChevronDown,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
+import { AtelierSelect } from './AtelierSelect';
 import { useFieldOps, fieldOpsActions, BOQProposal } from '../lib/fieldOpsStore';
 import {
   calculateKakinadaNorms,
@@ -719,8 +719,8 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
           </div>
         </div>
 
-        {/* Core Inputs: just the 4 numbers needed */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        {/* Core Inputs: just the 3 numbers needed */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div>
             <label className="text-slate-400 block mb-1 font-medium">Plot Width (ft)</label>
             <input
@@ -747,18 +747,16 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
 
           <div>
             <label className="text-slate-400 block mb-1 font-medium">Finish Quality</label>
-            <div className="relative flex items-center">
-              <select
-                value={finishQuality}
-                onChange={(e) => setFinishQuality(e.target.value as any)}
-                className="appearance-none w-full py-[10px] pl-3 pr-8 bg-[#090D16] border border-white/10 rounded-xl text-xs leading-4 text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
-              >
-                <option value="Standard">Standard</option>
-                <option value="Premium">Premium</option>
-                <option value="Luxury">Luxury</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-            </div>
+            <AtelierSelect<'Standard' | 'Premium' | 'Luxury'>
+              ariaLabel="Finish Quality"
+              value={finishQuality}
+              onChange={setFinishQuality}
+              options={[
+                { value: 'Standard', label: 'Standard', sublabel: `~₹${tierEstimateRate('Standard').toLocaleString('en-IN')} / sq.ft` },
+                { value: 'Premium', label: 'Premium', sublabel: `~₹${tierEstimateRate('Premium').toLocaleString('en-IN')} / sq.ft` },
+                { value: 'Luxury', label: 'Luxury', sublabel: `~₹${tierEstimateRate('Luxury').toLocaleString('en-IN')} / sq.ft` },
+              ]}
+            />
           </div>
         </div>
 
@@ -962,20 +960,21 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
                     <label htmlFor="boq-road-width" className="text-[11px] text-slate-400 font-medium whitespace-nowrap">
                       Road Width
                     </label>
-                    <div className="relative inline-flex items-center">
-                      <select
-                        id="boq-road-width"
-                        value={roadWidthM}
-                        onChange={(e) => setRoadWidthM(Number(e.target.value))}
-                        className="appearance-none py-[8px] pl-3 pr-8 bg-[#0E1424] border border-white/10 rounded-xl text-[11px] leading-4 text-white font-mono focus:outline-none cursor-pointer"
-                      >
-                        <option value={9}>≤ 9m (30 ft)</option>
-                        <option value={12}>9–12m (40 ft)</option>
-                        <option value={18}>12–18m (60 ft)</option>
-                        <option value={24}>18m+ (60+ ft)</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                    </div>
+                    <AtelierSelect<number>
+                      id="boq-road-width"
+                      size="sm"
+                      mono
+                      className="w-[148px]"
+                      ariaLabel="Road Width"
+                      value={roadWidthM}
+                      onChange={setRoadWidthM}
+                      options={[
+                        { value: 9, label: '≤ 9m (30 ft)' },
+                        { value: 12, label: '9–12m (40 ft)' },
+                        { value: 18, label: '12–18m (60 ft)' },
+                        { value: 24, label: '18m+ (60+ ft)' },
+                      ]}
+                    />
                   </div>
 
                   <label className="h-[34px] px-3 rounded-xl border border-white/10 bg-[#0E1424] inline-flex items-center gap-2 cursor-pointer text-[11px] text-slate-200 font-semibold whitespace-nowrap">

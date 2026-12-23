@@ -46,7 +46,7 @@ export const SimpleMoneyBoard: React.FC = () => {
     const { claim, check } = fieldOpsActions.addPaymentClaim({
       amount: numericAmount,
       vendorOrPayee: payee.trim(),
-      requestedBy: 'Storekeeper',
+      requestedBy: 'Supervisor',
       hasOrderRef: hasPo,
       hasStampedDeliveryProof: hasProof,
       utrNumber: utr.trim() || undefined,

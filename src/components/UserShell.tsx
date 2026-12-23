@@ -270,7 +270,6 @@ export const UserShell: React.FC<UserShellProps> = ({
   const [stamping, setStamping] = useState(false);
   const [activeNav, setActiveNav] = useState('home');
   const defaultViewForRole = (r: UserRole): 'overview' | 'crew' | 'materials' | 'deliveries' | 'tasks' => {
-    if (r === 'Storekeeper') return 'materials';
     if (r === 'Supplier') return 'deliveries';
     return 'overview';
   };

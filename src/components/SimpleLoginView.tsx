@@ -48,24 +48,16 @@ const COPY: Record<
         role: 'Supervisor',
         shell: 'user',
         title: 'Site Supervisor',
-        desc: 'Attendance, voice updates & proof photos',
+        desc: 'Attendance, stock, voice updates & proof photos',
         tag: '01 · Field',
         icon: 'crew',
-      },
-      {
-        role: 'Storekeeper',
-        shell: 'user',
-        title: 'Storekeeper',
-        desc: 'Log cement, steel, sand & bricks fast',
-        tag: '02 · Stock',
-        icon: 'stock',
       },
       {
         role: 'Customer',
         shell: 'user',
         title: 'Homeowner',
         desc: 'Build progress, photos & milestones',
-        tag: '03 · Client',
+        tag: '02 · Client',
         icon: 'home',
       },
       {
@@ -73,7 +65,7 @@ const COPY: Record<
         shell: 'user',
         title: 'Supplier',
         desc: 'Confirm deliveries & attach bills',
-        tag: '04 · Supply',
+        tag: '03 · Supply',
         icon: 'truck',
       },
     ],
@@ -88,24 +80,16 @@ const COPY: Record<
         role: 'Supervisor',
         shell: 'user',
         title: 'సైట్ సూపర్‌వైజర్',
-        desc: 'హాజరు, వాయిస్ అప్‌డేట్, సైట్ ఫోటోలు',
+        desc: 'హాజరు, స్టాక్, వాయిస్ అప్‌డేట్, సైట్ ఫోటోలు',
         tag: '01 · సైట్',
         icon: 'crew',
-      },
-      {
-        role: 'Storekeeper',
-        shell: 'user',
-        title: 'స్టోర్ కీపర్',
-        desc: 'సిమెంట్, స్టీల్, ఇసుక, ఇటుకలు నమోదు',
-        tag: '02 · స్టాక్',
-        icon: 'stock',
       },
       {
         role: 'Customer',
         shell: 'user',
         title: 'ఇంటి యజమాని',
         desc: 'పని పురోగతి, ఫోటోలు, చెల్లింపులు చూడండి',
-        tag: '03 · క్లయింట్',
+        tag: '02 · క్లయింట్',
         icon: 'home',
       },
       {
@@ -113,7 +97,7 @@ const COPY: Record<
         shell: 'user',
         title: 'సప్లయర్',
         desc: 'డెలివరీ నిర్ధారించి బిల్లు ఫోటో పంపండి',
-        tag: '04 · సప్లై',
+        tag: '03 · సప్లై',
         icon: 'truck',
       },
     ],
@@ -128,24 +112,16 @@ const COPY: Record<
         role: 'Supervisor',
         shell: 'user',
         title: 'साइट सुपरवाइज़र',
-        desc: 'हाज़िरी, वॉइस अपडेट और साइट फ़ोटो',
+        desc: 'हाज़िरी, स्टॉक, वॉइस अपडेट और साइट फ़ोटो',
         tag: '01 · फ़ील्ड',
         icon: 'crew',
-      },
-      {
-        role: 'Storekeeper',
-        shell: 'user',
-        title: 'स्टोरकीपर',
-        desc: 'सीमेंट, स्टील, रेत और ईंटें दर्ज करें',
-        tag: '02 · स्टॉक',
-        icon: 'stock',
       },
       {
         role: 'Customer',
         shell: 'user',
         title: 'ग्राहक / मालिक',
         desc: 'काम की प्रगति, फ़ोटो और भुगतान देखें',
-        tag: '03 · क्लाइंट',
+        tag: '02 · क्लाइंट',
         icon: 'home',
       },
       {
@@ -153,7 +129,7 @@ const COPY: Record<
         shell: 'user',
         title: 'सप्लायर',
         desc: 'डिलीवरी पुष्टि और बिल फ़ोटो भेजें',
-        tag: '04 · सप्लाई',
+        tag: '03 · सप्लाई',
         icon: 'truck',
       },
     ],
@@ -220,9 +196,11 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
   const c = COPY[lang];
   const ops = useFieldOps();
   const auth = useAuthStatus();
+  const privateGateActive = auth.privateMode && !auth.approvedUser;
   const [hoveredRole, setHoveredRole] = useState<string | null>(null);
   const [showDemoModal, setShowDemoModal] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
+  const [loginMode, setLoginMode] = useState<'signin' | 'request'>('signin');
   const [loginRole, setLoginRole] = useState<UserRole>('Supervisor');
 
   const presentCrew = ops.workers.filter((w) => w.status !== 'A').length;
@@ -331,26 +309,22 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
   ];
 
   const supervisor = c.roles[0];
-  const storekeeper = c.roles[1];
-  const homeowner = c.roles[2];
-  const supplier = c.roles[3];
+  const homeowner = c.roles[1];
+  const supplier = c.roles[2];
 
   const previewMap: Record<FieldLang, Record<string, string>> = {
     en: {
-      Supervisor: 'Roster · Voice log · GPS photos · Safety · Tasks',
-      Storekeeper: 'Cement & steel · In/Out taps · Low-stock alerts',
+      Supervisor: 'Roster · Stock · Voice log · GPS photos · Safety · Tasks',
       Customer: 'Live stage · Verified photos · Milestone payments',
       Supplier: 'Truck check-in · Bill photo · Delivery confirmation',
     },
     te: {
-      Supervisor: 'హాజరు · వాయిస్ లాగ్ · GPS ఫోటోలు · భద్రత · పనులు',
-      Storekeeper: 'సిమెంట్ & స్టీల్ · ఇన్/అవుట్ ట్యాప్‌లు · లో-స్టాక్ అలర్ట్స్',
+      Supervisor: 'హాజరు · స్టాక్ · వాయిస్ లాగ్ · GPS ఫోటోలు · భద్రత · పనులు',
       Customer: 'లైవ్ దశ · ధృవీకరించిన ఫోటోలు · మైల్‌స్టోన్ చెల్లింపులు',
       Supplier: 'ట్రక్ చెక్-ఇన్ · బిల్లు ఫోటో · డెలివరీ నిర్ధారణ',
     },
     hi: {
-      Supervisor: 'हाज़िरी · वॉइस लॉग · GPS फ़ोटो · सुरक्षा · काम',
-      Storekeeper: 'सीमेंट व स्टील · इन/आउट टैप · लो-स्टॉक अलर्ट',
+      Supervisor: 'हाज़िरी · स्टॉक · वॉइस लॉग · GPS फ़ोटो · सुरक्षा · काम',
       Customer: 'लाइव चरण · सत्यापित फ़ोटो · माइलस्टोन भुगतान',
       Supplier: 'ट्रक चेक-इन · बिल फ़ोटो · डिलीवरी पुष्टि',
     },
@@ -425,11 +399,12 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Sign In / Request Access Button */}
+          {/* Sign In Button */}
           <button
             type="button"
             onClick={() => {
               setLoginRole('Supervisor');
+              setLoginMode('signin');
               setShowLoginModal(true);
             }}
             aria-label="Sign In"
@@ -502,7 +477,111 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
         </div>
       </header>
 
-      {/* Main Selection Canvas — Asymmetric Live Bento Launcher */}
+      {/* Option A: Public Homepage (hides all internal UI & metrics until signed in AND approved) */}
+      {privateGateActive ? (
+        <main className="flex-1 max-w-4xl w-full mx-auto px-5 sm:px-6 pb-12 sm:pb-16 flex flex-col justify-center gap-8 sm:gap-10">
+          <div className="max-w-2xl space-y-4 vt-stagger" style={{ animationDelay: '90ms' }}>
+            <div className="flex items-center gap-2">
+              <Lock className="w-3.5 h-3.5" style={{ color: 'var(--vt-brass)' }} />
+              <span className="vt-eyebrow text-[10px]">
+                {lang === 'te'
+                  ? 'ప్రైవేట్ నిర్మాణ కార్యాలయం'
+                  : lang === 'hi'
+                  ? 'निजी निर्माण कार्यस्थल'
+                  : 'Private Construction Workspace'}
+              </span>
+            </div>
+            <h1
+              className="vt-display text-[2.1rem] sm:text-5xl lg:text-6xl font-normal leading-[1.06] text-balance"
+              style={{ color: 'var(--vt-ink)' }}
+            >
+              {lang === 'te'
+                ? 'మీ నిర్మాణ పనులను సులభంగా నిర్వహించండి.'
+                : lang === 'hi'
+                ? 'अपने निर्माण कार्य को सरलता से संभालें।'
+                : 'A calmer way to run every construction site.'}
+            </h1>
+            <p className="text-sm sm:text-base leading-relaxed max-w-xl" style={{ color: 'var(--vt-muted)' }}>
+              {lang === 'te'
+                ? 'సైట్ కార్యకలాపాలు, చెల్లింపు భద్రత మరియు యజమాని అప్‌డేట్‌లు కేవలం ఆమోదించబడిన సభ్యులకు మాత్రమే అందుబాటులో ఉంటాయి.'
+                : lang === 'hi'
+                ? 'साइट अपडेट, सुरक्षित भुगतान और क्लाइंट पोर्टल केवल स्वीकृत सदस्यों के लिए उपलब्ध हैं।'
+                : 'Voice-first field ops, verified payouts, and client transparency. Sign in with an approved account, or sign up — an admin must approve every new account before access is granted.'}
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginMode('signin');
+                  setShowLoginModal(true);
+                }}
+                className="vt-tactile h-11 px-6 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer inline-flex items-center gap-2"
+                style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }}
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Sign In</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginMode('request');
+                  setShowLoginModal(true);
+                }}
+                className="vt-tactile h-11 px-5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer border inline-flex items-center gap-2"
+                style={{
+                  backgroundColor: 'var(--vt-surface)',
+                  borderColor: 'var(--vt-border-strong)',
+                  color: 'var(--vt-ink)',
+                }}
+              >
+                <span>Sign Up</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDemoModal(true)}
+                className="vt-tactile h-11 px-5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer border inline-flex items-center gap-2"
+                style={{ borderColor: 'var(--vt-border)', color: 'var(--vt-muted)' }}
+              >
+                <CalendarCheck className="w-4 h-4" style={{ color: 'var(--vt-brass)' }} />
+                <span>{lang === 'te' ? 'డెమో బుక్ చేయండి' : lang === 'hi' ? 'डेमो बुक करें' : 'Book a Demo'}</span>
+              </button>
+            </div>
+            <p className="text-[11px]" style={{ color: 'var(--vt-muted)' }}>
+              Access is invite- and approval-only. New accounts remain <strong>pending</strong> until approved by an administrator.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 vt-stagger" style={{ animationDelay: '180ms' }}>
+            {[
+              {
+                title: 'Field Operations',
+                desc: 'Simple daily updates for site teams in English, తెలుగు & हिन्दी.',
+              },
+              {
+                title: 'Verified Records',
+                desc: 'Photo-backed approvals and controlled vendor workflows.',
+              },
+              {
+                title: 'Client Updates',
+                desc: 'Calm, milestone-based visibility for homeowners once invited.',
+              },
+            ].map((item) => (
+              <div
+                key={item.title}
+                className="vt-surface rounded-2xl p-5 space-y-1.5"
+              >
+                <h2 className="vt-display text-lg font-medium" style={{ color: 'var(--vt-ink)' }}>
+                  {item.title}
+                </h2>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--vt-muted)' }}>
+                  {item.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+        </main>
+      ) : (
+      /* Main Selection Canvas — Asymmetric Live Bento Launcher */
       <main className="flex-1 max-w-4xl w-full mx-auto px-5 sm:px-6 pb-8 sm:pb-12 flex flex-col justify-center gap-4 sm:gap-6">
         {/* Hero + Live Site Pulse Strip */}
         <div className="space-y-3 vt-stagger" style={{ animationDelay: '110ms' }}>
@@ -627,8 +706,8 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
 
         {/* Asymmetric Editorial Bento — distinctly shaped, live-data workspace cards */}
         <div className="grid grid-cols-2 lg:grid-cols-12 gap-2.5 sm:gap-3 w-full">
-          {/* 1. Featured Primary Row: Site Supervisor (2 cols phone, 7 cols desktop) */}
-          <div className="col-span-2 lg:col-span-7 vt-stagger" style={{ animationDelay: '180ms' }}>
+          {/* 1. Featured Primary Row: Site Supervisor (full width — covers Crew + Stock + Voice + Safety) */}
+          <div className="col-span-2 lg:col-span-12 vt-stagger" style={{ animationDelay: '180ms' }}>
             <InteractiveCard
               onClick={() => onPickRole(supervisor.role, supervisor.shell)}
               onMouseEnter={() => setHoveredRole(supervisor.role)}
@@ -657,16 +736,28 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
                     </div>
                   </div>
                 </div>
-                <span
-                  className="vt-num shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold"
-                  style={{
-                    backgroundColor: 'var(--vt-surface-soft)',
-                    border: '1px solid var(--vt-border)',
-                    color: 'var(--vt-ok)',
-                  }}
-                >
-                  {String(presentCrew).padStart(2, '0')}/{String(totalCrew).padStart(2, '0')} {ui.live}
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span
+                    className="hidden sm:inline-flex vt-num shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold"
+                    style={{
+                      backgroundColor: 'var(--vt-surface-soft)',
+                      border: '1px solid var(--vt-border)',
+                      color: isLowCement ? 'var(--vt-warn)' : 'var(--vt-brass)',
+                    }}
+                  >
+                    {cementBags} {isLowCement ? ui.low : ui.bags}
+                  </span>
+                  <span
+                    className="vt-num shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold"
+                    style={{
+                      backgroundColor: 'var(--vt-surface-soft)',
+                      border: '1px solid var(--vt-border)',
+                      color: 'var(--vt-ok)',
+                    }}
+                  >
+                    {String(presentCrew).padStart(2, '0')}/{String(totalCrew).padStart(2, '0')} {ui.live}
+                  </span>
+                </div>
               </div>
 
                 <div className="mt-3 sm:mt-4 flex items-center justify-between gap-2">
@@ -698,49 +789,8 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
             </InteractiveCard>
           </div>
 
-          {/* 2. Storekeeper (1 col phone, 5 cols desktop) */}
-          <div className="col-span-1 lg:col-span-5 vt-stagger" style={{ animationDelay: '240ms' }}>
-            <InteractiveCard
-              onClick={() => onPickRole(storekeeper.role, storekeeper.shell)}
-              onMouseEnter={() => setHoveredRole(storekeeper.role)}
-              onMouseLeave={() => setHoveredRole(null)}
-              className="w-full h-full rounded-2xl p-3.5 sm:p-5 min-h-[126px] sm:min-h-[136px] text-left"
-            >
-              <div className="flex items-start justify-between w-full gap-2">
-                <div
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors duration-300 group-hover:text-[var(--vt-brass)]"
-                  style={{
-                    backgroundColor: 'var(--vt-surface-soft)',
-                    border: '1px solid var(--vt-border)',
-                    color: 'var(--vt-ink)',
-                  }}
-                >
-                  <RoleIcon name={storekeeper.icon} />
-                </div>
-                <span
-                  className="vt-num text-[11px] font-semibold text-right leading-tight"
-                  style={{ color: isLowCement ? 'var(--vt-warn)' : 'var(--vt-brass)' }}
-                >
-                  {cementBags}
-                  <span className="block text-[9px] font-normal uppercase tracking-wider" style={{ color: isLowCement ? 'var(--vt-warn)' : 'var(--vt-muted)' }}>
-                    {isLowCement ? ui.low : ui.bags}
-                  </span>
-                </span>
-              </div>
-
-              <div className="mt-3 sm:mt-4 space-y-0.5">
-                <div className="vt-display text-[1rem] sm:text-xl font-medium leading-tight" style={{ color: 'var(--vt-ink)' }}>
-                  {storekeeper.title}
-                </div>
-                <div className="text-[11px] leading-snug" style={{ color: 'var(--vt-muted)' }}>
-                  {storekeeper.desc}
-                </div>
-              </div>
-            </InteractiveCard>
-          </div>
-
-          {/* 3. Homeowner with Live Task Progress Bar (1 col phone, 5 cols desktop) */}
-          <div className="col-span-1 lg:col-span-5 vt-stagger" style={{ animationDelay: '300ms' }}>
+          {/* 2. Homeowner with Live Task Progress Bar (1 col phone, 6 cols desktop) */}
+          <div className="col-span-1 lg:col-span-6 vt-stagger" style={{ animationDelay: '260ms' }}>
             <InteractiveCard
               onClick={() => onPickRole(homeowner.role, homeowner.shell)}
               onMouseEnter={() => setHoveredRole(homeowner.role)}
@@ -782,66 +832,50 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
             </InteractiveCard>
           </div>
 
-          {/* 4. Supplier Horizontal Gate Bar (2 cols phone, 7 cols desktop) */}
-          <div className="col-span-2 lg:col-span-7 vt-stagger" style={{ animationDelay: '360ms' }}>
+          {/* 3. Supplier Gate Card (1 col phone, 6 cols desktop — matches Homeowner symmetry) */}
+          <div className="col-span-1 lg:col-span-6 vt-stagger" style={{ animationDelay: '320ms' }}>
             <InteractiveCard
               onClick={() => onPickRole(supplier.role, supplier.shell)}
               onMouseEnter={() => setHoveredRole(supplier.role)}
               onMouseLeave={() => setHoveredRole(null)}
-              className="w-full h-full rounded-2xl p-4 sm:p-5 min-h-[82px] sm:min-h-[136px] text-left"
+              className="w-full h-full rounded-2xl p-3.5 sm:p-5 min-h-[126px] sm:min-h-[136px] text-left"
             >
-              <div className="flex items-center justify-between gap-3 w-full">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors duration-300 group-hover:text-[var(--vt-brass)]"
-                    style={{
-                      backgroundColor: 'var(--vt-surface-soft)',
-                      border: '1px solid var(--vt-border)',
-                      color: 'var(--vt-ink)',
-                    }}
-                  >
-                    <RoleIcon name={supplier.icon} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="vt-display text-[1rem] sm:text-xl font-medium leading-tight" style={{ color: 'var(--vt-ink)' }}>
-                      {supplier.title}
-                    </div>
-                    <div className="text-[11px] sm:text-xs truncate" style={{ color: 'var(--vt-muted)' }}>
-                      {supplier.desc}
-                    </div>
-                  </div>
+              <div className="flex items-start justify-between w-full gap-2">
+                <div
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors duration-300 group-hover:text-[var(--vt-brass)]"
+                  style={{
+                    backgroundColor: 'var(--vt-surface-soft)',
+                    border: '1px solid var(--vt-border)',
+                    color: 'var(--vt-ink)',
+                  }}
+                >
+                  <RoleIcon name={supplier.icon} />
                 </div>
+                <span
+                  className="vt-num px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] font-semibold whitespace-nowrap shrink-0"
+                  style={{
+                    backgroundColor: 'var(--vt-surface-soft)',
+                    border: '1px solid var(--vt-border)',
+                    color: pendingDeliveries > 0 ? 'var(--vt-warn)' : 'var(--vt-muted)',
+                  }}
+                >
+                  {pendingDeliveries > 0 ? `${pendingDeliveries} ${ui.due}` : ui.gateOpen}
+                </span>
+              </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className="vt-num px-2.5 py-1 rounded-full text-[10px] font-semibold"
-                    style={{
-                      backgroundColor: 'var(--vt-surface-soft)',
-                      border: '1px solid var(--vt-border)',
-                      color: pendingDeliveries > 0 ? 'var(--vt-warn)' : 'var(--vt-muted)',
-                    }}
-                  >
-                    {pendingDeliveries > 0 ? `${pendingDeliveries} ${ui.due}` : ui.gateOpen}
-                  </span>
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                    className="transition-transform duration-200 group-hover:translate-x-1"
-                    style={{ color: 'var(--vt-muted)' }}
-                  >
-                    <path d="M5 12h14M13 5l7 7-7 7" />
-                  </svg>
+              <div className="mt-3 sm:mt-4 space-y-1">
+                <div className="vt-display text-[1rem] sm:text-xl font-medium leading-tight" style={{ color: 'var(--vt-ink)' }}>
+                  {supplier.title}
+                </div>
+                <div className="text-[11px] leading-snug" style={{ color: 'var(--vt-muted)' }}>
+                  {supplier.desc}
                 </div>
               </div>
 
-              <div className="hidden sm:flex items-center gap-4 mt-4 pt-3 border-t text-[11px]" style={{ borderColor: 'var(--vt-border)', color: 'var(--vt-muted)' }}>
+              <div className="hidden sm:flex items-center gap-3 mt-3 pt-2.5 border-t text-[11px]" style={{ borderColor: 'var(--vt-border)', color: 'var(--vt-muted)' }}>
                 <span className="vt-num">{ops.photoCount} {ui.proofPhotos}</span>
                 <span>·</span>
-                <span>{ui.supplierHint}</span>
+                <span className="truncate">{ui.supplierHint}</span>
               </div>
             </InteractiveCard>
           </div>
@@ -912,6 +946,7 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
           </div>
         )}
       </main>
+      )}
 
       {showDemoModal && (
         <BookDemoModal lang={lang} onClose={() => setShowDemoModal(false)} />
@@ -919,6 +954,7 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
       {showLoginModal && (
         <UserLoginModal
           initialRole={loginRole}
+          initialMode={loginMode}
           lang={lang}
           siteName={ops.siteName}
           onClose={() => setShowLoginModal(false)}

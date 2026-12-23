@@ -153,14 +153,14 @@ export const HomeownerPortalAtelier: React.FC<HomeownerPortalAtelierProps> = ({
 
             <div className="flex items-center gap-2.5">
               <a
-                href="tel:+919848055442"
+                href="tel:+917550372193"
                 className="vt-tactile min-h-[48px] px-5 rounded-xl text-xs font-medium flex items-center gap-2 border"
                 style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
               >
                 Call Engineer
               </a>
               <a
-                href="https://wa.me/919848055442"
+                href="https://wa.me/917550372193"
                 target="_blank"
                 rel="noreferrer"
                 className="vt-tactile min-h-[48px] px-5 rounded-xl text-xs font-semibold flex items-center gap-2"

@@ -142,7 +142,7 @@ flowchart LR
 ## Key Features
 
 ### Parametric BOQ & Construction Cost Estimator (Kakinada / AP G.O. 119)
-- **Simple by default:** Clean `Kakinada Norms | Manual Area` toggle, 4 core inputs (`Plot Width`, `Plot Length`, `Finish Quality`, `Builder Margin`), plus spacious `Building Type` (`Individual House` | `Group House` | `Apartment`) and `Floors` (`G+0`..`G+3` | `Custom` with inline `− G+N +` stepper up to `G+20`) pill rails.
+- **Simple by default:** Clean `Kakinada Norms | Manual Area` toggle, 3 core inputs (`Plot Width`, `Plot Length`, `Finish Quality`), plus spacious `Building Type` (`Individual House` | `Group House` | `Apartment`) and `Floors` (`G+0`..`G+3` | `Custom` with inline `− G+N +` stepper up to `G+20`) pill rails.
 - **Auto-computed AP Building Rules 2017 (G.O.Ms.No.119 · Table-17) setbacks:** Computes front/rear/side setbacks (m & ft), net buildable footprint, coverage %, stilt parking (`55%` BOQ basis), and compliance warnings.
 - **Progressive `More options` drawer:** Client & Project Name, Road Width, Stilt Parking toggle, independent Front/Rear/Left/Right setback overrides, per-floor custom area overrides (partial top floors / terraces), and custom unit rates for **all 12 turnkey scopes** (including Woodwork, Painting/Waterproofing, Sanitary/Kitchen, and Excavation/Shuttering).
 - **Single-source-of-truth proposals:** Save, reopen, duplicate, delete, export branded **jsPDF** / Print quotations, and **promote estimates directly into `ProjectsView`**.
@@ -160,6 +160,8 @@ flowchart LR
 
 ### Authentication & Access Control (Optional, Off by Default)
 - **4-Digit Owner PIN Lock (`src/lib/authService.ts`):** Salted SHA-256 hash stored locally, session-scoped unlock (`sessionStorage`), 5-attempt / 30-second lockout, and direct URL gating (`?mode=command`, `?mode=admin`).
+- **Option A Public Homepage & Approval Gate (ON by default):** Unapproved visitors — even without Supabase connected — land **only** on a calm public homepage (`Sign In`, `Sign Up`, `Book a Demo`, and 3 generic overview cards). No internal site names, crew/stock numbers, role cards, Field Studio, Command Suite, or ERP modules are shown, and direct URLs (`?mode=admin`, `?mode=command`, `?mode=user`) are blocked until an admin approves the account. To opt into the open local demo launcher, explicitly set `VITE_PRIVATE_MODE=false` in `.env.local`.
+- **Individual Login & Admin Approval (`UserLoginModal.tsx`, `AdminAccessPanel.tsx`, `supabase_auth_profiles.sql`):** Backed by **Supabase Auth** (`signUp` / `signInWithPassword`) and an RLS-locked `public.user_profiles` table (`status` defaults to `'pending'` via trigger, zero `anon` access, zero client-side password hashes). Pending users cannot enter until an approved admin grants access and `approved_role` from Command Brief.
 - **Auto-Activating Supabase Auth Adapter:** Sign In, Create Account, and Magic Link tabs inside the lazy-loaded Atelier `AuthGateModal.tsx` when Supabase credentials are configured.
 - **Site Gate QR Role Lock:** Field links with `?mode=user&role=...` hide `Switch Role` and `Command Suite` navigation automatically.
 
@@ -264,10 +266,11 @@ vt-buildos/
 │                                         # BOQEstimatorView, + 15 other ERP modules
 ├── supabase_schema.sql                   # 1. Core tables (canonical)
 ├── supabase_rls_hardening.sql            # 2. Multi-tenant RBAC, RLS & immutable audit log
-└── supabase_payments_and_whatsapp.sql    # 3. whatsapp_messages & verified_payments
+├── supabase_payments_and_whatsapp.sql    # 3. whatsapp_messages & verified_payments
+└── supabase_auth_profiles.sql            # 4. Supabase Auth profiles & RLS admin approval
 ```
 
-Run those 3 SQL files **in exact order** inside **Supabase Dashboard → SQL Editor** (the obsolete duplicate `schema.sql` has been removed).
+Run those 4 SQL files **in exact order** inside **Supabase Dashboard → SQL Editor** (the obsolete duplicate `schema.sql` has been removed).
 
 **Typecheck:** `npm run typecheck` &nbsp;·&nbsp; **Production build:** `npm run build` → `dist/` &nbsp;·&nbsp; **CI template:** move `docs/ci-workflow.yml` to `.github/workflows/ci.yml`.
 

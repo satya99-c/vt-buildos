@@ -42,7 +42,7 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
   const [lightbox, setLightbox] = useState<ApprovalItem | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [qrLang, setQrLang] = useState<'en' | 'te' | 'hi'>('te');
-  const [qrRole, setQrRole] = useState<'Supervisor' | 'Storekeeper' | 'Supplier'>('Supervisor');
+  const [qrRole, setQrRole] = useState<'Supervisor' | 'Supplier'>('Supervisor');
 
   const pendingApprovals = ops.approvals.filter((a) => a.status === 'pending');
   const urgentCount = pendingApprovals.filter((a) => a.urgent).length;
@@ -462,12 +462,11 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <select
                   value={qrRole}
-                  onChange={(e) => setQrRole(e.target.value as 'Supervisor' | 'Storekeeper' | 'Supplier')}
+                  onChange={(e) => setQrRole(e.target.value as 'Supervisor' | 'Supplier')}
                   className="rounded-xl px-3 py-2 focus:outline-none cursor-pointer"
                   style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
                 >
                   <option value="Supervisor">Supervisor</option>
-                  <option value="Storekeeper">Storekeeper</option>
                   <option value="Supplier">Supplier</option>
                 </select>
                 <select

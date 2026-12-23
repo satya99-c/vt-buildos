@@ -394,9 +394,9 @@ const buildDefaultState = (): FieldOpsState => ({
   ],
   team: [
     { id: 'tm-1', name: 'Raju Narayana', role: 'Supervisor', site: 'VT Grandeur Luxury Towers', lang: 'te', easyMode: true, active: true, contact: '+91 98480 11223' },
-    { id: 'tm-2', name: 'Lakshmi Devi', role: 'Storekeeper', site: 'VT Grandeur Luxury Towers', lang: 'te', easyMode: true, active: true, contact: '+91 98480 33114' },
+    { id: 'tm-2', name: 'Lakshmi Devi', role: 'Supervisor', site: 'VT Grandeur Luxury Towers', lang: 'te', easyMode: true, active: true, contact: '+91 98480 33114' },
     { id: 'tm-3', name: 'Ananya Rao', role: 'Customer', site: 'VT Lakefront Smart Villas', lang: 'en', easyMode: true, active: true, contact: '+91 98480 77889' },
-    { id: 'tm-4', name: 'Suresh Sharma', role: 'Project Manager', site: 'All 3 Active Sites', lang: 'en', easyMode: false, active: true, contact: '+91 98480 55442' },
+    { id: 'tm-4', name: 'Suresh Sharma', role: 'Owner', site: 'All 3 Active Sites', lang: 'en', easyMode: false, active: true, contact: '+91 98480 55442' },
     { id: 'tm-5', name: 'Kiran Steel Co.', role: 'Supplier', site: 'VT Horizon Commercial Hub', lang: 'hi', easyMode: true, active: true, contact: '+91 98480 66221' },
   ],
   leads: [],
@@ -410,6 +410,16 @@ const buildDefaultState = (): FieldOpsState => ({
   boqProposals: [],
 });
 
+function normalizeLegacyRole(role: string): TeamMember['role'] {
+  if (role === 'Administrator' || role === 'Finance Manager' || role === 'Project Manager') {
+    return 'Owner';
+  }
+  if (role === 'Storekeeper') {
+    return 'Supervisor';
+  }
+  return role as TeamMember['role'];
+}
+
 function loadState(): FieldOpsState {
   if (typeof window === 'undefined') return buildDefaultState();
   try {
@@ -419,9 +429,17 @@ function loadState(): FieldOpsState {
     if (!Array.isArray(parsed.workers) || !Array.isArray(parsed.materials)) {
       return buildDefaultState();
     }
+    const defaults = buildDefaultState();
+    const team = Array.isArray(parsed.team)
+      ? parsed.team.map((m) => ({
+          ...m,
+          role: normalizeLegacyRole(m.role as string),
+        }))
+      : defaults.team;
     return {
-      ...buildDefaultState(),
+      ...defaults,
       ...parsed,
+      team,
       leads: Array.isArray(parsed.leads) ? parsed.leads : [],
       paymentClaims: Array.isArray(parsed.paymentClaims) ? parsed.paymentClaims : DEFAULT_PAYMENT_CLAIMS,
       journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : initialJournalEntries,
@@ -567,7 +585,7 @@ export const fieldOpsActions = {
     emit();
   },
 
-  stepMaterial(materialId: string, delta: number, actor = 'Storekeeper') {
+  stepMaterial(materialId: string, delta: number, actor = 'Supervisor') {
     const nextMaterials = state.materials.map((m) => {
       if (m.id !== materialId) return m;
       const nextClosing = Math.max(0, m.closingStock + delta);

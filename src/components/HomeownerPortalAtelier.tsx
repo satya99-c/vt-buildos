@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { signOutAll } from '../lib/authService';
 import { Sun, Moon } from 'lucide-react';
 import { useFieldOps, getSiteMilestoneStats } from '../lib/fieldOpsStore';
 import { FieldLang, speakInLanguage } from './VoiceAperture';
@@ -108,11 +109,11 @@ export const HomeownerPortalAtelier: React.FC<HomeownerPortalAtelierProps> = ({
             </button>
             <button
               type="button"
-              onClick={onSwitchRole}
+              onClick={() => { void signOutAll(); onSwitchRole(); }}
               className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
               style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
             >
-              Switch Role
+              Sign Out
             </button>
             <button
               type="button"

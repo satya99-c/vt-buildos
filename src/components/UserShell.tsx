@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Sun, Moon } from 'lucide-react';
+import { signOutAll } from '../lib/authService';
 import { UserRole, Project, InventoryItem } from '../types';
 import { FieldLang, VoiceAperture, speakInLanguage } from './VoiceAperture';
 import { InteractiveCard } from './InteractiveCard';
@@ -78,7 +79,7 @@ const COPY: Record<
     retry: 'Speak Again',
     sampleTranscript: '10 cement bags arrived at site',
     helper: 'Tap dial to record · English / Telugu / Hindi',
-    switchRole: 'Switch Role',
+    switchRole: 'Sign Out',
     commandBtn: 'Command',
     nav: [
       { id: 'home', label: 'Studio' },
@@ -122,7 +123,7 @@ const COPY: Record<
     retry: 'మళ్ళీ చెప్పండి',
     sampleTranscript: 'సైట్‌కి 10 సిమెంట్ బస్తాలు వచ్చాయి',
     helper: 'నొక్కి మాట్లాడండి · తెలుగు / हिन्दी / EN',
-    switchRole: 'రోల్ మార్చండి',
+    switchRole: 'సైన్ అవుట్',
     commandBtn: 'కమాండ్',
     nav: [
       { id: 'home', label: 'స్టూడియో' },
@@ -166,7 +167,7 @@ const COPY: Record<
     retry: 'फिर से बोलें',
     sampleTranscript: 'साइट पर 10 सीमेंट बैग आए',
     helper: 'दबाकर बोलें · हिन्दी / తెలుగు / EN',
-    switchRole: 'रोल बदलें',
+    switchRole: 'साइन आउट',
     commandBtn: 'कमांड',
     nav: [
       { id: 'home', label: 'स्टूडियो' },
@@ -598,7 +599,7 @@ export const UserShell: React.FC<UserShellProps> = ({
               <>
                 <button
                   type="button"
-                  onClick={onSwitchRole}
+                  onClick={() => { void signOutAll(); onSwitchRole(); }}
                   className="vt-tactile h-9 lg:h-10 px-2.5 lg:px-3.5 rounded-xl text-[11px] lg:text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
                   style={{
                     backgroundColor: 'var(--vt-bg)',
@@ -606,7 +607,7 @@ export const UserShell: React.FC<UserShellProps> = ({
                     color: 'var(--vt-ink)',
                   }}
                 >
-                  <span className="sm:hidden">Role</span>
+                  <span className="sm:hidden">Sign Out</span>
                   <span className="hidden sm:inline">{c.switchRole}</span>
                 </button>
 
@@ -1145,7 +1146,7 @@ export const UserShell: React.FC<UserShellProps> = ({
               <>
                 <button
                   type="button"
-                  onClick={onSwitchRole}
+                  onClick={() => { void signOutAll(); onSwitchRole(); }}
                   className="vt-tactile min-h-[40px] px-4 rounded-xl font-medium cursor-pointer"
                   style={{ border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
                 >

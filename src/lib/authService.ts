@@ -516,6 +516,42 @@ export async function signInWithCredentials(input: {
   });
 
   if (authError || !authData.user) {
+    // Fallback to approved custom accounts in public.user_accounts
+    const { data: legacyAcc } = await supabase
+      .from('user_accounts')
+      .select('id, name, email, phone, role, password_hash, status, site, lang, created_at, approved_at, approved_by')
+      .or(`email.eq.${email},phone.eq.${email}`)
+      .limit(1)
+      .maybeSingle();
+
+    if (legacyAcc) {
+      const candidateHash = await hashPin(input.password);
+      if (candidateHash !== legacyAcc.password_hash) {
+        return { ok: false, error: 'Incorrect password.' };
+      }
+      if (legacyAcc.status === 'pending') {
+        return { ok: false, status: 'pending', error: 'Your account is waiting for admin approval.' };
+      }
+      if (legacyAcc.status === 'rejected') {
+        return { ok: false, status: 'rejected', error: 'Your access request was rejected by the admin.' };
+      }
+      const account: UserAccountRecord = {
+        id: legacyAcc.id,
+        name: legacyAcc.name,
+        email: legacyAcc.email,
+        phone: legacyAcc.phone || '',
+        role: legacyAcc.role,
+        status: legacyAcc.status,
+        site: legacyAcc.site || 'VT Grandeur Luxury Towers',
+        lang: legacyAcc.lang || 'en',
+        created_at: legacyAcc.created_at,
+        approved_at: legacyAcc.approved_at,
+        approved_by: legacyAcc.approved_by,
+      };
+      setActiveUserSession(account);
+      return { ok: true, status: 'approved', account };
+    }
+
     return { ok: false, error: authError?.message || 'Invalid email or password.' };
   }
 

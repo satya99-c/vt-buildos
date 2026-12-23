@@ -676,13 +676,21 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 }
 
 /* Preserve light text inside solid dark status buttons & badges */
+[data-theme="light"] .bg-emerald-500.text-white,
 [data-theme="light"] .bg-emerald-500 .text-white,
+[data-theme="light"] .bg-rose-500.text-white,
 [data-theme="light"] .bg-rose-500 .text-white,
+[data-theme="light"] .bg-blue-600.text-white,
 [data-theme="light"] .bg-blue-600 .text-white,
+[data-theme="light"] .bg-indigo-600.text-white,
 [data-theme="light"] .bg-indigo-600 .text-white,
+.light-theme .bg-emerald-500.text-white,
 .light-theme .bg-emerald-500 .text-white,
+.light-theme .bg-rose-500.text-white,
 .light-theme .bg-rose-500 .text-white,
+.light-theme .bg-blue-600.text-white,
 .light-theme .bg-blue-600 .text-white,
+.light-theme .bg-indigo-600.text-white,
 .light-theme .bg-indigo-600 .text-white {
   color: #ffffff !important;
 }

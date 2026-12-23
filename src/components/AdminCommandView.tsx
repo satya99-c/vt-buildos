@@ -274,7 +274,7 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
             <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-4" style={{ borderColor: 'var(--vt-border)' }}>
               <div>
                 <div className="text-xs uppercase tracking-[0.16em]" style={{ color: 'var(--vt-muted)' }}>
-                  Executive Review · Issue #16
+                  Executive Review
                 </div>
                 <h2 className="vt-display text-2xl font-medium mt-1" style={{ color: 'var(--vt-ink)' }}>
                   Approvals Inbox
@@ -532,6 +532,9 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
           onClick={() => setLightbox(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Verified proof photo"
             className="vt-surface max-w-3xl w-full rounded-3xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >

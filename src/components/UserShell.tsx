@@ -420,10 +420,17 @@ export const UserShell: React.FC<UserShellProps> = ({
   };
 
   const handleRequestStock = () => {
+    const lowest = [...materials].sort(
+      (a, b) => a.closingStock - a.minSafetyLevel - (b.closingStock - b.minSafetyLevel)
+    )[0];
+    const targetName = lowest?.name || 'OPC 53 Cement';
+    const targetStock = lowest?.closingStock ?? 0;
+    const targetUnit = lowest?.unit || 'bags';
+    const requestQty = lowest?.minSafetyLevel ? Math.max(1, lowest.minSafetyLevel) : 50;
     fieldOpsActions.submitApproval({
       kind: 'Material',
-      title: 'Request: 50 bags OPC 53 Cement needed',
-      detail: `Current reserve: ${cementStock} bags on site.`,
+      title: `Request: ${requestQty} ${targetUnit} ${targetName} needed`,
+      detail: `Current reserve: ${targetStock} ${targetUnit} on site.`,
       from: `${role} · Field Studio`,
     });
     notify(c.stockToast);
@@ -433,11 +440,20 @@ export const UserShell: React.FC<UserShellProps> = ({
   const scrollToSection = (id: string) => {
     setActiveNav(id);
     if (id === 'home') {
+      setFieldSection(defaultViewForRole(role));
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    const el = document.getElementById(`vt-section-${id}`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (id === 'crew' || id === 'materials') {
+      setFieldSection(id);
+    } else if (id === 'help') {
+      setShowWhatsApp(true);
+      return;
+    }
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`vt-section-${id}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   };
 
   const totalPayout = workers.reduce((sum, w) => sum + w.toPayToday, 0);

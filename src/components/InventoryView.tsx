@@ -48,17 +48,20 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   const handleAddItem = () => {
     if (!newItemName.trim()) return;
+    const safeStock = Math.max(0, Number.isFinite(Number(newItemStock)) ? Number(newItemStock) : 0);
+    const safeMin = Math.max(0, Number.isFinite(Number(newItemMin)) ? Number(newItemMin) : 0);
+    const safeRate = Math.max(0, Number.isFinite(Number(newItemRate)) ? Number(newItemRate) : 0);
     const item: InventoryItem = {
       id: 'mat-' + Date.now(),
       name: newItemName,
       category: newItemCat,
       unit: newItemUnit,
-      openingStock: Number(newItemStock),
+      openingStock: safeStock,
       purchased: 0,
       issued: 0,
-      closingStock: Number(newItemStock),
-      minSafetyLevel: Number(newItemMin),
-      unitRate: Number(newItemRate),
+      closingStock: safeStock,
+      minSafetyLevel: safeMin,
+      unitRate: safeRate,
       lastUpdated: 'Just now',
     };
     setInventory((prev) => [...prev, item]);

@@ -22,9 +22,9 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({ project:
   // If no project is passed, fall back to the first demo project for full preview capability
   const activeProject = propProject || demoProjects[0];
 
-  const paidAmount = activeProject.spent || 198400000;
-  const remainingAmount = activeProject.contractAmount - paidAmount;
-  const progressPercent = activeProject.progress || 68;
+  const paidAmount = activeProject.spent ?? 0;
+  const remainingAmount = Math.max(0, activeProject.contractAmount - paidAmount);
+  const progressPercent = activeProject.progress ?? 0;
 
   const [activeTab, setActiveTab] = useState<'milestones' | 'photos' | 'financials'>('milestones');
 

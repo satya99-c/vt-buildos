@@ -44,12 +44,13 @@ export const ProcurementView: React.FC<ProcurementViewProps> = ({
   const handleCreatePo = () => {
     if (!supplierName.trim() || !itemName.trim()) return;
 
+    const safeAmount = Math.max(0, Number.isFinite(Number(amount)) ? Number(amount) : 0);
     const newPo: PurchaseOrder = {
       id: 'po-' + Date.now().toString().slice(-4),
       poNumber: `PO-2026-${(purchaseOrders.length + 101).toString()}`,
       supplier: supplierName.trim(),
       item: itemName.trim(),
-      amount: Number(amount) || 0,
+      amount: safeAmount,
       status: poStatus,
       date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
     };
@@ -162,7 +163,7 @@ export const ProcurementView: React.FC<ProcurementViewProps> = ({
                     <td className="p-4 font-mono text-cyan-400 font-bold">{po.poNumber}</td>
                     <td className="p-4 text-slate-200">{po.supplier}</td>
                     <td className="p-4 text-slate-300">{po.item}</td>
-                    <td className="p-4 text-right font-mono text-white">₹{po.amount.toLocaleString()}</td>
+                    <td className="p-4 text-right font-mono text-white">₹{(po.amount ?? (po as any).totalAmount ?? 0).toLocaleString()}</td>
                     <td className="p-4 text-center">
                       <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
                         {po.status}

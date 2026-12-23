@@ -5,7 +5,7 @@ import { fieldOpsActions } from '../lib/fieldOpsStore';
 
 // Uses optional env var VITE_ADMIN_WHATSAPP (digits only with country code), defaults to VT Developers admin WhatsApp
 const ADMIN_WHATSAPP_NUMBER = (
-  import.meta.env.VITE_ADMIN_WHATSAPP || '919848055442'
+  import.meta.env.VITE_ADMIN_WHATSAPP || '917550372193'
 ).replace(/[^0-9]/g, '');
 
 interface BookDemoModalProps {

@@ -202,7 +202,7 @@ export const WhatsAppFlexibleDrawer: React.FC<WhatsAppFlexibleDrawerProps> = ({
     onNotify?.('WhatsApp: Location check-in logged');
   };
 
-  const waDeepLink = `https://wa.me/?text=${encodeURIComponent(`Hi VT BuildOS · ${ops.siteName}`)}`;
+  const waDeepLink = `https://wa.me/917550372193?text=${encodeURIComponent(`Hi VT BuildOS · ${ops.siteName}`)}`;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end" onClick={onClose}>

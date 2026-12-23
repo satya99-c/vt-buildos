@@ -66,7 +66,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, [isOpenMobile, onCloseMobile]);
   const roles: UserRole[] = [
     'Owner',
-    'Administrator',
     'Finance Manager',
     'Project Manager',
     'Site Engineer',

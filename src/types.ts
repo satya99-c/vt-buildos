@@ -9,15 +9,14 @@ export interface Organization {
   activeProjectsCount: number;
 }
 
-export type UserRole = 
-  | 'Owner' 
-  | 'Administrator' 
-  | 'Finance Manager' 
-  | 'Project Manager' 
-  | 'Site Engineer' 
-  | 'Supervisor' 
-  | 'Storekeeper' 
-  | 'Customer' 
+export type UserRole =
+  | 'Owner'
+  | 'Finance Manager'
+  | 'Project Manager'
+  | 'Site Engineer'
+  | 'Supervisor'
+  | 'Storekeeper'
+  | 'Customer'
   | 'Supplier';
 
 export interface UserProfile {

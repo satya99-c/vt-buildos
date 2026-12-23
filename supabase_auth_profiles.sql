@@ -6,7 +6,7 @@
 --   • Zero anonymous access (REVOKE ALL FROM anon).
 --   • New sign-ups always start with status = 'pending' via server-side trigger.
 --   • Users can only view their own profile and cannot self-approve or escalate roles.
---   • Only approved admins (Owner / Administrator / Finance Manager / Project Manager)
+--   • Only approved admins (Owner / Finance Manager / Project Manager)
 --     can list all requests, approve/reject users, or assign approved_role.
 
 CREATE SCHEMA IF NOT EXISTS private;
@@ -19,7 +19,6 @@ CREATE TABLE IF NOT EXISTS public.user_profiles (
   phone text NOT NULL DEFAULT '',
   requested_role text NOT NULL DEFAULT 'Supervisor' CHECK (requested_role IN (
     'Owner',
-    'Administrator',
     'Finance Manager',
     'Project Manager',
     'Site Engineer',
@@ -30,7 +29,6 @@ CREATE TABLE IF NOT EXISTS public.user_profiles (
   )),
   approved_role text CHECK (approved_role IS NULL OR approved_role IN (
     'Owner',
-    'Administrator',
     'Finance Manager',
     'Project Manager',
     'Site Engineer',
@@ -63,14 +61,14 @@ AS $$
     FROM public.user_profiles p
     WHERE p.user_id = target_user_id
       AND p.status = 'approved'
-      AND p.approved_role IN ('Owner', 'Administrator', 'Finance Manager', 'Project Manager')
+      AND p.approved_role IN ('Owner', 'Finance Manager', 'Project Manager')
   )
   OR EXISTS (
     SELECT 1
     FROM public.organization_members m
     WHERE m.user_id = target_user_id
       AND m.active = true
-      AND m.role IN ('Owner', 'Administrator', 'Finance Manager', 'Project Manager')
+      AND m.role IN ('Owner', 'Finance Manager', 'Project Manager')
   );
 $$;
 
@@ -87,7 +85,7 @@ DECLARE
   req_lang text := COALESCE(meta ->> 'lang', 'en');
 BEGIN
   IF req_role NOT IN (
-    'Owner', 'Administrator', 'Finance Manager', 'Project Manager',
+    'Owner', 'Finance Manager', 'Project Manager',
     'Site Engineer', 'Supervisor', 'Storekeeper', 'Customer', 'Supplier'
   ) THEN
     req_role := 'Supervisor';

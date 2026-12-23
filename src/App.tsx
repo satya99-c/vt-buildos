@@ -317,7 +317,7 @@ export const App: React.FC = () => {
 
   const currentUser: UserProfile = {
     id: 'usr-1',
-    name: 'VT Administrator',
+    name: 'VT Owner',
     email: 'admin@vtdevelopers.in',
     role: currentRole,
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',

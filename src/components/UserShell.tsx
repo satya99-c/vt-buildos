@@ -278,6 +278,10 @@ export const UserShell: React.FC<UserShellProps> = ({
   const [showSafetyModal, setShowSafetyModal] = useState(false);
   const [showCaptureModal, setShowCaptureModal] = useState(false);
   const [showWhatsApp, setShowWhatsApp] = useState(false);
+  const openWhatsApp = () => {
+    const msg = encodeURIComponent(`Hi VT BuildOS (${role} · ${ops.siteName})`);
+    window.open(`https://wa.me/15551802984?text=${msg}`, '_blank', 'noopener,noreferrer');
+  };
   const [fieldSection, setFieldSection] = useState<'overview' | 'crew' | 'materials' | 'deliveries' | 'tasks'>(() =>
     defaultViewForRole(role)
   );
@@ -449,7 +453,7 @@ export const UserShell: React.FC<UserShellProps> = ({
     if (id === 'crew' || id === 'materials') {
       setFieldSection(id);
     } else if (id === 'help') {
-      setShowWhatsApp(true);
+      openWhatsApp();
       return;
     }
     requestAnimationFrame(() => {
@@ -584,7 +588,7 @@ export const UserShell: React.FC<UserShellProps> = ({
 
             <button
               type="button"
-              onClick={() => setShowWhatsApp(true)}
+              onClick={openWhatsApp}
               className="vt-tactile h-9 lg:h-10 px-2.5 lg:px-3.5 rounded-xl text-[11px] lg:text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
               style={{
                 backgroundColor: 'var(--vt-bg)',
@@ -1131,7 +1135,7 @@ export const UserShell: React.FC<UserShellProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setShowWhatsApp(true)}
+              onClick={openWhatsApp}
               className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap"
               style={{
                 backgroundColor: 'var(--vt-bg)',

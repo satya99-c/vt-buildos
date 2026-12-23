@@ -61,6 +61,90 @@ function applyCors(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-VT-Admin-Key');
 }
 
+async function querySupabase(path: string): Promise<any[] | null> {
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+  const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+  if (!supabaseUrl || !supabaseKey) return null;
+  try {
+    const resp = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+      headers: {
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`,
+      },
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    return Array.isArray(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+function formatInr(n: number): string {
+  return '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+}
+
+async function buildStockReply(): Promise<string> {
+  const rows = await querySupabase('materials?select=name,closing_stock,unit,min_safety_level&order=name.asc&limit=10');
+  if (!rows || rows.length === 0) {
+    return 'Stock update: No material records found in Supabase yet.';
+  }
+  const lines = rows.map((m) => {
+    const qty = Number(m.closing_stock || 0);
+    const min = Number(m.min_safety_level || 0);
+    const flag = min > 0 && qty <= min ? ' (LOW)' : '';
+    return `• ${m.name}: ${qty} ${m.unit || ''}${flag}`;
+  });
+  return `VT BuildOS · Live Stock\n${lines.join('\n')}`;
+}
+
+async function buildPaymentReply(): Promise<string> {
+  const [pos, journals] = await Promise.all([
+    querySupabase('purchase_orders?select=po_number,vendor,total_amount,status&order=created_at.desc&limit=5'),
+    querySupabase('journal_entries?select=description,debit,credit,entry_date&order=created_at.desc&limit=5'),
+  ]);
+  const parts: string[] = ['VT BuildOS · Live Payments'];
+  if (pos && pos.length > 0) {
+    const totalPo = pos.reduce((s, p) => s + Number(p.total_amount || 0), 0);
+    parts.push(`\nRecent POs (${formatInr(totalPo)}):`);
+    pos.forEach((p) => {
+      parts.push(`• ${p.po_number || 'PO'} · ${p.vendor || 'Vendor'}: ${formatInr(p.total_amount)} (${p.status || 'Open'})`);
+    });
+  }
+  if (journals && journals.length > 0) {
+    const totalDebit = journals.reduce((s, j) => s + Number(j.debit || 0), 0);
+    const totalCredit = journals.reduce((s, j) => s + Number(j.credit || 0), 0);
+    parts.push(`\nRecent Ledger (Dr ${formatInr(totalDebit)} / Cr ${formatInr(totalCredit)}):`);
+    journals.forEach((j) => {
+      const amt = Number(j.debit || 0) || Number(j.credit || 0);
+      parts.push(`• ${j.description || 'Entry'}: ${formatInr(amt)}`);
+    });
+  }
+  if ((!pos || pos.length === 0) && (!journals || journals.length === 0)) {
+    parts.push('No payment or ledger records found in Supabase yet.');
+  }
+  return parts.join('\n');
+}
+
+async function buildStatusReply(): Promise<string> {
+  const [projects, workers] = await Promise.all([
+    querySupabase('projects?select=name,progress,budget,spent,status&order=created_at.desc&limit=3'),
+    querySupabase('workers?select=status'),
+  ]);
+  const parts: string[] = ['VT BuildOS · Live Site Brief'];
+  if (projects && projects.length > 0) {
+    projects.forEach((p) => {
+      parts.push(`• ${p.name}: ${p.progress || 0}% (${p.status || 'Active'}) · Spent ${formatInr(p.spent)} / ${formatInr(p.budget)}`);
+    });
+  }
+  if (workers && workers.length > 0) {
+    const present = workers.filter((w) => w.status && w.status !== 'A').length;
+    parts.push(`• Crew on site: ${present}/${workers.length}`);
+  }
+  parts.push('\nOpen dashboard:\nhttps://vt-buildos.vercel.app/?mode=command');
+  return parts.join('\n');
+}
+
 function replyButtons(to: string, bodyText: string, buttons: Array<{ id: string; title: string }>) {
   return {
     messaging_product: 'whatsapp',
@@ -362,13 +446,43 @@ export default async function handler(req: any, res: any) {
             { id: 'menu_status', title: 'Site Status' },
           ]
         );
-      } else if (interactiveId === 'menu_stock' || interactiveId === 'confirm_voice_stock' || lower.includes('cement') || lower.includes('stock')) {
+      } else if (
+        interactiveId === 'menu_stock' ||
+        interactiveId === 'confirm_voice_stock' ||
+        lower.includes('cement') ||
+        lower.includes('steel') ||
+        lower.includes('sand') ||
+        lower.includes('brick') ||
+        lower.includes('stock') ||
+        lower.includes('inventory') ||
+        lower.includes('material')
+      ) {
+        const stockText = await buildStockReply();
         replyPayload = replyButtons(
           fromNumber,
-          'Material Stock: send a truck/bill photo or tap below:',
+          stockText,
           [
-            { id: 'stock_plus_10_cement', title: '+10 Cement' },
-            { id: 'stock_used_10_cement', title: '-10 Cement' },
+            { id: 'menu_payment', title: 'Payments' },
+            { id: 'menu_status', title: 'Site Status' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]
+        );
+      } else if (
+        interactiveId === 'menu_payment' ||
+        lower.includes('payment') ||
+        lower.includes('pay') ||
+        lower.includes('money') ||
+        lower.includes('ledger') ||
+        lower.includes('balance') ||
+        lower.includes('po')
+      ) {
+        const paymentText = await buildPaymentReply();
+        replyPayload = replyButtons(
+          fromNumber,
+          paymentText,
+          [
+            { id: 'menu_stock', title: 'Stock Check' },
+            { id: 'menu_status', title: 'Site Status' },
             { id: 'open_menu', title: 'Main Menu' },
           ]
         );
@@ -383,12 +497,13 @@ export default async function handler(req: any, res: any) {
             body: 'Priority safety alert routed to the Owner Command Inbox. Send a quick photo if safe to do so.',
           },
         };
-      } else if (interactiveId === 'menu_status' || lower.includes('status')) {
+      } else if (interactiveId === 'menu_status' || lower.includes('status') || lower.includes('summary') || lower.includes('brief')) {
+        const statusText = await buildStatusReply();
         replyPayload = replyButtons(
           fromNumber,
-          'Open your live site summary anytime:\nhttps://vt-buildos.vercel.app/?mode=command',
+          statusText,
           [
-            { id: 'menu_attendance', title: 'Crew Roll' },
+            { id: 'menu_payment', title: 'Payments' },
             { id: 'menu_stock', title: 'Stock Check' },
             { id: 'open_menu', title: 'Full Menu' },
           ]

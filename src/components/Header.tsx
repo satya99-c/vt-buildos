@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Organization, UserProfile, Project } from '../types';
 import { getSupabaseCredentials } from '../lib/supabase';
+import { useFieldOps } from '../lib/fieldOpsStore';
 
 interface HeaderProps {
   currentOrg: Organization;
@@ -51,6 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const { url, key } = getSupabaseCredentials();
   const isConnected = Boolean(url && key);
+  const ops = useFieldOps();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -95,14 +97,10 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'whatsapp-sync', label: 'WhatsApp Autonomous Sync', category: 'Integration', icon: MessageSquare, desc: 'Bidirectional phone updates & AI query bot' },
   ];
 
-  const searchableMaterials = [
-    { id: 'inventory', label: 'UltraTech PPC Cement', category: 'Material', icon: Boxes, desc: '120 bags remaining on site' },
-    { id: 'inventory', label: 'Tata Tiscon Fe 550D Steel', category: 'Material', icon: Boxes, desc: '14.5 MT current stock' },
-    { id: 'inventory', label: 'Zone-II River Sand', category: 'Material', icon: Boxes, desc: '22 Brass available' },
-  ];
+  const q = searchQuery.trim().toLowerCase();
 
   const filteredProjects = projects
-    .filter((p) => p.name.toLowerCase().includes(searchQuery.toLowerCase()) || p.location.toLowerCase().includes(searchQuery.toLowerCase()))
+    .filter((p) => !q || p.name.toLowerCase().includes(q) || p.location.toLowerCase().includes(q))
     .map((p) => ({
       id: 'projects',
       label: p.name,
@@ -112,14 +110,96 @@ export const Header: React.FC<HeaderProps> = ({
     }));
 
   const filteredModules = searchableModules.filter(
-    (m) => m.label.toLowerCase().includes(searchQuery.toLowerCase()) || m.desc.toLowerCase().includes(searchQuery.toLowerCase())
+    (m) => !q || m.label.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q)
   );
 
-  const filteredMaterials = searchableMaterials.filter(
-    (m) => m.label.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredMaterials = ops.materials
+    .filter((m) => !q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q))
+    .slice(0, q ? 8 : 3)
+    .map((m) => ({
+      id: 'inventory',
+      label: m.name,
+      category: m.closingStock <= m.minSafetyLevel ? 'Low Stock' : 'Material',
+      icon: Boxes,
+      desc: `${m.closingStock} ${m.unit} in stock · Min ${m.minSafetyLevel}`,
+    }));
 
-  const allResults = [...filteredProjects, ...filteredModules, ...filteredMaterials];
+  const filteredWorkers = q
+    ? ops.workers
+        .filter(
+          (w) =>
+            w.name.toLowerCase().includes(q) ||
+            w.role.toLowerCase().includes(q) ||
+            w.category.toLowerCase().includes(q)
+        )
+        .slice(0, 5)
+        .map((w) => ({
+          id: 'workforce',
+          label: w.name,
+          category: 'Worker',
+          icon: Users2,
+          desc: `${w.role} · ₹${w.dailyWage}/day · Status: ${w.status}`,
+        }))
+    : [];
+
+  const filteredPOs = q
+    ? ops.purchaseOrders
+        .filter(
+          (po) =>
+            po.supplier.toLowerCase().includes(q) ||
+            (po.poNumber || po.id).toLowerCase().includes(q) ||
+            (po.item || '').toLowerCase().includes(q)
+        )
+        .slice(0, 5)
+        .map((po) => ({
+          id: 'procurement',
+          label: `${po.poNumber || po.id} · ${po.supplier}`,
+          category: 'PO',
+          icon: ReceiptIndianRupee,
+          desc: `${po.item || po.category || 'Order'} · ₹${(po.totalAmount ?? po.amount ?? 0).toLocaleString('en-IN')} · ${po.status}`,
+        }))
+    : [];
+
+  const filteredProposals = q
+    ? ops.boqProposals
+        .filter(
+          (b) =>
+            b.projectName.toLowerCase().includes(q) ||
+            b.clientName.toLowerCase().includes(q) ||
+            b.refCode.toLowerCase().includes(q)
+        )
+        .slice(0, 5)
+        .map((b) => ({
+          id: 'boq',
+          label: `${b.refCode} · ${b.projectName}`,
+          category: 'BOQ Quote',
+          icon: Calculator,
+          desc: `${b.clientName} · ${b.totalBuiltUpArea.toLocaleString('en-IN')} sq.ft · ₹${b.grandTotal.toLocaleString('en-IN')}`,
+        }))
+    : [];
+
+  const filteredHazards = q
+    ? ops.hazards
+        .filter((h) => h.label.toLowerCase().includes(q) || h.note.toLowerCase().includes(q))
+        .slice(0, 4)
+        .map((h) => ({
+          id: 'quality',
+          label: h.label,
+          category: `Safety · ${h.status}`,
+          icon: ShieldAlert,
+          desc: `${h.site} · ${h.note}`,
+        }))
+    : [];
+
+  const allResults = [
+    ...filteredProjects,
+    ...filteredPOs,
+    ...filteredProposals,
+    ...filteredWorkers,
+    ...filteredMaterials,
+    ...filteredHazards,
+    ...filteredModules,
+  ];
 
   const handleSelectResult = (tabId: string) => {
     setIsOpen(false);

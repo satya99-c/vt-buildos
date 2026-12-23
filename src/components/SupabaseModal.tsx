@@ -223,7 +223,7 @@ CREATE POLICY "Allow public read/write materials" ON public.materials FOR ALL US
             </button>
           </div>
           <p className="text-slate-400">
-            Open your <strong>Supabase Dashboard $\rightarrow$ SQL Editor</strong>, paste this schema, and click <strong>Run</strong>. A complete script is also saved locally as <code className="text-cyan-300">supabase_schema.sql</code>.
+            Open your <strong>Supabase Dashboard → SQL Editor</strong> and run in order: <code className="text-cyan-300">supabase_schema.sql</code>, <code className="text-cyan-300">supabase_rls_hardening.sql</code>, then <code className="text-cyan-300">supabase_payments_and_whatsapp.sql</code>.
           </p>
         </div>
 
@@ -241,7 +241,7 @@ CREATE POLICY "Allow public read/write materials" ON public.materials FOR ALL US
               className="w-full bg-[#0A1124] border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-cyan-500"
             />
             <span className="text-[10px] text-slate-500 mt-1 block">
-              Found in: Supabase Dashboard $\rightarrow$ Project Settings $\rightarrow$ API $\rightarrow$ Project URL
+              Found in: Supabase Dashboard → Project Settings → API → Project URL
             </span>
           </div>
 
@@ -257,7 +257,7 @@ CREATE POLICY "Allow public read/write materials" ON public.materials FOR ALL US
               className="w-full bg-[#0A1124] border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-cyan-500"
             />
             <span className="text-[10px] text-slate-500 mt-1 block">
-              Found in: Supabase Dashboard $\rightarrow$ Project Settings $\rightarrow$ API $\rightarrow$ Project API keys (anon public)
+              Found in: Supabase Dashboard → Project Settings → API → Project API keys (anon public)
             </span>
           </div>
         </div>

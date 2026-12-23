@@ -56,8 +56,16 @@ export function enqueueMutation(endpoint: string, payload: Record<string, unknow
   return item;
 }
 
+export function getQueuedItems(): QueuedMutation[] {
+  return readQueue();
+}
+
 export function getQueuedCount(): number {
   return readQueue().length;
+}
+
+export function clearOfflineQueue(): void {
+  writeQueue([]);
 }
 
 let isFlushing = false;
@@ -119,7 +127,20 @@ export function registerPwaLifecycle(): void {
 
   if ('serviceWorker' in navigator && (import.meta as any).env?.PROD) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then((registration) => {
+          registration.addEventListener('updatefound', () => {
+            const installing = registration.installing;
+            if (!installing) return;
+            installing.addEventListener('statechange', () => {
+              if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+                window.dispatchEvent(new CustomEvent('vt:sw-update'));
+              }
+            });
+          });
+        })
+        .catch(() => undefined);
     });
   }
 }

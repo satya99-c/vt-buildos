@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Boxes,
+  MessageSquare,
   Plus,
   X,
 } from 'lucide-react';
@@ -116,13 +117,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
         <div className="p-5 rounded-3xl bg-[#0E1424] border border-white/5">
           <div className="text-xs text-slate-400 font-medium">Safety Stock Threshold Alerts</div>
-          <div className="text-2xl font-bold text-slate-200 mt-1 font-mono-numbers">{lowStockCount} Items</div>
+          <div className="text-2xl font-bold text-slate-200 mt-1 font-mono-numbers">
+            {lowStockCount} {lowStockCount === 1 ? 'Item' : 'Items'}
+          </div>
           <div className="text-[11px] text-slate-500 mt-1">Awaiting re-order quantity</div>
         </div>
 
         <div className="p-5 rounded-3xl bg-[#0E1424] border border-white/5">
           <div className="text-xs text-slate-400 font-medium">Total Materials Registered</div>
-          <div className="text-2xl font-bold text-cyan-400 mt-1 font-mono-numbers">{inventory.length} Items</div>
+          <div className="text-2xl font-bold text-cyan-400 mt-1 font-mono-numbers">
+            {inventory.length} {inventory.length === 1 ? 'Item' : 'Items'}
+          </div>
           <div className="text-[11px] text-slate-500 mt-1">Ready for site dispatch</div>
         </div>
       </div>
@@ -187,15 +192,36 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       </div>
                     </td>
                     <td className="p-4 text-center">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-[10px] border ${
-                          isLow
-                            ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 font-bold'
-                            : 'bg-slate-800/80 text-slate-300 border-white/5'
-                        }`}
-                      >
-                        {isLow ? `LOW · Min ${item.minSafetyLevel}` : `Threshold: ${item.minSafetyLevel}`}
-                      </span>
+                      <div className="inline-flex flex-wrap items-center justify-center gap-1.5">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[10px] border whitespace-nowrap ${
+                            isLow
+                              ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 font-bold'
+                              : 'text-slate-300 border-white/10'
+                          }`}
+                          style={
+                            !isLow
+                              ? { backgroundColor: 'var(--vt-surface-soft)', color: 'var(--vt-muted)', borderColor: 'var(--vt-border)' }
+                              : undefined
+                          }
+                        >
+                          {isLow ? `LOW · Min ${item.minSafetyLevel}` : `Min ${item.minSafetyLevel}`}
+                        </span>
+                        {isLow && (
+                          <a
+                            href={`https://wa.me/?text=${encodeURIComponent(
+                              `VT BuildOS Purchase Request\nSite: ${ops.siteName}\nMaterial: ${item.name}\nCurrent Stock: ${item.closingStock} ${item.unit} (Min: ${item.minSafetyLevel})\nSuggested Order: ${Math.max(10, item.minSafetyLevel * 2 - item.closingStock)} ${item.unit}\nPlease share rate & delivery ETA.`
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Draft supplier PO on WhatsApp"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold transition whitespace-nowrap"
+                          >
+                            <MessageSquare className="w-3 h-3" />
+                            <span>WA PO</span>
+                          </a>
+                        )}
+                      </div>
                     </td>
                   </tr>
                   );

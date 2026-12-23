@@ -427,46 +427,42 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {!privateGateActive && (
-            <>
-              {/* Sign In Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginRole('Supervisor');
-                  setLoginMode('signin');
-                  setShowLoginModal(true);
-                }}
-                aria-label="Sign In"
-                className="vt-tactile inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl text-[11px] font-semibold cursor-pointer whitespace-nowrap"
-                style={{
-                  backgroundColor: 'var(--vt-accent)',
-                  color: 'var(--vt-accent-ink)',
-                }}
-              >
-                <LogIn className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">Sign In</span>
-              </button>
+          {/* Sign In Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setLoginRole('Supervisor');
+              setLoginMode('signin');
+              setShowLoginModal(true);
+            }}
+            aria-label="Sign In"
+            className="vt-tactile inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+            style={{
+              backgroundColor: 'var(--vt-accent)',
+              color: 'var(--vt-accent-ink)',
+            }}
+          >
+            <LogIn className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">Sign In</span>
+          </button>
 
-              {/* Book a Demo Button (compact icon on phone, labeled pill on desktop) */}
-              <button
-                type="button"
-                onClick={() => setShowDemoModal(true)}
-                aria-label={lang === 'te' ? 'డెమో బుక్ చేయండి' : lang === 'hi' ? 'डेमो बुक करें' : 'Book a Demo'}
-                className="vt-tactile inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl text-[11px] font-semibold cursor-pointer border whitespace-nowrap"
-                style={{
-                  backgroundColor: 'var(--vt-surface)',
-                  borderColor: 'var(--vt-border-strong)',
-                  color: 'var(--vt-ink)',
-                }}
-              >
-                <CalendarCheck className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--vt-brass)' }} />
-                <span className="hidden sm:inline">
-                  {lang === 'te' ? 'డెమో బుక్ చేయండి' : lang === 'hi' ? 'डेमो बुक करें' : 'Book a Demo'}
-                </span>
-              </button>
-            </>
-          )}
+          {/* Book a Demo Button (compact icon on phone, labeled pill on desktop) */}
+          <button
+            type="button"
+            onClick={() => setShowDemoModal(true)}
+            aria-label={lang === 'te' ? 'డెమో బుక్ చేయండి' : lang === 'hi' ? 'डेमो बुक करें' : 'Book a Demo'}
+            className="vt-tactile inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl text-[11px] font-semibold cursor-pointer border whitespace-nowrap"
+            style={{
+              backgroundColor: 'var(--vt-surface)',
+              borderColor: 'var(--vt-border-strong)',
+              color: 'var(--vt-ink)',
+            }}
+          >
+            <CalendarCheck className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--vt-brass)' }} />
+            <span className="hidden sm:inline">
+              {lang === 'te' ? 'డెమో బుక్ చేయండి' : lang === 'hi' ? 'डेमो बुक करें' : 'Book a Demo'}
+            </span>
+          </button>
 
           {/* Language Picker */}
           <div
@@ -509,17 +505,108 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
         </div>
       </header>
 
-      {/* Direct inline Login / Sign Up page — no popups, no internal data until approved */}
+      {/* Option A: Public Homepage (hides all internal UI & metrics until signed in AND approved) */}
       {privateGateActive ? (
-        <main className="flex-1 w-full px-4 sm:px-6 py-8 sm:py-12 flex items-center justify-center">
-          <UserLoginModal
-            inline
-            initialRole={loginRole}
-            initialMode={loginMode}
-            lang={lang}
-            siteName={ops.siteName}
-            onSuccess={(role, shell) => onPickRole(role, shell)}
-          />
+        <main className="flex-1 max-w-4xl w-full mx-auto px-5 sm:px-6 pb-12 sm:pb-16 flex flex-col justify-center gap-8 sm:gap-10">
+          <div className="max-w-2xl space-y-4 vt-stagger" style={{ animationDelay: '90ms' }}>
+            <div className="flex items-center gap-2">
+              <Lock className="w-3.5 h-3.5" style={{ color: 'var(--vt-brass)' }} />
+              <span className="vt-eyebrow text-[10px]">
+                {lang === 'te'
+                  ? 'ప్రైవేట్ నిర్మాణ కార్యాలయం'
+                  : lang === 'hi'
+                  ? 'निजी निर्माण कार्यस्थल'
+                  : 'Private Construction Workspace'}
+              </span>
+            </div>
+            <h1
+              className="vt-display text-[2.1rem] sm:text-5xl lg:text-6xl font-normal leading-[1.06] text-balance"
+              style={{ color: 'var(--vt-ink)' }}
+            >
+              {lang === 'te'
+                ? 'మీ నిర్మాణ పనులను సులభంగా నిర్వహించండి.'
+                : lang === 'hi'
+                ? 'अपने निर्माण कार्य को सरलता से संभालें।'
+                : 'A calmer way to run every construction site.'}
+            </h1>
+            <p className="text-sm sm:text-base leading-relaxed max-w-xl" style={{ color: 'var(--vt-muted)' }}>
+              {lang === 'te'
+                ? 'సైట్ కార్యకలాపాలు, చెల్లింపు భద్రత మరియు యజమాని అప్‌డేట్‌లు కేవలం ఆమోదించబడిన సభ్యులకు మాత్రమే అందుబాటులో ఉంటాయి.'
+                : lang === 'hi'
+                ? 'साइट अपडेट, सुरक्षित भुगतान और क्लाइंट पोर्टल केवल स्वीकृत सदस्यों के लिए उपलब्ध हैं।'
+                : 'Voice-first field ops, verified payouts, and client transparency. Sign in with an approved account, or sign up — an admin must approve every new account before access is granted.'}
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginMode('signin');
+                  setShowLoginModal(true);
+                }}
+                className="vt-tactile h-11 px-6 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer inline-flex items-center gap-2"
+                style={{ backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }}
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Sign In</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginMode('request');
+                  setShowLoginModal(true);
+                }}
+                className="vt-tactile h-11 px-5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer border inline-flex items-center gap-2"
+                style={{
+                  backgroundColor: 'var(--vt-surface)',
+                  borderColor: 'var(--vt-border-strong)',
+                  color: 'var(--vt-ink)',
+                }}
+              >
+                <span>Sign Up</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDemoModal(true)}
+                className="vt-tactile h-11 px-5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer border inline-flex items-center gap-2"
+                style={{ borderColor: 'var(--vt-border)', color: 'var(--vt-muted)' }}
+              >
+                <CalendarCheck className="w-4 h-4" style={{ color: 'var(--vt-brass)' }} />
+                <span>{lang === 'te' ? 'డెమో బుక్ చేయండి' : lang === 'hi' ? 'डेमो बुक करें' : 'Book a Demo'}</span>
+              </button>
+            </div>
+            <p className="text-[11px]" style={{ color: 'var(--vt-muted)' }}>
+              Access is invite- and approval-only. New accounts remain <strong>pending</strong> until approved by an administrator.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 vt-stagger" style={{ animationDelay: '180ms' }}>
+            {[
+              {
+                title: 'Field Operations',
+                desc: 'Simple daily updates for site teams in English, తెలుగు & हिन्दी.',
+              },
+              {
+                title: 'Verified Records',
+                desc: 'Photo-backed approvals and controlled vendor workflows.',
+              },
+              {
+                title: 'Client Updates',
+                desc: 'Calm, milestone-based visibility for homeowners once invited.',
+              },
+            ].map((item) => (
+              <div
+                key={item.title}
+                className="vt-surface rounded-2xl p-5 space-y-1.5"
+              >
+                <h2 className="vt-display text-lg font-medium" style={{ color: 'var(--vt-ink)' }}>
+                  {item.title}
+                </h2>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--vt-muted)' }}>
+                  {item.desc}
+                </p>
+              </div>
+            ))}
+          </div>
         </main>
       ) : (
       /* Main Selection Canvas — Asymmetric Live Bento Launcher */

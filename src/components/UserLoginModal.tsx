@@ -24,8 +24,7 @@ interface UserLoginModalProps {
   initialMode?: 'signin' | 'request';
   lang: FieldLang;
   siteName: string;
-  inline?: boolean;
-  onClose?: () => void;
+  onClose: () => void;
   onSuccess: (role: UserRole, shell: 'user' | 'admin') => void;
 }
 
@@ -34,7 +33,6 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
   initialMode = 'signin',
   lang,
   siteName,
-  inline = false,
   onClose,
   onSuccess,
 }) => {
@@ -48,13 +46,12 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err' | 'warn'; text: string } | null>(null);
 
   useEffect(() => {
-    if (inline || !onClose) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [inline, onClose]);
+  }, [onClose]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,9 +101,19 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
     }
   };
 
-  const card = (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      style={{ backgroundColor: 'rgba(0, 0, 0, 0.72)', backdropFilter: 'blur(8px)' }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="vt-user-login-title"
+      onClick={onClose}
+    >
       <div
-        className="w-full max-w-md rounded-3xl p-6 sm:p-7 space-y-5 border shadow-2xl vt-surface"
+        className="w-full max-w-md rounded-3xl p-6 space-y-5 border shadow-2xl"
         style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -129,17 +136,15 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
                 : 'Creates your account · Admin approval is required before your first login.'}
             </p>
           </div>
-          {!inline && onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="vt-tactile w-8 h-8 rounded-full flex items-center justify-center cursor-pointer border"
-              style={{ borderColor: 'var(--vt-border)', color: 'var(--vt-muted)' }}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="vt-tactile w-8 h-8 rounded-full flex items-center justify-center cursor-pointer border"
+            style={{ borderColor: 'var(--vt-border)', color: 'var(--vt-muted)' }}
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Mode Toggle */}
@@ -305,21 +310,6 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
           </button>
         </form>
       </div>
-  );
-
-  if (inline) return card;
-  if (typeof document === 'undefined') return null;
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-      style={{ backgroundColor: 'rgba(0, 0, 0, 0.72)', backdropFilter: 'blur(8px)' }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="vt-user-login-title"
-      onClick={onClose}
-    >
-      {card}
     </div>,
     document.body
   );

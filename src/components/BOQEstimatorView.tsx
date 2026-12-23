@@ -753,7 +753,19 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
               </div>
 
               <div className="md:col-span-3 space-y-1.5">
-                <span className="text-slate-400 font-medium block">Floor Config (G+N)</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400 font-medium">Floor Config</span>
+                  <span
+                    className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full"
+                    style={
+                      floorsAboveGround > 3
+                        ? { backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }
+                        : { color: 'var(--vt-muted)' }
+                    }
+                  >
+                    {hasStilt ? `Stilt + G+${floorsAboveGround}` : `G+${floorsAboveGround}`} ({activeFloors} flr)
+                  </span>
+                </div>
                 <div className="grid grid-cols-5 gap-1">
                   {[0, 1, 2, 3].map((n) => (
                     <button
@@ -769,26 +781,44 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
                       G+{n}
                     </button>
                   ))}
-                  <input
-                    type="number"
-                    min={0}
-                    max={20}
-                    step={1}
-                    value={floorsAboveGround}
-                    aria-label="Custom upper floors above ground"
-                    title="Custom floors above ground (0–20)"
-                    onChange={(e) =>
-                      setFloorsAboveGround(
-                        e.target.value === '' ? 0 : Math.min(20, Math.max(0, Math.floor(Number(e.target.value))))
-                      )
-                    }
-                    className={`w-full rounded-xl border text-center text-[11px] font-mono font-bold focus:outline-none ${
+                  <button
+                    type="button"
+                    onClick={() => setFloorsAboveGround((prev) => (prev <= 3 ? 4 : prev))}
+                    className={`py-2 rounded-xl border text-[10px] font-bold transition cursor-pointer ${
                       floorsAboveGround > 3
                         ? 'bg-cyan-400 text-slate-950 border-cyan-400'
-                        : 'bg-[#0E1424] text-white border-white/15 focus:border-cyan-400'
+                        : 'bg-[#0E1424] text-slate-300 border-white/10 hover:border-cyan-400/40'
                     }`}
-                  />
+                  >
+                    {floorsAboveGround > 3 ? `G+${floorsAboveGround}` : 'Custom'}
+                  </button>
                 </div>
+                {floorsAboveGround > 3 && (
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[10px] text-slate-400">Custom G+ floors:</span>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label="Decrease custom floors"
+                        onClick={() => setFloorsAboveGround((prev) => Math.max(0, prev - 1))}
+                        className="w-7 h-7 rounded-lg bg-[#0E1424] border border-white/15 text-slate-200 font-mono font-bold cursor-pointer"
+                      >
+                        −
+                      </button>
+                      <span className="min-w-[44px] text-center text-xs font-mono font-bold text-white">
+                        G+{floorsAboveGround}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Increase custom floors"
+                        onClick={() => setFloorsAboveGround((prev) => Math.min(20, prev + 1))}
+                        className="w-7 h-7 rounded-lg bg-[#0E1424] border border-white/15 text-slate-200 font-mono font-bold cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="md:col-span-2">

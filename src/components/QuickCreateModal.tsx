@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Building,
-  UserPlus,
   Receipt,
   Calculator,
   ShoppingCart,
@@ -22,7 +22,16 @@ export const QuickCreateModal: React.FC<QuickCreateModalProps> = ({
   onClose,
   onSelectAction,
 }) => {
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const actions = [
     { id: 'projects', label: 'Create New Construction Project', desc: 'Initialize WBS, client contract, site location and budget', icon: Building, color: 'text-cyan-400' },
@@ -34,15 +43,24 @@ export const QuickCreateModal: React.FC<QuickCreateModalProps> = ({
     { id: 'siteops', label: 'Log Daily Site Progress via Voice AI', desc: 'Convert speech note to structured site activities', icon: HardHat, color: 'text-yellow-400' },
   ];
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-xl p-6 space-y-4 shadow-2xl">
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="quick-create-title"
+      onClick={onClose}
+      className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-[#090D16] border border-white/10 rounded-3xl w-full max-w-xl p-6 space-y-4 shadow-2xl"
+      >
         <div className="flex justify-between items-center border-b border-white/5 pb-3">
           <div>
-            <h3 className="text-base font-bold text-white tracking-wide">Quick Action Center</h3>
+            <h3 id="quick-create-title" className="text-base font-bold text-white tracking-wide">Quick Action Center</h3>
             <p className="text-xs text-slate-400">Instantly initiate any construction operational workflow</p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-full bg-slate-900 border border-white/10 text-slate-400 hover:text-white transition">
+          <button onClick={onClose} aria-label="Close Quick Action Center" className="p-1.5 rounded-full bg-slate-900 border border-white/10 text-slate-400 hover:text-white transition cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -79,6 +97,7 @@ export const QuickCreateModal: React.FC<QuickCreateModalProps> = ({
           Tip: You can also press <kbd className="bg-slate-900 border border-white/10 text-slate-300 px-2 py-0.5 rounded-md font-mono">⌘K</kbd> anywhere to search or execute workflows.
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

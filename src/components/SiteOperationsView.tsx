@@ -197,7 +197,7 @@ export const SiteOperationsView: React.FC = () => {
                 <span>REC 00:{recordingSeconds < 10 ? '0' + recordingSeconds : recordingSeconds}</span>
               </span>
             )}
-            <span className="text-[10px] bg-[#090D16] text-cyan-300 border border-cyan-400/30 px-3 py-1 rounded-full font-mono">
+            <span className="text-[10px] bg-[#090D16] text-cyan-300 border border-cyan-400/30 px-3 py-1 rounded-full font-mono whitespace-nowrap shrink-0">
               Web Speech API Enabled
             </span>
           </div>

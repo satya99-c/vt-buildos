@@ -75,7 +75,7 @@ export const HomeownerPortalAtelier: React.FC<HomeownerPortalAtelierProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-2 w-full sm:w-auto">
             <div className="inline-flex rounded-xl p-1 text-xs font-medium" style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)' }}>
               {(['en', 'te', 'hi'] as FieldLang[]).map((code) => (
                 <button
@@ -101,7 +101,7 @@ export const HomeownerPortalAtelier: React.FC<HomeownerPortalAtelierProps> = ({
             <button
               type="button"
               onClick={() => void handleShareLink()}
-              className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer"
+              className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
               style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
             >
               {copiedLink ? 'Link Copied' : 'Share Link'}
@@ -109,7 +109,7 @@ export const HomeownerPortalAtelier: React.FC<HomeownerPortalAtelierProps> = ({
             <button
               type="button"
               onClick={onSwitchRole}
-              className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer"
+              className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
               style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
             >
               Switch Role

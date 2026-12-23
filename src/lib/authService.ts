@@ -197,6 +197,8 @@ export function disableOwnerPin(): void {
 }
 
 export function lockOwnerSession(): void {
+  const cfg = readLockConfig();
+  if (!cfg.enabled) return;
   writePinUnlocked(false);
   notify();
 }

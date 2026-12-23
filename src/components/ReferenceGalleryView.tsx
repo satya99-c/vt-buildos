@@ -75,7 +75,7 @@ export const ReferenceGalleryView: React.FC = () => {
             <div>
               <h1 className="text-xl font-extrabold text-white">Reference Blueprints & Source Implementations</h1>
               <p className="text-xs text-slate-400">
-                All 8 reference screenshots provided in your ZIP archive, unified into VT BuildOS's clean dark theme
+                All 8 architectural ERP reference blueprints mapped into VT BuildOS.
               </p>
             </div>
           </div>

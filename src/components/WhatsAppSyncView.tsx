@@ -242,10 +242,10 @@ export const WhatsAppSyncView: React.FC<WhatsAppSyncViewProps> = ({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[#0E1424] border border-white/5 self-start md:self-auto text-xs">
+        <div className="w-full md:w-auto overflow-x-auto no-scrollbar flex flex-nowrap items-center gap-1.5 p-1 rounded-2xl bg-[#0E1424] border border-white/5 self-start md:self-auto text-xs">
           <button
             onClick={() => setActiveTab('live-api')}
-            className={`px-4 py-2 rounded-xl font-semibold transition cursor-pointer flex items-center gap-2 ${
+            className={`px-3.5 py-2 rounded-xl font-semibold transition cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
               activeTab === 'live-api'
                 ? 'bg-[#141C30] text-emerald-300 border border-emerald-500/40 shadow-sm'
                 : 'text-slate-400 hover:text-white'
@@ -257,7 +257,7 @@ export const WhatsAppSyncView: React.FC<WhatsAppSyncViewProps> = ({
 
           <button
             onClick={() => setActiveTab('simulator')}
-            className={`px-4 py-2 rounded-xl font-semibold transition cursor-pointer flex items-center gap-2 ${
+            className={`px-3.5 py-2 rounded-xl font-semibold transition cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
               activeTab === 'simulator'
                 ? 'bg-[#141C30] text-cyan-300 border border-cyan-500/40'
                 : 'text-slate-400 hover:text-white'
@@ -269,7 +269,7 @@ export const WhatsAppSyncView: React.FC<WhatsAppSyncViewProps> = ({
 
           <button
             onClick={() => setActiveTab('setup-guide')}
-            className={`px-4 py-2 rounded-xl font-semibold transition cursor-pointer flex items-center gap-2 ${
+            className={`px-3.5 py-2 rounded-xl font-semibold transition cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
               activeTab === 'setup-guide'
                 ? 'bg-[#141C30] text-purple-300 border border-purple-500/40'
                 : 'text-slate-400 hover:text-white'
@@ -281,7 +281,7 @@ export const WhatsAppSyncView: React.FC<WhatsAppSyncViewProps> = ({
 
           <button
             onClick={() => setActiveTab('webhook-code')}
-            className={`px-4 py-2 rounded-xl font-semibold transition cursor-pointer flex items-center gap-2 ${
+            className={`px-3.5 py-2 rounded-xl font-semibold transition cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
               activeTab === 'webhook-code'
                 ? 'bg-[#141C30] text-amber-300 border border-amber-500/40'
                 : 'text-slate-400 hover:text-white'

@@ -103,7 +103,7 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-2 w-full lg:w-auto">
             <button
               type="button"
               onClick={() => setShowWhatsApp(true)}
@@ -126,7 +126,7 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
               className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap"
               style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
             >
-              Full ERP (15 Modules)
+              Full ERP (16 Modules)
             </button>
             <button
               type="button"
@@ -172,7 +172,7 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
               </div>
               <h1 className="vt-display text-3xl sm:text-4xl font-normal" style={{ color: 'var(--vt-ink)' }}>
                 {urgentCount > 0
-                  ? `${urgentCount} urgent ${urgentCount === 1 ? 'flag' : 'flags'} need your eyes.`
+                  ? `${urgentCount} urgent ${urgentCount === 1 ? 'flag needs' : 'flags need'} your eyes.`
                   : 'All sites running clean today.'}
               </h1>
             </div>
@@ -518,7 +518,7 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
                   Audit Trail
                 </h2>
                 <span className="vt-num text-[11px]" style={{ color: 'var(--vt-muted)' }}>
-                  {ops.auditLog.length} events
+                  {ops.auditLog.length} {ops.auditLog.length === 1 ? 'event' : 'events'}
                 </span>
               </div>
 

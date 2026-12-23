@@ -223,7 +223,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     </div>
                     {item.badge && (
                       <span
-                        className={`text-[9px] px-2 py-0.5 rounded-xl font-mono font-medium ${
+                        className={`text-[9px] px-2 py-0.5 rounded-xl font-mono font-medium whitespace-nowrap shrink-0 ${
                           isActive
                             ? 'bg-cyan-400 text-slate-950 font-bold'
                             : 'bg-[#141C2E] text-slate-400 border border-slate-700/60'

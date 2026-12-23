@@ -171,7 +171,7 @@ export const App: React.FC = () => {
         setSiteGateLocked(isSiteGateUrl());
         if (urlRole) setCurrentRole(urlRole);
         if (urlLang === 'en' || urlLang === 'te' || urlLang === 'hi') setFieldLang(urlLang);
-        if (urlTab) setActiveTab(urlTab);
+        setActiveTab(urlTab || 'dashboard');
       } catch {
         // ignore
       }
@@ -292,7 +292,7 @@ export const App: React.FC = () => {
   }, [theme]);
 
   const handleSelectQuickAction = (actionId: string) => {
-    setActiveTab(actionId);
+    handleSelectErpTab(actionId);
     setActiveActionModal(actionId);
   };
 
@@ -326,9 +326,9 @@ export const App: React.FC = () => {
   const handleSelectRole = (role: UserRole) => {
     setCurrentRole(role);
     if (role === 'Customer') {
-      setActiveTab('customer-portal');
+      handleSelectErpTab('customer-portal');
     } else if (role === 'Site Engineer') {
-      setActiveTab('mobile-app');
+      handleSelectErpTab('mobile-app');
     }
   };
 
@@ -487,17 +487,17 @@ export const App: React.FC = () => {
 
         {/* View Content (Scrollable) */}
         <main className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 vt-arch-grid relative">
-          <div className="max-w-7xl mx-auto pb-20 sm:pb-14">
+          <div className="max-w-7xl mx-auto pb-28 sm:pb-20">
             <Suspense fallback={<RouteFallback />}>
             {activeTab === 'dashboard' && (
               <DashboardView
                 projects={projects}
-                onNavigateToProjects={() => setActiveTab('projects')}
-                onNavigateToWorkforce={() => setActiveTab('workforce')}
-                onNavigateToInventory={() => setActiveTab('inventory')}
-                onNavigateToBoq={() => setActiveTab('boq')}
-                onNavigateToFinance={() => setActiveTab('finance')}
-                onNavigateToScheduling={() => setActiveTab('scheduling')}
+                onNavigateToProjects={() => handleSelectErpTab('projects')}
+                onNavigateToWorkforce={() => handleSelectErpTab('workforce')}
+                onNavigateToInventory={() => handleSelectErpTab('inventory')}
+                onNavigateToBoq={() => handleSelectErpTab('boq')}
+                onNavigateToFinance={() => handleSelectErpTab('finance')}
+                onNavigateToScheduling={() => handleSelectErpTab('scheduling')}
                 onLoadDemoData={handleLoadDemoData}
                 onResetData={handleResetData}
                 onAddProject={handleAddProject}
@@ -508,7 +508,7 @@ export const App: React.FC = () => {
               <ProjectsView
                 projects={projects}
                 onProjectsChange={(updated) => setProjects(updated)}
-                onSelectProjectForCustomerView={() => setActiveTab('customer-portal')}
+                onSelectProjectForCustomerView={() => handleSelectErpTab('customer-portal')}
                 autoOpenCreateModal={activeActionModal === 'projects'}
                 onModalConsumed={() => setActiveActionModal(null)}
               />
@@ -599,7 +599,7 @@ export const App: React.FC = () => {
           onClose={() => setIsAiOpen(false)}
           onNavigateToBoq={() => {
             setIsAiOpen(false);
-            setActiveTab('boq');
+            handleSelectErpTab('boq');
           }}
         />
       </Suspense>

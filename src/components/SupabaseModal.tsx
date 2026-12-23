@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Database,
@@ -43,6 +44,15 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
       setStatusMessage(null);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   const handleTestAndSave = async () => {
     if (!url.trim() || !key.trim()) {
@@ -159,11 +169,20 @@ CREATE POLICY "Allow public read/write materials" ON public.materials FOR ALL US
     setTimeout(() => setCopied(false), 2000);
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-[#070D1E] border border-cyan-500/40 rounded-2xl w-full max-w-2xl p-6 space-y-5 shadow-2xl relative">
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Connect Supabase Database"
+      onClick={onClose}
+      className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-[#070D1E] border border-cyan-500/40 rounded-2xl w-full max-w-2xl p-6 space-y-5 shadow-2xl relative"
+      >
         {/* Header */}
         <div className="flex justify-between items-start border-b border-slate-800 pb-4">
           <div className="flex items-center gap-3">
@@ -293,6 +312,7 @@ CREATE POLICY "Allow public read/write materials" ON public.materials FOR ALL US
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

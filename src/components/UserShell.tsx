@@ -619,7 +619,11 @@ export const UserShell: React.FC<UserShellProps> = ({
         {/* Role-Focused Section Switcher — single swipeable row on mobile */}
         <div
           className="flex sm:inline-flex flex-nowrap overflow-x-auto no-scrollbar rounded-xl p-1 text-xs font-semibold w-full sm:w-auto gap-0.5"
-          style={{ backgroundColor: 'var(--vt-surface)', border: '1px solid var(--vt-border)' }}
+          style={{
+          backgroundColor: theme === 'dark' ? 'rgba(14, 14, 12, 0.92)' : 'rgba(244, 241, 236, 0.94)',
+          backdropFilter: 'blur(20px)',
+          border: '1px solid var(--vt-border-strong)',
+        }}
           role="tablist"
           aria-label="Field Studio sections"
         >
@@ -901,7 +905,11 @@ export const UserShell: React.FC<UserShellProps> = ({
                       <div className="flex items-center gap-3 min-w-0">
                         <div
                           className="w-11 h-11 rounded-full vt-display text-sm flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: 'var(--vt-surface)', border: '1px solid var(--vt-border)' }}
+                          style={{
+          backgroundColor: theme === 'dark' ? 'rgba(14, 14, 12, 0.92)' : 'rgba(244, 241, 236, 0.94)',
+          backdropFilter: 'blur(20px)',
+          border: '1px solid var(--vt-border-strong)',
+        }}
                         >
                           {initials}
                         </div>
@@ -1041,7 +1049,11 @@ export const UserShell: React.FC<UserShellProps> = ({
                       </div>
                       <div
                         className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: 'var(--vt-surface)', border: '1px solid var(--vt-border)' }}
+                        style={{
+          backgroundColor: theme === 'dark' ? 'rgba(14, 14, 12, 0.92)' : 'rgba(244, 241, 236, 0.94)',
+          backdropFilter: 'blur(20px)',
+          border: '1px solid var(--vt-border-strong)',
+        }}
                       >
                         <MaterialIcon category={m.category} />
                       </div>
@@ -1165,7 +1177,11 @@ export const UserShell: React.FC<UserShellProps> = ({
       {/* Thumb-Friendly Mobile Bottom Navigation Bar */}
       <nav
         className="sm:hidden fixed bottom-3 left-3 right-3 z-40 rounded-2xl px-2 py-2 grid grid-cols-4 gap-1 shadow-2xl"
-        style={{ backgroundColor: 'var(--vt-surface)', border: '1px solid var(--vt-border)' }}
+        style={{
+          backgroundColor: theme === 'dark' ? 'rgba(14, 14, 12, 0.92)' : 'rgba(244, 241, 236, 0.94)',
+          backdropFilter: 'blur(20px)',
+          border: '1px solid var(--vt-border-strong)',
+        }}
         aria-label="Field navigation"
       >
         {c.nav.map((item) => {

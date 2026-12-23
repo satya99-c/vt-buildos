@@ -1109,12 +1109,22 @@ select:focus-visible {
   animation: vtReveal 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Ensure light-theme overrides don't crush explicit Atelier tokens */
+/* Ensure light/dark theme overrides don't crush explicit Atelier tokens */
+.vt-accent-btn,
 .light-theme .vt-accent-btn,
-[data-theme="light"] .vt-accent-btn {
+[data-theme="light"] .vt-accent-btn,
+.dark-theme .vt-accent-btn,
+[data-theme="dark"] .vt-accent-btn {
   background-color: var(--vt-accent) !important;
   color: var(--vt-accent-ink) !important;
   border-color: var(--vt-accent) !important;
+}
+.vt-accent-btn *,
+.light-theme .vt-accent-btn *,
+[data-theme="light"] .vt-accent-btn *,
+.dark-theme .vt-accent-btn *,
+[data-theme="dark"] .vt-accent-btn * {
+  color: var(--vt-accent-ink) !important;
 }
 
 

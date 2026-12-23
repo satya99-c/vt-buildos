@@ -11,6 +11,7 @@ import {
   FolderPlus,
   RotateCcw,
   SlidersHorizontal,
+  ChevronDown,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { useFieldOps, fieldOpsActions, BOQProposal } from '../lib/fieldOpsStore';
@@ -702,7 +703,7 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
 
       {/* Input Parameters Section - Solid Surface, Default 0 with manual typing */}
       <div className="bg-[#0E1424] p-6 rounded-3xl border border-white/5 space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <span>1. Site Dimensions &amp; Kakinada Govt Norms (G.O. 119)</span>
@@ -717,20 +718,25 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
             </label>
           </div>
 
-          <span className="text-[11px] text-slate-400 font-mono">
+          <span className="text-[11px] text-slate-400 font-mono whitespace-nowrap">
             {useGovtNorms ? `KMC / KUDA · ${BUILDING_TYPE_META[buildingType].label}` : 'Manual Area Mode'}
           </span>
         </div>
 
         {/* Building Type & G+N Selector (Individual / Group House / Apartment) */}
         {useGovtNorms && (
-          <div className="p-4 rounded-2xl bg-[#090D16] border border-white/10 space-y-3 text-xs">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-              <div className="md:col-span-5 space-y-1.5">
-                <span className="text-slate-400 font-medium block">Building Type (Kakinada / AP G.O. 119)</span>
-                <div className="grid grid-cols-3 gap-1.5">
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#090D16] border border-white/10 space-y-4 text-xs">
+            {/* Row 1: Spacious 50/50 split for Building Type & Floor Config */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400 font-medium">Building Type</span>
+                  <span className="text-[10px] font-mono text-slate-400">AP G.O. 119</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#0E1424] border border-white/10">
                   {(['individual', 'group', 'apartment'] as NormBuildingType[]).map((bt) => {
                     const active = buildingType === bt;
+                    const shortLabel = bt === 'individual' ? 'Individual' : bt === 'group' ? 'Group' : 'Apartment';
                     return (
                       <button
                         key={bt}
@@ -739,43 +745,44 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
                           setBuildingType(bt);
                           if (bt === 'apartment') setHasStilt(true);
                         }}
-                        className={`px-2 py-2 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
+                        className={`min-h-[38px] px-1.5 sm:px-2.5 rounded-xl text-[11px] transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center ${
                           active
-                            ? 'bg-cyan-400 text-slate-950 border-cyan-400'
-                            : 'bg-[#0E1424] text-slate-300 border-white/10 hover:border-cyan-400/40'
+                            ? 'vt-accent-btn font-bold shadow-xs'
+                            : 'font-semibold text-slate-300 hover:text-white'
                         }`}
                       >
-                        {BUILDING_TYPE_META[bt].label}
+                        <span className="sm:hidden">{shortLabel}</span>
+                        <span className="hidden sm:inline">{BUILDING_TYPE_META[bt].label}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="md:col-span-3 space-y-1.5">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-slate-400 font-medium">Floor Config</span>
                   <span
-                    className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full"
+                    className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full"
                     style={
                       floorsAboveGround > 3
                         ? { backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }
                         : { color: 'var(--vt-muted)' }
                     }
                   >
-                    {hasStilt ? `Stilt + G+${floorsAboveGround}` : `G+${floorsAboveGround}`} ({activeFloors} flr)
+                    {hasStilt ? `Stilt + G+${floorsAboveGround}` : `G+${floorsAboveGround}`} · {activeFloors} {activeFloors === 1 ? 'floor' : 'floors'}
                   </span>
                 </div>
-                <div className="grid grid-cols-5 gap-1">
+                <div className="grid grid-cols-5 gap-1.5 p-1 rounded-2xl bg-[#0E1424] border border-white/10">
                   {[0, 1, 2, 3].map((n) => (
                     <button
                       key={n}
                       type="button"
                       onClick={() => setFloorsAboveGround(n)}
-                      className={`py-2 rounded-xl border text-[11px] font-mono font-bold transition cursor-pointer ${
+                      className={`min-h-[38px] px-1.5 sm:px-2 rounded-xl text-[11px] font-mono transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center ${
                         floorsAboveGround === n
-                          ? 'bg-cyan-400 text-slate-950 border-cyan-400'
-                          : 'bg-[#0E1424] text-slate-300 border-white/10 hover:border-cyan-400/40'
+                          ? 'vt-accent-btn font-bold shadow-xs'
+                          : 'font-semibold text-slate-300 hover:text-white'
                       }`}
                     >
                       G+{n}
@@ -784,59 +791,42 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
                   <button
                     type="button"
                     onClick={() => setFloorsAboveGround((prev) => (prev <= 3 ? 4 : prev))}
-                    className={`py-2 rounded-xl border text-[10px] font-bold transition cursor-pointer ${
+                    className={`min-h-[38px] px-1.5 sm:px-2 rounded-xl text-[11px] transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center ${
                       floorsAboveGround > 3
-                        ? 'bg-cyan-400 text-slate-950 border-cyan-400'
-                        : 'bg-[#0E1424] text-slate-300 border-white/10 hover:border-cyan-400/40'
+                        ? 'vt-accent-btn font-bold shadow-xs'
+                        : 'font-semibold text-slate-300 hover:text-white'
                     }`}
                   >
                     {floorsAboveGround > 3 ? `G+${floorsAboveGround}` : 'Custom'}
                   </button>
                 </div>
-                {floorsAboveGround > 3 && (
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="text-[10px] text-slate-400">Custom G+ floors:</span>
-                    <div className="inline-flex items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label="Decrease custom floors"
-                        onClick={() => setFloorsAboveGround((prev) => Math.max(0, prev - 1))}
-                        className="w-7 h-7 rounded-lg bg-[#0E1424] border border-white/15 text-slate-200 font-mono font-bold cursor-pointer"
-                      >
-                        −
-                      </button>
-                      <span className="min-w-[44px] text-center text-xs font-mono font-bold text-white">
-                        G+{floorsAboveGround}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Increase custom floors"
-                        onClick={() => setFloorsAboveGround((prev) => Math.min(20, prev + 1))}
-                        className="w-7 h-7 rounded-lg bg-[#0E1424] border border-white/15 text-slate-200 font-mono font-bold cursor-pointer"
-                      >
-                        +
-                      </button>
-                    </div>
+              </div>
+            </div>
+
+            {/* Row 2: Road Width, Stilt Parking, Custom G+ Stepper & Customize Drawer Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/5">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <label htmlFor="boq-road-width" className="text-[11px] text-slate-400 font-medium whitespace-nowrap">
+                    Road Width
+                  </label>
+                  <div className="relative inline-flex items-center">
+                    <select
+                      id="boq-road-width"
+                      value={roadWidthM}
+                      onChange={(e) => setRoadWidthM(Number(e.target.value))}
+                      className="appearance-none py-[9px] pl-3 pr-8 bg-[#0E1424] border border-white/10 rounded-xl text-[11px] leading-4 text-white font-mono focus:outline-none cursor-pointer"
+                    >
+                      <option value={9}>≤ 9m (30 ft)</option>
+                      <option value={12}>9–12m (40 ft)</option>
+                      <option value={18}>12–18m (60 ft)</option>
+                      <option value={24}>18m+ (60+ ft)</option>
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                   </div>
-                )}
-              </div>
+                </div>
 
-              <div className="md:col-span-2">
-                <label className="text-slate-400 block mb-1 font-medium">Road Width</label>
-                <select
-                  value={roadWidthM}
-                  onChange={(e) => setRoadWidthM(Number(e.target.value))}
-                  className="w-full bg-[#0E1424] border border-white/10 rounded-xl p-2 text-white font-mono focus:outline-none cursor-pointer"
-                >
-                  <option value={9}>≤ 9m (30 ft)</option>
-                  <option value={12}>9–12m (40 ft)</option>
-                  <option value={18}>12–18m (60 ft)</option>
-                  <option value={24}>18m+ (60+ ft)</option>
-                </select>
-              </div>
-
-              <div className="md:col-span-2 flex items-center min-h-[38px]">
-                <label className="flex items-center gap-2 cursor-pointer text-slate-200 font-semibold">
+                <label className="h-9 px-3 rounded-xl border border-white/10 bg-[#0E1424] inline-flex items-center gap-2 cursor-pointer text-[11px] text-slate-200 font-semibold whitespace-nowrap">
                   <input
                     type="checkbox"
                     checked={hasStilt}
@@ -844,7 +834,44 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
                   />
                   <span>Stilt Parking</span>
                 </label>
+
+                {floorsAboveGround > 3 && (
+                  <div className="h-9 px-2 rounded-xl border border-white/15 bg-[#0E1424] inline-flex items-center gap-1.5">
+                    <span className="text-[10px] text-slate-400 pl-1 whitespace-nowrap">Floors:</span>
+                    <button
+                      type="button"
+                      aria-label="Decrease custom floors"
+                      onClick={() => setFloorsAboveGround((prev) => Math.max(0, prev - 1))}
+                      className="w-6 h-6 rounded-lg bg-[#090D16] border border-white/15 text-slate-200 font-mono font-bold cursor-pointer flex items-center justify-center"
+                    >
+                      −
+                    </button>
+                    <span className="min-w-[36px] text-center text-[11px] font-mono font-bold text-white">
+                      G+{floorsAboveGround}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Increase custom floors"
+                      onClick={() => setFloorsAboveGround((prev) => Math.min(20, prev + 1))}
+                      className="w-6 h-6 rounded-lg bg-[#090D16] border border-white/15 text-slate-200 font-mono font-bold cursor-pointer flex items-center justify-center"
+                    >
+                      +
+                    </button>
+                  </div>
+                )}
               </div>
+
+              <button
+                type="button"
+                onClick={() => setShowCustomize((prev) => !prev)}
+                className="h-9 px-3.5 rounded-xl bg-[#0E1424] hover:bg-[#162038] border border-cyan-400/30 text-cyan-300 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>
+                  {showCustomize ? 'Hide Customize' : 'Customize Setbacks, Floors & Rates'}
+                  {(hasCustomSetbacks || hasCustomFloorAreas || hasCustomRates) ? ' ●' : ''}
+                </span>
+              </button>
             </div>
 
             {/* Live Computed Setbacks & Buildable Area Summary */}
@@ -900,21 +927,8 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-[10px] text-slate-400">
-                {norms.applicableRule} · Reference preliminary estimate — verify final sanction with a licensed AP architect / KMC DPMS.
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowCustomize((prev) => !prev)}
-                className="px-3 py-1.5 rounded-xl bg-[#0E1424] hover:bg-[#162038] border border-cyan-400/30 text-cyan-300 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>
-                  {showCustomize ? 'Hide Customize' : 'Customize Setbacks, Floors & Rates'}
-                  {(hasCustomSetbacks || hasCustomFloorAreas || hasCustomRates) ? ' ●' : ''}
-                </span>
-              </button>
+            <div className="text-[10px] text-slate-400">
+              {norms.applicableRule} · Reference preliminary estimate — verify final sanction with a licensed AP architect / KMC DPMS.
             </div>
 
             {showCustomize && (
@@ -1103,7 +1117,7 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
               value={plotWidth === 0 ? '' : plotWidth}
               placeholder="0"
               onChange={(e) => setPlotWidth(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
-              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400"
+              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-2xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400"
             />
           </div>
 
@@ -1115,7 +1129,7 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
               value={plotLength === 0 ? '' : plotLength}
               placeholder="0"
               onChange={(e) => setPlotLength(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
-              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400"
+              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-2xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400"
             />
           </div>
 
@@ -1131,7 +1145,7 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
               value={useGovtNorms ? activeFloors : floors === 0 ? '' : floors}
               placeholder="0"
               onChange={(e) => setFloors(e.target.value === '' ? 0 : Math.max(0, Math.floor(Number(e.target.value))))}
-              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400 disabled:opacity-65"
+              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-2xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400 disabled:opacity-65"
             />
           </div>
 
@@ -1146,7 +1160,7 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
               value={useGovtNorms ? (activePerFloorSqFt === 0 ? '' : activePerFloorSqFt) : builtUpPerFloor === 0 ? '' : builtUpPerFloor}
               placeholder="0"
               onChange={(e) => setBuiltUpPerFloor(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
-              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400 disabled:opacity-65"
+              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-2xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400 disabled:opacity-65"
             />
             {!useGovtNorms && plotAreaSqFt > 0 && builtUpPerFloor === 0 && (
               <button
@@ -1161,15 +1175,18 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
 
           <div>
             <label className="text-slate-400 block mb-1 font-medium">Finishes Quality</label>
-            <select
-              value={finishQuality}
-              onChange={(e) => setFinishQuality(e.target.value as any)}
-              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
-            >
-              <option value="Standard">Standard (~₹{tierEstimateRate('Standard').toLocaleString('en-IN')}/sqft)</option>
-              <option value="Premium">Premium (~₹{tierEstimateRate('Premium').toLocaleString('en-IN')}/sqft)</option>
-              <option value="Luxury">Luxury (~₹{tierEstimateRate('Luxury').toLocaleString('en-IN')}/sqft)</option>
-            </select>
+            <div className="relative flex items-center">
+              <select
+                value={finishQuality}
+                onChange={(e) => setFinishQuality(e.target.value as any)}
+                className="appearance-none w-full py-[10px] pl-3 pr-8 bg-[#090D16] border border-white/10 rounded-2xl text-xs leading-4 text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
+              >
+                <option value="Standard">Standard · ₹{tierEstimateRate('Standard').toLocaleString('en-IN')}</option>
+                <option value="Premium">Premium · ₹{tierEstimateRate('Premium').toLocaleString('en-IN')}</option>
+                <option value="Luxury">Luxury · ₹{tierEstimateRate('Luxury').toLocaleString('en-IN')}</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+            </div>
           </div>
 
           <div>
@@ -1183,7 +1200,7 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
               onChange={(e) =>
                 setContractorMarginPct(e.target.value === '' ? 0 : Math.min(100, Math.max(0, Number(e.target.value))))
               }
-              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400"
+              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-2xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400"
             />
           </div>
         </div>

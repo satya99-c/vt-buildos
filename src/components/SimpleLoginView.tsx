@@ -309,26 +309,22 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
   ];
 
   const supervisor = c.roles[0];
-  const storekeeper = c.roles[1];
-  const homeowner = c.roles[2];
-  const supplier = c.roles[3];
+  const homeowner = c.roles[1];
+  const supplier = c.roles[2];
 
   const previewMap: Record<FieldLang, Record<string, string>> = {
     en: {
-      Supervisor: 'Roster · Voice log · GPS photos · Safety · Tasks',
-      Storekeeper: 'Cement & steel · In/Out taps · Low-stock alerts',
+      Supervisor: 'Roster · Stock · Voice log · GPS photos · Safety · Tasks',
       Customer: 'Live stage · Verified photos · Milestone payments',
       Supplier: 'Truck check-in · Bill photo · Delivery confirmation',
     },
     te: {
-      Supervisor: 'హాజరు · వాయిస్ లాగ్ · GPS ఫోటోలు · భద్రత · పనులు',
-      Storekeeper: 'సిమెంట్ & స్టీల్ · ఇన్/అవుట్ ట్యాప్‌లు · లో-స్టాక్ అలర్ట్స్',
+      Supervisor: 'హాజరు · స్టాక్ · వాయిస్ లాగ్ · GPS ఫోటోలు · భద్రత · పనులు',
       Customer: 'లైవ్ దశ · ధృవీకరించిన ఫోటోలు · మైల్‌స్టోన్ చెల్లింపులు',
       Supplier: 'ట్రక్ చెక్-ఇన్ · బిల్లు ఫోటో · డెలివరీ నిర్ధారణ',
     },
     hi: {
-      Supervisor: 'हाज़िरी · वॉइस लॉग · GPS फ़ोटो · सुरक्षा · काम',
-      Storekeeper: 'सीमेंट व स्टील · इन/आउट टैप · लो-स्टॉक अलर्ट',
+      Supervisor: 'हाज़िरी · स्टॉक · वॉइस लॉग · GPS फ़ोटो · सुरक्षा · काम',
       Customer: 'लाइव चरण · सत्यापित फ़ोटो · माइलस्टोन भुगतान',
       Supplier: 'ट्रक चेक-इन · बिल फ़ोटो · डिलीवरी पुष्टि',
     },
@@ -710,8 +706,8 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
 
         {/* Asymmetric Editorial Bento — distinctly shaped, live-data workspace cards */}
         <div className="grid grid-cols-2 lg:grid-cols-12 gap-2.5 sm:gap-3 w-full">
-          {/* 1. Featured Primary Row: Site Supervisor (2 cols phone, 7 cols desktop) */}
-          <div className="col-span-2 lg:col-span-7 vt-stagger" style={{ animationDelay: '180ms' }}>
+          {/* 1. Featured Primary Row: Site Supervisor (full width — covers Crew + Stock + Voice + Safety) */}
+          <div className="col-span-2 lg:col-span-12 vt-stagger" style={{ animationDelay: '180ms' }}>
             <InteractiveCard
               onClick={() => onPickRole(supervisor.role, supervisor.shell)}
               onMouseEnter={() => setHoveredRole(supervisor.role)}
@@ -740,16 +736,28 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
                     </div>
                   </div>
                 </div>
-                <span
-                  className="vt-num shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold"
-                  style={{
-                    backgroundColor: 'var(--vt-surface-soft)',
-                    border: '1px solid var(--vt-border)',
-                    color: 'var(--vt-ok)',
-                  }}
-                >
-                  {String(presentCrew).padStart(2, '0')}/{String(totalCrew).padStart(2, '0')} {ui.live}
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span
+                    className="hidden sm:inline-flex vt-num shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold"
+                    style={{
+                      backgroundColor: 'var(--vt-surface-soft)',
+                      border: '1px solid var(--vt-border)',
+                      color: isLowCement ? 'var(--vt-warn)' : 'var(--vt-brass)',
+                    }}
+                  >
+                    {cementBags} {isLowCement ? ui.low : ui.bags}
+                  </span>
+                  <span
+                    className="vt-num shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold"
+                    style={{
+                      backgroundColor: 'var(--vt-surface-soft)',
+                      border: '1px solid var(--vt-border)',
+                      color: 'var(--vt-ok)',
+                    }}
+                  >
+                    {String(presentCrew).padStart(2, '0')}/{String(totalCrew).padStart(2, '0')} {ui.live}
+                  </span>
+                </div>
               </div>
 
                 <div className="mt-3 sm:mt-4 flex items-center justify-between gap-2">
@@ -781,49 +789,8 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
             </InteractiveCard>
           </div>
 
-          {/* 2. Storekeeper (1 col phone, 5 cols desktop) */}
-          <div className="col-span-1 lg:col-span-5 vt-stagger" style={{ animationDelay: '240ms' }}>
-            <InteractiveCard
-              onClick={() => onPickRole(storekeeper.role, storekeeper.shell)}
-              onMouseEnter={() => setHoveredRole(storekeeper.role)}
-              onMouseLeave={() => setHoveredRole(null)}
-              className="w-full h-full rounded-2xl p-3.5 sm:p-5 min-h-[126px] sm:min-h-[136px] text-left"
-            >
-              <div className="flex items-start justify-between w-full gap-2">
-                <div
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors duration-300 group-hover:text-[var(--vt-brass)]"
-                  style={{
-                    backgroundColor: 'var(--vt-surface-soft)',
-                    border: '1px solid var(--vt-border)',
-                    color: 'var(--vt-ink)',
-                  }}
-                >
-                  <RoleIcon name={storekeeper.icon} />
-                </div>
-                <span
-                  className="vt-num text-[11px] font-semibold text-right leading-tight"
-                  style={{ color: isLowCement ? 'var(--vt-warn)' : 'var(--vt-brass)' }}
-                >
-                  {cementBags}
-                  <span className="block text-[9px] font-normal uppercase tracking-wider" style={{ color: isLowCement ? 'var(--vt-warn)' : 'var(--vt-muted)' }}>
-                    {isLowCement ? ui.low : ui.bags}
-                  </span>
-                </span>
-              </div>
-
-              <div className="mt-3 sm:mt-4 space-y-0.5">
-                <div className="vt-display text-[1rem] sm:text-xl font-medium leading-tight" style={{ color: 'var(--vt-ink)' }}>
-                  {storekeeper.title}
-                </div>
-                <div className="text-[11px] leading-snug" style={{ color: 'var(--vt-muted)' }}>
-                  {storekeeper.desc}
-                </div>
-              </div>
-            </InteractiveCard>
-          </div>
-
-          {/* 3. Homeowner with Live Task Progress Bar (1 col phone, 5 cols desktop) */}
-          <div className="col-span-1 lg:col-span-5 vt-stagger" style={{ animationDelay: '300ms' }}>
+          {/* 2. Homeowner with Live Task Progress Bar (1 col phone, 6 cols desktop) */}
+          <div className="col-span-1 lg:col-span-6 vt-stagger" style={{ animationDelay: '260ms' }}>
             <InteractiveCard
               onClick={() => onPickRole(homeowner.role, homeowner.shell)}
               onMouseEnter={() => setHoveredRole(homeowner.role)}
@@ -865,66 +832,50 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
             </InteractiveCard>
           </div>
 
-          {/* 4. Supplier Horizontal Gate Bar (2 cols phone, 7 cols desktop) */}
-          <div className="col-span-2 lg:col-span-7 vt-stagger" style={{ animationDelay: '360ms' }}>
+          {/* 3. Supplier Gate Card (1 col phone, 6 cols desktop — matches Homeowner symmetry) */}
+          <div className="col-span-1 lg:col-span-6 vt-stagger" style={{ animationDelay: '320ms' }}>
             <InteractiveCard
               onClick={() => onPickRole(supplier.role, supplier.shell)}
               onMouseEnter={() => setHoveredRole(supplier.role)}
               onMouseLeave={() => setHoveredRole(null)}
-              className="w-full h-full rounded-2xl p-4 sm:p-5 min-h-[82px] sm:min-h-[136px] text-left"
+              className="w-full h-full rounded-2xl p-3.5 sm:p-5 min-h-[126px] sm:min-h-[136px] text-left"
             >
-              <div className="flex items-center justify-between gap-3 w-full">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors duration-300 group-hover:text-[var(--vt-brass)]"
-                    style={{
-                      backgroundColor: 'var(--vt-surface-soft)',
-                      border: '1px solid var(--vt-border)',
-                      color: 'var(--vt-ink)',
-                    }}
-                  >
-                    <RoleIcon name={supplier.icon} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="vt-display text-[1rem] sm:text-xl font-medium leading-tight" style={{ color: 'var(--vt-ink)' }}>
-                      {supplier.title}
-                    </div>
-                    <div className="text-[11px] sm:text-xs truncate" style={{ color: 'var(--vt-muted)' }}>
-                      {supplier.desc}
-                    </div>
-                  </div>
+              <div className="flex items-start justify-between w-full gap-2">
+                <div
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors duration-300 group-hover:text-[var(--vt-brass)]"
+                  style={{
+                    backgroundColor: 'var(--vt-surface-soft)',
+                    border: '1px solid var(--vt-border)',
+                    color: 'var(--vt-ink)',
+                  }}
+                >
+                  <RoleIcon name={supplier.icon} />
                 </div>
+                <span
+                  className="vt-num px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] font-semibold whitespace-nowrap shrink-0"
+                  style={{
+                    backgroundColor: 'var(--vt-surface-soft)',
+                    border: '1px solid var(--vt-border)',
+                    color: pendingDeliveries > 0 ? 'var(--vt-warn)' : 'var(--vt-muted)',
+                  }}
+                >
+                  {pendingDeliveries > 0 ? `${pendingDeliveries} ${ui.due}` : ui.gateOpen}
+                </span>
+              </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className="vt-num px-2.5 py-1 rounded-full text-[10px] font-semibold"
-                    style={{
-                      backgroundColor: 'var(--vt-surface-soft)',
-                      border: '1px solid var(--vt-border)',
-                      color: pendingDeliveries > 0 ? 'var(--vt-warn)' : 'var(--vt-muted)',
-                    }}
-                  >
-                    {pendingDeliveries > 0 ? `${pendingDeliveries} ${ui.due}` : ui.gateOpen}
-                  </span>
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                    className="transition-transform duration-200 group-hover:translate-x-1"
-                    style={{ color: 'var(--vt-muted)' }}
-                  >
-                    <path d="M5 12h14M13 5l7 7-7 7" />
-                  </svg>
+              <div className="mt-3 sm:mt-4 space-y-1">
+                <div className="vt-display text-[1rem] sm:text-xl font-medium leading-tight" style={{ color: 'var(--vt-ink)' }}>
+                  {supplier.title}
+                </div>
+                <div className="text-[11px] leading-snug" style={{ color: 'var(--vt-muted)' }}>
+                  {supplier.desc}
                 </div>
               </div>
 
-              <div className="hidden sm:flex items-center gap-4 mt-4 pt-3 border-t text-[11px]" style={{ borderColor: 'var(--vt-border)', color: 'var(--vt-muted)' }}>
+              <div className="hidden sm:flex items-center gap-3 mt-3 pt-2.5 border-t text-[11px]" style={{ borderColor: 'var(--vt-border)', color: 'var(--vt-muted)' }}>
                 <span className="vt-num">{ops.photoCount} {ui.proofPhotos}</span>
                 <span>·</span>
-                <span>{ui.supplierHint}</span>
+                <span className="truncate">{ui.supplierHint}</span>
               </div>
             </InteractiveCard>
           </div>

@@ -410,6 +410,16 @@ const buildDefaultState = (): FieldOpsState => ({
   boqProposals: [],
 });
 
+function normalizeLegacyRole(role: string): TeamMember['role'] {
+  if (role === 'Administrator' || role === 'Finance Manager' || role === 'Project Manager') {
+    return 'Owner';
+  }
+  if (role === 'Storekeeper') {
+    return 'Supervisor';
+  }
+  return role as TeamMember['role'];
+}
+
 function loadState(): FieldOpsState {
   if (typeof window === 'undefined') return buildDefaultState();
   try {
@@ -419,9 +429,17 @@ function loadState(): FieldOpsState {
     if (!Array.isArray(parsed.workers) || !Array.isArray(parsed.materials)) {
       return buildDefaultState();
     }
+    const defaults = buildDefaultState();
+    const team = Array.isArray(parsed.team)
+      ? parsed.team.map((m) => ({
+          ...m,
+          role: normalizeLegacyRole(m.role as string),
+        }))
+      : defaults.team;
     return {
-      ...buildDefaultState(),
+      ...defaults,
       ...parsed,
+      team,
       leads: Array.isArray(parsed.leads) ? parsed.leads : [],
       paymentClaims: Array.isArray(parsed.paymentClaims) ? parsed.paymentClaims : DEFAULT_PAYMENT_CLAIMS,
       journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : initialJournalEntries,

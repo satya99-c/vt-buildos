@@ -569,7 +569,7 @@ export const App: React.FC = () => {
 
             {activeTab === 'mobile-app' && <MobileSimulatorView />}
 
-            {activeTab === 'import-center' && (
+            {(activeTab === 'import-center' || activeTab === 'data-import') && (
               <DataImportCenterView onAddProject={handleAddProject} />
             )}
 
@@ -581,6 +581,39 @@ export const App: React.FC = () => {
             )}
 
             {activeTab === 'references' && <ReferenceGalleryView />}
+
+            {![
+              'dashboard',
+              'projects',
+              'workforce',
+              'inventory',
+              'procurement',
+              'finance',
+              'boq',
+              'siteops',
+              'quality',
+              'scheduling',
+              'crm',
+              'customer-portal',
+              'mobile-app',
+              'import-center',
+              'data-import',
+              'whatsapp-sync',
+              'references',
+            ].includes(activeTab) && (
+              <DashboardView
+                projects={projects}
+                onNavigateToProjects={() => handleSelectErpTab('projects')}
+                onNavigateToWorkforce={() => handleSelectErpTab('workforce')}
+                onNavigateToInventory={() => handleSelectErpTab('inventory')}
+                onNavigateToBoq={() => handleSelectErpTab('boq')}
+                onNavigateToFinance={() => handleSelectErpTab('finance')}
+                onNavigateToScheduling={() => handleSelectErpTab('scheduling')}
+                onLoadDemoData={handleLoadDemoData}
+                onResetData={handleResetData}
+                onAddProject={handleAddProject}
+              />
+            )}
             </Suspense>
           </div>
         </main>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { UserRole } from '../types';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
 import { AtelierSelect } from './AtelierSelect';
@@ -505,6 +506,21 @@ export const AdminAccessPanel: React.FC = () => {
                 style={{ backgroundColor: 'var(--vt-bg)', color: m.active ? 'var(--vt-muted)' : 'var(--vt-ok)', borderColor: 'var(--vt-border)' }}
               >
                 {m.active ? 'Pause' : 'Restore'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fieldOpsActions.removeTeamMember(m.id)}
+                aria-label={`Delete ${m.name}`}
+                title={`Delete ${m.name}`}
+                className="vt-tactile min-h-[36px] w-9 rounded-full flex items-center justify-center cursor-pointer border"
+                style={{
+                  backgroundColor: 'var(--vt-bg)',
+                  color: 'var(--vt-danger)',
+                  borderColor: 'var(--vt-danger-border)',
+                }}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>

@@ -811,6 +811,17 @@ export const fieldOpsActions = {
     emit();
   },
 
+  removeTeamMember(memberId: string) {
+    const target = state.team.find((m) => m.id === memberId);
+    if (!target) return;
+    state = {
+      ...state,
+      team: state.team.filter((m) => m.id !== memberId),
+      auditLog: [makeAudit('Owner / Admin', `Removed ${target.name}`, 'System'), ...state.auditLog].slice(0, 60),
+    };
+    emit();
+  },
+
   addTeamMember(member: Omit<TeamMember, 'id' | 'active'>) {
     const newMember: TeamMember = {
       ...member,

@@ -3,6 +3,7 @@ import { Sun, Moon, Lock } from 'lucide-react';
 import { useFieldOps, fieldOpsActions, ApprovalItem } from '../lib/fieldOpsStore';
 import { useAuthStatus } from '../lib/authService';
 import { AdminAccessPanel } from './AdminAccessPanel';
+import { AtelierSelect } from './AtelierSelect';
 import { SimpleMoneyBoard } from './SimpleMoneyBoard';
 import { AdminOpsHealthBar } from './AdminOpsHealthBar';
 import { WhatsAppFlexibleDrawer } from './WhatsAppFlexibleDrawer';
@@ -460,25 +461,25 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <select
+                <AtelierSelect
                   value={qrRole}
-                  onChange={(e) => setQrRole(e.target.value as 'Supervisor' | 'Supplier')}
-                  className="rounded-xl px-3 py-2 focus:outline-none cursor-pointer"
-                  style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
-                >
-                  <option value="Supervisor">Supervisor</option>
-                  <option value="Supplier">Supplier</option>
-                </select>
-                <select
+                  onChange={(val) => setQrRole(val as 'Supervisor' | 'Supplier')}
+                  options={[
+                    { value: 'Supervisor', label: 'Supervisor' },
+                    { value: 'Supplier', label: 'Supplier' },
+                  ]}
+                  ariaLabel="QR role"
+                />
+                <AtelierSelect
                   value={qrLang}
-                  onChange={(e) => setQrLang(e.target.value as 'en' | 'te' | 'hi')}
-                  className="rounded-xl px-3 py-2 focus:outline-none cursor-pointer"
-                  style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
-                >
-                  <option value="te">తెలుగు (TE)</option>
-                  <option value="hi">हिन्दी (HI)</option>
-                  <option value="en">English (EN)</option>
-                </select>
+                  onChange={(val) => setQrLang(val as 'en' | 'te' | 'hi')}
+                  options={[
+                    { value: 'te', label: 'తెలుగు (TE)' },
+                    { value: 'hi', label: 'हिन्दी (HI)' },
+                    { value: 'en', label: 'English (EN)' },
+                  ]}
+                  ariaLabel="QR language"
+                />
               </div>
 
               <div

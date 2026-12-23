@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { UserRole } from '../types';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
+import { AtelierSelect } from './AtelierSelect';
 import {
   useAuthStatus,
   setOwnerPin,
@@ -392,16 +393,14 @@ export const AdminAccessPanel: React.FC = () => {
           className="lg:col-span-3 min-h-[42px] rounded-xl px-3 text-xs focus:outline-none border"
           style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
         />
-        <select
+        <AtelierSelect
+          className="lg:col-span-2 w-full"
+          size="lg"
           value={role}
-          onChange={(e) => setRole(e.target.value as UserRole)}
-          className="lg:col-span-2 min-h-[42px] rounded-xl px-3 text-xs focus:outline-none border cursor-pointer"
-          style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
-        >
-          {ALL_ROLES.map((r) => (
-            <option key={r} value={r}>{r}</option>
-          ))}
-        </select>
+          onChange={(val) => setRole(val as UserRole)}
+          options={ALL_ROLES.map((r) => ({ value: r, label: r }))}
+          ariaLabel="Role"
+        />
         <input
           type="text"
           value={site}
@@ -418,16 +417,18 @@ export const AdminAccessPanel: React.FC = () => {
           className="lg:col-span-2 min-h-[42px] rounded-xl px-3 text-xs vt-num focus:outline-none border"
           style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
         />
-        <select
+        <AtelierSelect
+          className="lg:col-span-1 w-full"
+          size="lg"
           value={lang}
-          onChange={(e) => setLang(e.target.value as 'en' | 'te' | 'hi')}
-          className="lg:col-span-1 min-h-[42px] rounded-xl px-2 text-xs focus:outline-none border cursor-pointer"
-          style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
-        >
-          <option value="te">తెలుగు</option>
-          <option value="hi">हिन्दी</option>
-          <option value="en">EN</option>
-        </select>
+          onChange={(val) => setLang(val as 'en' | 'te' | 'hi')}
+          options={[
+            { value: 'te', label: 'తెలుగు' },
+            { value: 'hi', label: 'हिन्दी' },
+            { value: 'en', label: 'EN' },
+          ]}
+          ariaLabel="Language"
+        />
         <button
           type="submit"
           className="sm:col-span-2 lg:col-span-1 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer vt-tactile"
@@ -471,16 +472,18 @@ export const AdminAccessPanel: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <select
+              <AtelierSelect
+                className="w-[104px]"
+                size="sm"
                 value={m.lang}
-                onChange={(e) => fieldOpsActions.setTeamMemberLang(m.id, e.target.value as 'en' | 'te' | 'hi')}
-                className="min-h-[36px] rounded-lg px-2.5 text-xs border cursor-pointer focus:outline-none"
-                style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
-              >
-                <option value="te">తెలుగు</option>
-                <option value="hi">हिन्दी</option>
-                <option value="en">EN</option>
-              </select>
+                onChange={(val) => fieldOpsActions.setTeamMemberLang(m.id, val as 'en' | 'te' | 'hi')}
+                options={[
+                  { value: 'te', label: 'తెలుగు' },
+                  { value: 'hi', label: 'हिन्दी' },
+                  { value: 'en', label: 'EN' },
+                ]}
+                ariaLabel={`Language for ${m.name}`}
+              />
 
               <button
                 type="button"

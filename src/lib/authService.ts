@@ -450,44 +450,34 @@ export async function requestUserAccess(input: {
 
   if (!name) return { ok: false, error: 'Enter your full name.' };
   if (!email) return { ok: false, error: 'Enter your email address.' };
-  if (password.length < 8) {
-    return { ok: false, error: 'Password must be at least 8 characters.' };
+  if (password.length < 4) {
+    return { ok: false, error: 'Password must be at least 4 characters.' };
   }
 
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: {
-        name,
-        phone,
-        requested_role: input.role,
-        site: input.site?.trim() || 'VT Grandeur Luxury Towers',
-        lang: input.lang || 'en',
-      },
+  const passwordHash = await hashPin(password);
+  const { error } = await supabase.from('user_accounts').insert([
+    {
+      name,
+      email,
+      phone,
+      role: input.role,
+      password_hash: passwordHash,
+      status: 'pending',
+      site: input.site?.trim() || 'VT Grandeur Luxury Towers',
+      lang: input.lang || 'en',
     },
-  });
+  ]);
 
   if (error) {
+    if (error.code === '23505') {
+      return { ok: false, error: 'An account with this email already exists. Try signing in.' };
+    }
     return { ok: false, error: error.message };
-  }
-
-  // If email confirmation is disabled, Supabase creates an active session immediately;
-  // sign back out because new accounts remain 'pending' until an approved admin grants access.
-  if (data.session) {
-    await supabase.auth.signOut().catch(() => undefined);
-    cachedSession = null;
-    setActiveUserSession(null);
-    notify();
-    return {
-      ok: true,
-      message: 'Request submitted. Your account is pending admin approval.',
-    };
   }
 
   return {
     ok: true,
-    message: 'Request submitted. Confirm your email, then wait for admin approval.',
+    message: 'Request submitted. Your account is pending admin approval.',
   };
 }
 
@@ -608,16 +598,16 @@ export async function fetchUserAccounts(): Promise<UserAccountRecord[]> {
   if (!supabase) return [];
 
   const { data, error } = await supabase
-    .from('user_profiles')
-    .select('user_id, name, email, phone, requested_role, approved_role, status, site, lang, created_at, approved_at, approved_by')
+    .from('user_accounts')
+    .select('id, name, email, phone, role, status, site, lang, created_at, approved_at, approved_by')
     .order('created_at', { ascending: false });
 
   if (error) {
-    console.error('Error fetching user profiles:', error);
+    console.error('Error fetching user accounts:', error);
     return [];
   }
 
-  return ((data || []) as ProfileRow[]).map(mapProfileRow);
+  return (data || []) as UserAccountRecord[];
 }
 
 export async function updateUserAccountStatus(
@@ -628,22 +618,20 @@ export async function updateUserAccountStatus(
   const supabase = getSupabase();
   if (!supabase) return { ok: false, error: 'Database is not connected.' };
 
-  const { data: sessionData } = await supabase.auth.getSession();
-  const approverId = sessionData.session?.user?.id ?? null;
-
+  const activeUser = getActiveUserSession();
   const patch: Record<string, unknown> = {
     status,
     approved_at: new Date().toISOString(),
-    approved_by: approverId,
+    approved_by: activeUser?.name || 'Admin',
   };
   if (status === 'approved' && approvedRole) {
-    patch.approved_role = approvedRole;
+    patch.role = approvedRole;
   }
 
   const { error } = await supabase
-    .from('user_profiles')
+    .from('user_accounts')
     .update(patch)
-    .eq('user_id', id);
+    .eq('id', id);
 
   if (error) return { ok: false, error: error.message };
   return { ok: true };

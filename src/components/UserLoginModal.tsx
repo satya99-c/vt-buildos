@@ -254,10 +254,10 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
             <input
               type="password"
               required
-              minLength={8}
+              minLength={4}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 8 characters"
+              placeholder="Minimum 4 characters"
               className="w-full min-h-[42px] rounded-xl px-3 text-xs border focus:outline-none"
               style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
             />

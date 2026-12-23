@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, ShieldCheck, UserPlus, LogIn } from 'lucide-react';
 import { UserRole } from '../types';
 import { requestUserAccess, signInWithCredentials } from '../lib/authService';
@@ -41,6 +42,14 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err' | 'warn'; text: string } | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,17 +100,21 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
     }
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
       style={{ backgroundColor: 'rgba(0, 0, 0, 0.72)', backdropFilter: 'blur(8px)' }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="vt-user-login-title"
+      onClick={onClose}
     >
       <div
         className="w-full max-w-md rounded-3xl p-6 space-y-5 border shadow-2xl"
         style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)' }}
+        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -294,6 +307,7 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
           </button>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

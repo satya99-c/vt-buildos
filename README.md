@@ -142,7 +142,7 @@ flowchart LR
 ## Key Features
 
 ### Parametric BOQ & Construction Cost Estimator (Kakinada / AP G.O. 119)
-- **Simple by default:** Clean `Kakinada Norms | Manual Area` toggle, 4 core inputs (`Plot Width`, `Plot Length`, `Finish Quality`, `Builder Margin`), plus spacious `Building Type` (`Individual House` | `Group House` | `Apartment`) and `Floors` (`G+0`..`G+3` | `Custom` with inline `− G+N +` stepper up to `G+20`) pill rails.
+- **Simple by default:** Clean `Kakinada Norms | Manual Area` toggle, 3 core inputs (`Plot Width`, `Plot Length`, `Finish Quality`), plus spacious `Building Type` (`Individual House` | `Group House` | `Apartment`) and `Floors` (`G+0`..`G+3` | `Custom` with inline `− G+N +` stepper up to `G+20`) pill rails.
 - **Auto-computed AP Building Rules 2017 (G.O.Ms.No.119 · Table-17) setbacks:** Computes front/rear/side setbacks (m & ft), net buildable footprint, coverage %, stilt parking (`55%` BOQ basis), and compliance warnings.
 - **Progressive `More options` drawer:** Client & Project Name, Road Width, Stilt Parking toggle, independent Front/Rear/Left/Right setback overrides, per-floor custom area overrides (partial top floors / terraces), and custom unit rates for **all 12 turnkey scopes** (including Woodwork, Painting/Waterproofing, Sanitary/Kitchen, and Excavation/Shuttering).
 - **Single-source-of-truth proposals:** Save, reopen, duplicate, delete, export branded **jsPDF** / Print quotations, and **promote estimates directly into `ProjectsView`**.
@@ -160,6 +160,7 @@ flowchart LR
 
 ### Authentication & Access Control (Optional, Off by Default)
 - **4-Digit Owner PIN Lock (`src/lib/authService.ts`):** Salted SHA-256 hash stored locally, session-scoped unlock (`sessionStorage`), 5-attempt / 30-second lockout, and direct URL gating (`?mode=command`, `?mode=admin`).
+- **Individual Login & Admin Approval (`UserLoginModal.tsx`, `AdminAccessPanel.tsx`):** Sign In / Request Access modal with pending approval queue in Command Brief (`Approve` / `Reject` synced to the Access Matrix). *(Note: requires the `user_accounts` table in Supabase; for production harden by migrating password verification to Supabase Auth.)*
 - **Auto-Activating Supabase Auth Adapter:** Sign In, Create Account, and Magic Link tabs inside the lazy-loaded Atelier `AuthGateModal.tsx` when Supabase credentials are configured.
 - **Site Gate QR Role Lock:** Field links with `?mode=user&role=...` hide `Switch Role` and `Command Suite` navigation automatically.
 

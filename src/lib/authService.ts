@@ -444,12 +444,24 @@ export async function signInWithCredentials(input: {
     return { ok: false, error: 'Enter your email or phone and password.' };
   }
 
-  const { data, error } = await supabase
+  const cols = 'id, name, email, phone, role, password_hash, status, site, lang, created_at, approved_at, approved_by';
+  let { data, error } = await supabase
     .from('user_accounts')
-    .select('id, name, email, phone, role, password_hash, status, site, lang, created_at, approved_at, approved_by')
-    .or(`email.eq.${identifier},phone.eq.${identifier}`)
+    .select(cols)
+    .eq('email', identifier)
     .limit(1)
     .maybeSingle();
+
+  if (!error && !data) {
+    const byPhone = await supabase
+      .from('user_accounts')
+      .select(cols)
+      .eq('phone', input.identifier.trim())
+      .limit(1)
+      .maybeSingle();
+    data = byPhone.data;
+    error = byPhone.error;
+  }
 
   if (error) {
     return { ok: false, error: error.message };

@@ -110,7 +110,8 @@ function buildSnapshot(): AuthSnapshot {
   const cfg = readLockConfig();
   const mode: AuthMode = getSupabase() ? 'supabase' : 'local';
   const pinUnlocked = readPinUnlocked();
-  const supabaseSignedIn = Boolean(cachedSession?.user);
+  const activeUser = getActiveUserSession();
+  const supabaseSignedIn = Boolean(cachedSession?.user) || Boolean(activeUser);
   const needsSupabase = mode === 'supabase' && !supabaseSignedIn;
   const needsPin = cfg.enabled && !pinUnlocked;
 
@@ -120,7 +121,7 @@ function buildSnapshot(): AuthSnapshot {
     pinUnlocked,
     failedAttempts: cfg.failedAttempts,
     lockedUntil: cfg.lockedUntil,
-    supabaseUserEmail: cachedSession?.user?.email ?? null,
+    supabaseUserEmail: cachedSession?.user?.email ?? activeUser?.email ?? null,
     supabaseSignedIn,
     requiresAdminAuth: needsSupabase || needsPin,
   };
@@ -300,6 +301,7 @@ export async function signOutAll(): Promise<void> {
     }
   }
   cachedSession = null;
+  setActiveUserSession(null);
   writePinUnlocked(false);
   notify();
 }
@@ -372,6 +374,7 @@ export function setActiveUserSession(user: UserAccountRecord | null): void {
   } catch {
     // Ignore storage errors
   }
+  notify();
 }
 
 export async function requestUserAccess(input: {

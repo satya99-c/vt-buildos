@@ -49,38 +49,81 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
     setTimeout(() => setToast(null), 3200);
   };
 
-  const totalBuiltUpArea = (builtUpPerFloor || 0) * (floors || 0);
-  const plotAreaSqFt = (plotWidth || 0) * (plotLength || 0);
+  const totalBuiltUpArea = Math.max(0, builtUpPerFloor || 0) * Math.max(0, floors || 0);
+  const plotAreaSqFt = Math.max(0, plotWidth || 0) * Math.max(0, plotLength || 0);
   const plotAreaSqYds = plotAreaSqFt > 0 ? (plotAreaSqFt / 9).toFixed(1) : '0';
 
-  // Dynamic engineering quantity estimators based on Indian Standard Codes (IS 456)
+  const TIER_RATES = {
+    Standard: { tile: 85, woodwork: 180, paint: 115, sanitary: 110, shuttering: 120, mep: 210, labour: 420 },
+    Premium: { tile: 135, woodwork: 270, paint: 170, sanitary: 195, shuttering: 140, mep: 290, labour: 480 },
+    Luxury: { tile: 220, woodwork: 420, paint: 260, sanitary: 330, shuttering: 175, mep: 410, labour: 560 },
+  } as const;
+
+  // Base structural rates per sq.ft (IS 456 / AP-TS turnkey norms)
+  const CEMENT_RATE = 390;
+  const STEEL_RATE = 66000;
+  const SAND_RATE = 4200;
+  const AGG_RATE = 3400;
+  const BRICK_RATE = 9.5;
+  const BASE_STRUCTURAL_PER_SQFT = 0.45 * CEMENT_RATE + 0.0038 * STEEL_RATE + 0.018 * SAND_RATE + 0.015 * AGG_RATE + 8.2 * BRICK_RATE;
+
+  const tierEstimateRate = (tier: 'Standard' | 'Premium' | 'Luxury') => {
+    const t = TIER_RATES[tier];
+    return Math.round(BASE_STRUCTURAL_PER_SQFT + t.tile * 1.2 + t.woodwork + t.paint + t.sanitary + t.shuttering + t.mep + t.labour);
+  };
+
+  const tr = TIER_RATES[finishQuality];
+
+  // Single source of truth used by UI table, jsPDF download, and Print iframe
   const cementBags = totalBuiltUpArea > 0 ? Math.round(totalBuiltUpArea * 0.45) : 0;
-  const cementCost = cementBags * 380;
+  const cementCost = cementBags * CEMENT_RATE;
 
   const steelTons = totalBuiltUpArea > 0 ? Number(((totalBuiltUpArea * 3.8) / 1000).toFixed(2)) : 0;
-  const steelCost = Math.round(steelTons * 64500);
+  const steelCost = Math.round(steelTons * STEEL_RATE);
 
   const sandBrass = totalBuiltUpArea > 0 ? Number((totalBuiltUpArea * 0.018).toFixed(1)) : 0;
-  const sandCost = Math.round(sandBrass * 3800);
+  const sandCost = Math.round(sandBrass * SAND_RATE);
 
   const aggregateBrass = totalBuiltUpArea > 0 ? Number((totalBuiltUpArea * 0.015).toFixed(1)) : 0;
-  const aggregateCost = Math.round(aggregateBrass * 3200);
+  const aggregateCost = Math.round(aggregateBrass * AGG_RATE);
 
   const brickPcs = totalBuiltUpArea > 0 ? Math.round(totalBuiltUpArea * 8.2) : 0;
-  const brickCost = Math.round(brickPcs * 9.5);
+  const brickCost = Math.round(brickPcs * BRICK_RATE);
 
-  const tileRate = finishQuality === 'Luxury' ? 140 : finishQuality === 'Premium' ? 95 : 65;
-  const tileCost = totalBuiltUpArea > 0 ? Math.round(totalBuiltUpArea * 1.2 * tileRate) : 0;
+  const tileSqFt = totalBuiltUpArea > 0 ? Math.round(totalBuiltUpArea * 1.2) : 0;
+  const tileRate = tr.tile;
+  const tileCost = tileSqFt * tileRate;
 
-  const mepRate = finishQuality === 'Luxury' ? 320 : finishQuality === 'Premium' ? 240 : 180;
-  const mepCost = totalBuiltUpArea > 0 ? Math.round(totalBuiltUpArea * mepRate) : 0;
+  const woodworkCost = totalBuiltUpArea * tr.woodwork;
+  const paintCost = totalBuiltUpArea * tr.paint;
+  const sanitaryCost = totalBuiltUpArea * tr.sanitary;
+  const shutteringCost = totalBuiltUpArea * tr.shuttering;
 
-  const labourRate = finishQuality === 'Luxury' ? 480 : finishQuality === 'Premium' ? 420 : 360;
-  const labourCost = totalBuiltUpArea > 0 ? Math.round(totalBuiltUpArea * labourRate) : 0;
+  const mepRate = tr.mep;
+  const mepCost = totalBuiltUpArea * mepRate;
 
-  const totalMaterialCost = cementCost + steelCost + sandCost + aggregateCost + brickCost + tileCost + mepCost;
+  const labourRate = tr.labour;
+  const labourCost = totalBuiltUpArea * labourRate;
+
+  const boqItems = [
+    { desc: 'UltraTech PPC / OPC 53 Grade Cement', cat: 'Cement', qtyText: cementBags.toLocaleString('en-IN'), unit: '50kg Bags', rateText: CEMENT_RATE.toLocaleString('en-IN'), amount: cementCost },
+    { desc: 'Tata Tiscon Fe 550D TMT Reinforcement Steel', cat: 'Steel', qtyText: steelTons.toString(), unit: 'Metric Ton', rateText: STEEL_RATE.toLocaleString('en-IN'), amount: steelCost },
+    { desc: 'Zone-II Washed River Sand / M-Sand', cat: 'Sand', qtyText: sandBrass.toString(), unit: 'Brass', rateText: SAND_RATE.toLocaleString('en-IN'), amount: sandCost },
+    { desc: '20mm Granite Blue Metal Aggregate', cat: 'Aggregates', qtyText: aggregateBrass.toString(), unit: 'Brass', rateText: AGG_RATE.toLocaleString('en-IN'), amount: aggregateCost },
+    { desc: 'First-Class Wirecut Clay / AAC Bricks', cat: 'Masonry', qtyText: brickPcs.toLocaleString('en-IN'), unit: 'Pcs', rateText: BRICK_RATE.toFixed(2), amount: brickCost },
+    { desc: 'Vitrified Flooring & Wall Tiles (incl. 20% wastage)', cat: 'Finishes', qtyText: tileSqFt.toLocaleString('en-IN'), unit: 'Sq.Ft', rateText: tileRate.toLocaleString('en-IN'), amount: tileCost },
+    { desc: 'Doors, Windows, UPVC & Woodwork', cat: 'Woodwork', qtyText: totalBuiltUpArea.toLocaleString('en-IN'), unit: 'Sq.Ft', rateText: tr.woodwork.toLocaleString('en-IN'), amount: woodworkCost },
+    { desc: 'Painting, Putty & Terrace Waterproofing', cat: 'Painting', qtyText: totalBuiltUpArea.toLocaleString('en-IN'), unit: 'Sq.Ft', rateText: tr.paint.toLocaleString('en-IN'), amount: paintCost },
+    { desc: 'Sanitaryware, CP Fittings & Kitchen Platform', cat: 'Sanitary', qtyText: totalBuiltUpArea.toLocaleString('en-IN'), unit: 'Sq.Ft', rateText: tr.sanitary.toLocaleString('en-IN'), amount: sanitaryCost },
+    { desc: 'Excavation, PCC, Shuttering & Misc. Civil', cat: 'Shuttering', qtyText: totalBuiltUpArea.toLocaleString('en-IN'), unit: 'Sq.Ft', rateText: tr.shuttering.toLocaleString('en-IN'), amount: shutteringCost },
+    { desc: 'Concealed MEP (Polycab & Supreme CPVC)', cat: 'Services', qtyText: totalBuiltUpArea.toLocaleString('en-IN'), unit: 'Sq.Ft', rateText: mepRate.toLocaleString('en-IN'), amount: mepCost },
+    { desc: 'Direct Civil & Structural Labour Wages', cat: 'Labour', qtyText: totalBuiltUpArea.toLocaleString('en-IN'), unit: 'Sq.Ft', rateText: labourRate.toLocaleString('en-IN'), amount: labourCost },
+  ];
+
+  const totalMaterialCost = boqItems.slice(0, -1).reduce((sum, item) => sum + item.amount, 0);
   const directCivilCost = totalMaterialCost + labourCost;
-  const contractorMargin = Math.round(directCivilCost * ((contractorMarginPct || 0) / 100));
+  const safeMarginPct = Math.min(100, Math.max(0, contractorMarginPct || 0));
+  const contractorMargin = Math.round(directCivilCost * (safeMarginPct / 100));
   const grandQuotationTotal = directCivilCost + contractorMargin;
   const ratePerSqFt = totalBuiltUpArea > 0 ? Math.round(grandQuotationTotal / totalBuiltUpArea) : 0;
 
@@ -184,17 +227,15 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
 
       y += 7;
 
-      // Table Rows
-      const items = [
-        { desc: 'UltraTech PPC / OPC 53 Grade Cement', cat: 'Cement', qty: cementBags.toLocaleString(), unit: '50kg Bags', rate: '380', amt: cementCost.toLocaleString() },
-        { desc: 'Tata Tiscon Fe 550D TMT Reinforcement Steel', cat: 'Steel', qty: steelTons.toString(), unit: 'Metric Ton', rate: '64,500', amt: steelCost.toLocaleString() },
-        { desc: 'Zone-II Double Washed River Sand / M-Sand', cat: 'Sand', qty: sandBrass.toString(), unit: 'Brass', rate: '3,800', amt: sandCost.toLocaleString() },
-        { desc: '20mm Granite Blue Metal Coarse Aggregate', cat: 'Aggregates', qty: aggregateBrass.toString(), unit: 'Brass', rate: '3,200', amt: aggregateCost.toLocaleString() },
-        { desc: 'First Class Table-Moulded Wirecut Bricks', cat: 'Masonry', qty: brickPcs.toLocaleString(), unit: 'Pcs', rate: '9.50', amt: brickCost.toLocaleString() },
-        { desc: 'Kajaria Vitrified Flooring & Wall Tiles', cat: 'Finishes', qty: totalBuiltUpArea > 0 ? (totalBuiltUpArea * 1.2).toLocaleString() : '0', unit: 'Sq.Ft', rate: tileRate.toString(), amt: tileCost.toLocaleString() },
-        { desc: 'Concealed MEP (Polycab & Supreme CPVC)', cat: 'Services', qty: totalBuiltUpArea.toLocaleString(), unit: 'Sq.Ft', rate: mepRate.toString(), amt: mepCost.toLocaleString() },
-        { desc: 'Direct Civil & Structural Labour Wages', cat: 'Labour', qty: totalBuiltUpArea.toLocaleString(), unit: 'Sq.Ft', rate: labourRate.toString(), amt: labourCost.toLocaleString() },
-      ];
+      // Table Rows (single source of truth)
+      const items = boqItems.map((item) => ({
+        desc: item.desc,
+        cat: item.cat,
+        qty: item.qtyText,
+        unit: item.unit,
+        rate: item.rateText,
+        amt: item.amount.toLocaleString('en-IN'),
+      }));
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.5);
@@ -379,70 +420,19 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
             </tr>
           </thead>
           <tbody>
+            ${boqItems
+              .map(
+                (item) => `
             <tr>
-              <td><strong>UltraTech PPC / OPC 53 Grade Cement</strong></td>
-              <td>Cement</td>
-              <td class="text-right font-mono">${cementBags.toLocaleString()}</td>
-              <td>50kg Bags</td>
-              <td class="text-right font-mono">₹380</td>
-              <td class="text-right font-mono">₹${cementCost.toLocaleString()}</td>
-            </tr>
-            <tr>
-              <td><strong>Tata Tiscon Fe 550D TMT Reinforcement Steel</strong></td>
-              <td>Steel</td>
-              <td class="text-right font-mono">${steelTons}</td>
-              <td>MT</td>
-              <td class="text-right font-mono">₹64,500</td>
-              <td class="text-right font-mono">₹${steelCost.toLocaleString()}</td>
-            </tr>
-            <tr>
-              <td><strong>Zone-II Double Washed River Sand</strong></td>
-              <td>Sand</td>
-              <td class="text-right font-mono">${sandBrass}</td>
-              <td>Brass</td>
-              <td class="text-right font-mono">₹3,800</td>
-              <td class="text-right font-mono">₹${sandCost.toLocaleString()}</td>
-            </tr>
-            <tr>
-              <td><strong>20mm Granite Blue Metal Coarse Aggregate</strong></td>
-              <td>Aggregate</td>
-              <td class="text-right font-mono">${aggregateBrass}</td>
-              <td>Brass</td>
-              <td class="text-right font-mono">₹3,200</td>
-              <td class="text-right font-mono">₹${aggregateCost.toLocaleString()}</td>
-            </tr>
-            <tr>
-              <td><strong>First-Class Wirecut Table Moulded Clay Bricks</strong></td>
-              <td>Masonry</td>
-              <td class="text-right font-mono">${brickPcs.toLocaleString()}</td>
-              <td>Pcs</td>
-              <td class="text-right font-mono">₹9.50</td>
-              <td class="text-right font-mono">₹${brickCost.toLocaleString()}</td>
-            </tr>
-            <tr>
-              <td><strong>Vitrified Flooring & Designer Wall Tiles</strong></td>
-              <td>Finishes</td>
-              <td class="text-right font-mono">${totalBuiltUpArea > 0 ? (totalBuiltUpArea * 1.2).toLocaleString() : '0'}</td>
-              <td>Sq.Ft</td>
-              <td class="text-right font-mono">₹${tileRate}</td>
-              <td class="text-right font-mono">₹${tileCost.toLocaleString()}</td>
-            </tr>
-            <tr>
-              <td><strong>Concealed MEP (Polycab & Supreme CPVC)</strong></td>
-              <td>MEP</td>
-              <td class="text-right font-mono">${totalBuiltUpArea.toLocaleString()}</td>
-              <td>Sq.Ft</td>
-              <td class="text-right font-mono">₹${mepRate}</td>
-              <td class="text-right font-mono">₹${mepCost.toLocaleString()}</td>
-            </tr>
-            <tr>
-              <td><strong>Direct Civil & Structural Labour Wages</strong></td>
-              <td>Labour</td>
-              <td class="text-right font-mono">${totalBuiltUpArea.toLocaleString()}</td>
-              <td>Sq.Ft</td>
-              <td class="text-right font-mono">₹${labourRate}</td>
-              <td class="text-right font-mono">₹${labourCost.toLocaleString()}</td>
-            </tr>
+              <td><strong>${item.desc}</strong></td>
+              <td>${item.cat}</td>
+              <td class="text-right font-mono">${item.qtyText}</td>
+              <td>${item.unit}</td>
+              <td class="text-right font-mono">₹${item.rateText}</td>
+              <td class="text-right font-mono">₹${item.amount.toLocaleString('en-IN')}</td>
+            </tr>`
+              )
+              .join('')}
           </tbody>
         </table>
 
@@ -667,9 +657,10 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
             <label className="text-slate-400 block mb-1 font-medium">Plot Width (ft)</label>
             <input
               type="number"
+              min={0}
               value={plotWidth === 0 ? '' : plotWidth}
               placeholder="0"
-              onChange={(e) => setPlotWidth(e.target.value === '' ? 0 : Number(e.target.value))}
+              onChange={(e) => setPlotWidth(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
               className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400"
             />
           </div>
@@ -678,20 +669,23 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
             <label className="text-slate-400 block mb-1 font-medium">Plot Length (ft)</label>
             <input
               type="number"
+              min={0}
               value={plotLength === 0 ? '' : plotLength}
               placeholder="0"
-              onChange={(e) => setPlotLength(e.target.value === '' ? 0 : Number(e.target.value))}
+              onChange={(e) => setPlotLength(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
               className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400"
             />
           </div>
 
           <div>
-            <label className="text-slate-400 block mb-1 font-medium">Floors (G+N)</label>
+            <label className="text-slate-400 block mb-1 font-medium">Total Floors (incl. G)</label>
             <input
               type="number"
+              min={0}
+              step={1}
               value={floors === 0 ? '' : floors}
               placeholder="0"
-              onChange={(e) => setFloors(e.target.value === '' ? 0 : Number(e.target.value))}
+              onChange={(e) => setFloors(e.target.value === '' ? 0 : Math.max(0, Math.floor(Number(e.target.value))))}
               className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400"
             />
           </div>
@@ -700,11 +694,21 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
             <label className="text-slate-400 block mb-1 font-medium">Area / Floor (sq.ft)</label>
             <input
               type="number"
+              min={0}
               value={builtUpPerFloor === 0 ? '' : builtUpPerFloor}
               placeholder="0"
-              onChange={(e) => setBuiltUpPerFloor(e.target.value === '' ? 0 : Number(e.target.value))}
+              onChange={(e) => setBuiltUpPerFloor(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
               className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400"
             />
+            {plotAreaSqFt > 0 && builtUpPerFloor === 0 && (
+              <button
+                type="button"
+                onClick={() => setBuiltUpPerFloor(plotAreaSqFt)}
+                className="mt-1 text-[10px] font-mono text-cyan-400 underline cursor-pointer"
+              >
+                Use plot area ({plotAreaSqFt.toLocaleString('en-IN')})
+              </button>
+            )}
           </div>
 
           <div>
@@ -714,9 +718,9 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
               onChange={(e) => setFinishQuality(e.target.value as any)}
               className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
             >
-              <option value="Standard">Standard (₹1,900/sqft)</option>
-              <option value="Premium">Premium (₹2,400/sqft)</option>
-              <option value="Luxury">Luxury (₹3,100/sqft)</option>
+              <option value="Standard">Standard (~₹{tierEstimateRate('Standard').toLocaleString('en-IN')}/sqft)</option>
+              <option value="Premium">Premium (~₹{tierEstimateRate('Premium').toLocaleString('en-IN')}/sqft)</option>
+              <option value="Luxury">Luxury (~₹{tierEstimateRate('Luxury').toLocaleString('en-IN')}/sqft)</option>
             </select>
           </div>
 
@@ -724,9 +728,13 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
             <label className="text-slate-400 block mb-1 font-medium">Builder Margin (%)</label>
             <input
               type="number"
+              min={0}
+              max={100}
               value={contractorMarginPct === 0 ? '' : contractorMarginPct}
               placeholder="0"
-              onChange={(e) => setContractorMarginPct(e.target.value === '' ? 0 : Number(e.target.value))}
+              onChange={(e) =>
+                setContractorMarginPct(e.target.value === '' ? 0 : Math.min(100, Math.max(0, Number(e.target.value))))
+              }
               className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400"
             />
           </div>
@@ -764,70 +772,21 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5 font-medium">
-              <tr className="hover:bg-white/[0.02]">
-                <td className="p-4 text-white font-bold">UltraTech PPC / OPC 53 Grade Cement</td>
-                <td className="p-4 text-slate-400">Cement & Binders</td>
-                <td className="p-4 text-right font-mono text-slate-200">{cementBags.toLocaleString()}</td>
-                <td className="p-4 text-slate-400">50kg Bags</td>
-                <td className="p-4 text-right font-mono text-slate-300">₹380</td>
-                <td className="p-4 text-right font-mono text-white font-bold">₹{cementCost.toLocaleString()}</td>
-              </tr>
-              <tr className="hover:bg-white/[0.02]">
-                <td className="p-4 text-white font-bold">Tata Tiscon Fe 550D TMT Reinforcement Steel</td>
-                <td className="p-4 text-slate-400">Reinforcement</td>
-                <td className="p-4 text-right font-mono text-slate-200">{steelTons}</td>
-                <td className="p-4 text-slate-400">Metric Tons</td>
-                <td className="p-4 text-right font-mono text-slate-300">₹64,500</td>
-                <td className="p-4 text-right font-mono text-white font-bold">₹{steelCost.toLocaleString()}</td>
-              </tr>
-              <tr className="hover:bg-white/[0.02]">
-                <td className="p-4 text-white font-bold">Zone-II Double Washed M-Sand for Masonry & Plaster</td>
-                <td className="p-4 text-slate-400">Aggregates</td>
-                <td className="p-4 text-right font-mono text-slate-200">{sandBrass}</td>
-                <td className="p-4 text-slate-400">Brass (100 cft)</td>
-                <td className="p-4 text-right font-mono text-slate-300">₹3,800</td>
-                <td className="p-4 text-right font-mono text-white font-bold">₹{sandCost.toLocaleString()}</td>
-              </tr>
-              <tr className="hover:bg-white/[0.02]">
-                <td className="p-4 text-white font-bold">20mm Hard Granite Blue Metal Coarse Aggregate</td>
-                <td className="p-4 text-slate-400">Aggregates</td>
-                <td className="p-4 text-right font-mono text-slate-200">{aggregateBrass}</td>
-                <td className="p-4 text-slate-400">Brass</td>
-                <td className="p-4 text-right font-mono text-slate-300">₹3,200</td>
-                <td className="p-4 text-right font-mono text-white font-bold">₹{aggregateCost.toLocaleString()}</td>
-              </tr>
-              <tr className="hover:bg-white/[0.02]">
-                <td className="p-4 text-white font-bold">First Class Table-Moulded Wirecut Clay Bricks</td>
-                <td className="p-4 text-slate-400">Masonry</td>
-                <td className="p-4 text-right font-mono text-slate-200">{brickPcs.toLocaleString()}</td>
-                <td className="p-4 text-slate-400">Numbers</td>
-                <td className="p-4 text-right font-mono text-slate-300">₹9.50</td>
-                <td className="p-4 text-right font-mono text-white font-bold">₹{brickCost.toLocaleString()}</td>
-              </tr>
-              <tr className="hover:bg-white/[0.02]">
-                <td className="p-4 text-white font-bold">Kajaria Vitrified Flooring & Designer Wall Tiles</td>
-                <td className="p-4 text-slate-400">Finishes</td>
-                <td className="p-4 text-right font-mono text-slate-200">{totalBuiltUpArea > 0 ? (totalBuiltUpArea * 1.2).toLocaleString() : '0'}</td>
-                <td className="p-4 text-slate-400">Sq.Ft</td>
-                <td className="p-4 text-right font-mono text-slate-300">₹{tileRate}</td>
-                <td className="p-4 text-right font-mono text-white font-bold">₹{tileCost.toLocaleString()}</td>
-              </tr>
-              <tr className="hover:bg-white/[0.02]">
-                <td className="p-4 text-white font-bold">Concealed MEP (Polycab FRLS Wires & Supreme CPVC Pipes)</td>
-                <td className="p-4 text-slate-400">Services</td>
-                <td className="p-4 text-right font-mono text-slate-200">{totalBuiltUpArea.toLocaleString()}</td>
-                <td className="p-4 text-slate-400">Sq.Ft</td>
-                <td className="p-4 text-right font-mono text-slate-300">₹{mepRate}</td>
-                <td className="p-4 text-right font-mono text-white font-bold">₹{mepCost.toLocaleString()}</td>
-              </tr>
-              <tr className="hover:bg-white/[0.02] bg-[#090D16]">
-                <td className="p-4 text-cyan-300 font-bold">Direct Civil & Structural Labour Wages</td>
-                <td className="p-4 text-slate-400">Muster Labour</td>
-                <td className="p-4 text-right font-mono text-slate-200">{totalBuiltUpArea.toLocaleString()}</td>
-                <td className="p-4 text-slate-400">Sq.Ft</td>
-                <td className="p-4 text-right font-mono text-slate-300">₹{labourRate}</td>
-                <td className="p-4 text-right font-mono text-cyan-300 font-bold">₹{labourCost.toLocaleString()}</td>
-              </tr>
+              {boqItems.map((item, idx) => {
+                const isLabour = idx === boqItems.length - 1;
+                return (
+                  <tr key={item.cat} className={`hover:bg-white/[0.02] ${isLabour ? 'bg-[#090D16]' : ''}`}>
+                    <td className={`p-4 font-bold ${isLabour ? 'text-cyan-300' : 'text-white'}`}>{item.desc}</td>
+                    <td className="p-4 text-slate-400">{item.cat}</td>
+                    <td className="p-4 text-right font-mono text-slate-200">{item.qtyText}</td>
+                    <td className="p-4 text-slate-400">{item.unit}</td>
+                    <td className="p-4 text-right font-mono text-slate-300">₹{item.rateText}</td>
+                    <td className={`p-4 text-right font-mono font-bold ${isLabour ? 'text-cyan-300' : 'text-white'}`}>
+                      ₹{item.amount.toLocaleString('en-IN')}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

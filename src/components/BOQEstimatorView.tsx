@@ -13,6 +13,11 @@ import {
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { useFieldOps, fieldOpsActions, BOQProposal } from '../lib/fieldOpsStore';
+import {
+  calculateKakinadaNorms,
+  BUILDING_TYPE_META,
+  NormBuildingType,
+} from '../lib/apBuildingNorms';
 import { Project } from '../types';
 
 interface BOQEstimatorViewProps {
@@ -32,6 +37,13 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
   const [clientName, setClientName] = useState<string>('');
   const [projectName, setProjectName] = useState<string>('');
 
+  // Kakinada / AP G.O. 119 Building Norms auto-calculator state
+  const [useGovtNorms, setUseGovtNorms] = useState<boolean>(true);
+  const [buildingType, setBuildingType] = useState<NormBuildingType>('individual');
+  const [floorsAboveGround, setFloorsAboveGround] = useState<number>(3); // default G+3
+  const [roadWidthM, setRoadWidthM] = useState<number>(9);
+  const [hasStilt, setHasStilt] = useState<boolean>(false);
+
   const [showPdfModal, setShowPdfModal] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -49,7 +61,20 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
     setTimeout(() => setToast(null), 3200);
   };
 
-  const totalBuiltUpArea = Math.max(0, builtUpPerFloor || 0) * Math.max(0, floors || 0);
+  const norms = calculateKakinadaNorms({
+    plotWidthFt: plotWidth,
+    plotLengthFt: plotLength,
+    floorsAboveGround,
+    roadWidthM,
+    buildingType,
+    hasStilt,
+  });
+
+  const activeFloors = useGovtNorms ? norms.habitableFloors : Math.max(0, floors || 0);
+  const activePerFloorSqFt = useGovtNorms ? norms.footprintSqFt : Math.max(0, builtUpPerFloor || 0);
+  const totalBuiltUpArea = useGovtNorms
+    ? norms.effectiveBoqAreaSqFt
+    : activePerFloorSqFt * activeFloors;
   const plotAreaSqFt = Math.max(0, plotWidth || 0) * Math.max(0, plotLength || 0);
   const plotAreaSqYds = plotAreaSqFt > 0 ? (plotAreaSqFt / 9).toFixed(1) : '0';
 
@@ -193,7 +218,13 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
       doc.setFontSize(8);
       doc.setTextColor(71, 85, 105);
       doc.text(`Plot: ${plotWidth} ft x ${plotLength} ft (${plotAreaSqFt} sq.ft / ${plotAreaSqYds} sq.yds)`, 112, y + 12);
-      doc.text(`Floors: ${floors} Floors (G+${Math.max(0, floors - 1)})`, 112, y + 17);
+      doc.text(
+        useGovtNorms
+          ? `Floors: ${activeFloors} (${hasStilt ? 'Stilt + ' : ''}G+${floorsAboveGround}) · ${BUILDING_TYPE_META[buildingType].label}`
+          : `Floors: ${activeFloors} Floors (G+${Math.max(0, activeFloors - 1)})`,
+        112,
+        y + 17
+      );
       doc.text(`Total Built-up Area: ${totalBuiltUpArea.toLocaleString()} sq.ft`, 112, y + 22);
 
       y += 34;
@@ -402,7 +433,11 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
           <div class="info-box">
             <strong>SITE & STRUCTURAL PARTICULARS:</strong><br/>
             <strong>Plot Dimensions:</strong> ${plotWidth} ft x ${plotLength} ft (${plotAreaSqFt} sq.ft / ${plotAreaSqYds} sq.yds)<br/>
-            <strong>Number of Floors:</strong> ${floors} Floors (G+${Math.max(0, floors - 1)})<br/>
+            <strong>Number of Floors:</strong> ${
+              useGovtNorms
+                ? `${activeFloors} (${hasStilt ? 'Stilt + ' : ''}G+${floorsAboveGround}) · ${BUILDING_TYPE_META[buildingType].label}`
+                : `${activeFloors} Floors (G+${Math.max(0, activeFloors - 1)})`
+            }<br/>
             <strong>Total Built-Up Area:</strong> ${totalBuiltUpArea.toLocaleString()} sq.ft
           </div>
         </div>
@@ -514,8 +549,8 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
       projectName: projectName.trim() || 'Residential Construction Turnkey',
       plotWidth,
       plotLength,
-      floors,
-      builtUpPerFloor,
+      floors: activeFloors,
+      builtUpPerFloor: activePerFloorSqFt,
       finishQuality,
       contractorMarginPct,
       totalBuiltUpArea,
@@ -526,6 +561,7 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
   };
 
   const handleReopenProposal = (p: BOQProposal) => {
+    setUseGovtNorms(false);
     setClientName(p.clientName);
     setProjectName(p.projectName);
     setPlotWidth(p.plotWidth);
@@ -619,15 +655,159 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
       {/* Input Parameters Section - Solid Surface, Default 0 with manual typing */}
       <div className="bg-[#0E1424] p-6 rounded-3xl border border-white/5 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <span>1. Site Dimensions & Building Specifications</span>
-            <span className="text-[10px] text-cyan-300 font-mono bg-[#090D16] px-2.5 py-0.5 rounded-full border border-cyan-400/30">
-              Manual Numeric Entry · Default 0
-            </span>
-          </h3>
+          <div className="flex flex-wrap items-center gap-3">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <span>1. Site Dimensions &amp; Kakinada Govt Norms (G.O. 119)</span>
+            </h3>
+            <label className="inline-flex items-center gap-2 text-[11px] font-semibold cursor-pointer px-3 py-1 rounded-full bg-[#090D16] border border-cyan-400/30 text-cyan-300">
+              <input
+                type="checkbox"
+                checked={useGovtNorms}
+                onChange={(e) => setUseGovtNorms(e.target.checked)}
+              />
+              <span>Auto-Calc Kakinada (AP G.O. 119) Setbacks</span>
+            </label>
+          </div>
 
-          <span className="text-xs text-slate-400">Enter parameters below</span>
+          <span className="text-[11px] text-slate-400 font-mono">
+            {useGovtNorms ? `KMC / KUDA · ${BUILDING_TYPE_META[buildingType].label}` : 'Manual Area Mode'}
+          </span>
         </div>
+
+        {/* Building Type & G+N Selector (Individual / Group House / Apartment) */}
+        {useGovtNorms && (
+          <div className="p-4 rounded-2xl bg-[#090D16] border border-white/10 space-y-3 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div className="md:col-span-5 space-y-1.5">
+                <span className="text-slate-400 font-medium block">Building Type (Kakinada / AP G.O. 119)</span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['individual', 'group', 'apartment'] as NormBuildingType[]).map((bt) => {
+                    const active = buildingType === bt;
+                    return (
+                      <button
+                        key={bt}
+                        type="button"
+                        onClick={() => {
+                          setBuildingType(bt);
+                          if (bt === 'apartment') setHasStilt(true);
+                        }}
+                        className={`px-2 py-2 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
+                          active
+                            ? 'bg-cyan-400 text-slate-950 border-cyan-400'
+                            : 'bg-[#0E1424] text-slate-300 border-white/10 hover:border-cyan-400/40'
+                        }`}
+                      >
+                        {BUILDING_TYPE_META[bt].label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="md:col-span-3 space-y-1.5">
+                <span className="text-slate-400 font-medium block">Floor Config (up to G+3)</span>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[0, 1, 2, 3].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setFloorsAboveGround(n)}
+                      className={`py-2 rounded-xl border text-[11px] font-mono font-bold transition cursor-pointer ${
+                        floorsAboveGround === n
+                          ? 'bg-cyan-400 text-slate-950 border-cyan-400'
+                          : 'bg-[#0E1424] text-slate-300 border-white/10 hover:border-cyan-400/40'
+                      }`}
+                    >
+                      G+{n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="text-slate-400 block mb-1 font-medium">Road Width</label>
+                <select
+                  value={roadWidthM}
+                  onChange={(e) => setRoadWidthM(Number(e.target.value))}
+                  className="w-full bg-[#0E1424] border border-white/10 rounded-xl p-2 text-white font-mono focus:outline-none cursor-pointer"
+                >
+                  <option value={9}>≤ 9m (30 ft)</option>
+                  <option value={12}>9–12m (40 ft)</option>
+                  <option value={18}>12–18m (60 ft)</option>
+                  <option value={24}>18m+ (60+ ft)</option>
+                </select>
+              </div>
+
+              <div className="md:col-span-2 flex items-center min-h-[38px]">
+                <label className="flex items-center gap-2 cursor-pointer text-slate-200 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={hasStilt}
+                    onChange={(e) => setHasStilt(e.target.checked)}
+                  />
+                  <span>Stilt Parking</span>
+                </label>
+              </div>
+            </div>
+
+            {/* Live Computed Setbacks & Buildable Area Summary */}
+            {plotAreaSqFt > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 border-t border-white/5 text-[11px]">
+                <div className="p-2.5 rounded-xl bg-[#0E1424] border border-white/5">
+                  <div className="text-slate-400">Setbacks (F / R / S)</div>
+                  <div className="font-mono font-bold text-white mt-0.5">
+                    {norms.frontSetbackM}m / {norms.rearSetbackM}m / {norms.sideSetbackM}m
+                  </div>
+                  <div className="font-mono text-[10px] text-slate-400">
+                    ({norms.frontSetbackFt}&prime; / {norms.rearSetbackFt}&prime; / {norms.sideSetbackFt}&prime;)
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-[#0E1424] border border-white/5">
+                  <div className="text-slate-400">Net Footprint / Floor</div>
+                  <div className="font-mono font-bold text-cyan-300 mt-0.5">
+                    {norms.footprintSqFt.toLocaleString('en-IN')} sq.ft
+                  </div>
+                  <div className="font-mono text-[10px] text-slate-400">
+                    {norms.buildableWidthFt}&prime; × {norms.buildableLengthFt}&prime; ({norms.coveragePct}% cov.)
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-[#0E1424] border border-white/5">
+                  <div className="text-slate-400">Habitable Built-Up</div>
+                  <div className="font-mono font-bold text-emerald-400 mt-0.5">
+                    {norms.netBuiltUpTotalSqFt.toLocaleString('en-IN')} sq.ft
+                  </div>
+                  <div className="font-mono text-[10px] text-slate-400">
+                    {hasStilt ? `Stilt + ${norms.habitableFloors} flr` : `G+${floorsAboveGround} (${norms.habitableFloors} flr)`} · {norms.buildingHeightM}m
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-[#0E1424] border border-white/5">
+                  <div className="text-slate-400">BOQ Area Basis</div>
+                  <div className="font-mono font-bold text-white mt-0.5">
+                    {norms.effectiveBoqAreaSqFt.toLocaleString('en-IN')} sq.ft
+                  </div>
+                  <div className="font-mono text-[10px] text-slate-400">
+                    {hasStilt ? `Incl. 55% stilt (${norms.stiltParkingSqFt.toLocaleString('en-IN')} sqft)` : BUILDING_TYPE_META[buildingType].commonAreaPct > 0 ? `${BUILDING_TYPE_META[buildingType].commonAreaPct}% common norm` : 'Net habitable slab'}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {norms.warnings.length > 0 && (
+              <div className="rounded-xl px-3 py-2 bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] space-y-0.5">
+                {norms.warnings.map((w, i) => (
+                  <div key={i}>• {w}</div>
+                ))}
+              </div>
+            )}
+
+            <div className="text-[10px] text-slate-400">
+              {norms.applicableRule} · Reference preliminary estimate — verify final sanction with a licensed AP architect / KMC DPMS.
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div>
@@ -678,29 +858,35 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
           </div>
 
           <div>
-            <label className="text-slate-400 block mb-1 font-medium">Total Floors (incl. G)</label>
+            <label className="text-slate-400 block mb-1 font-medium">
+              {useGovtNorms ? 'Total Floors (Govt)' : 'Total Floors (incl. G)'}
+            </label>
             <input
               type="number"
               min={0}
               step={1}
-              value={floors === 0 ? '' : floors}
+              disabled={useGovtNorms}
+              value={useGovtNorms ? activeFloors : floors === 0 ? '' : floors}
               placeholder="0"
               onChange={(e) => setFloors(e.target.value === '' ? 0 : Math.max(0, Math.floor(Number(e.target.value))))}
-              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400"
+              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400 disabled:opacity-65"
             />
           </div>
 
           <div>
-            <label className="text-slate-400 block mb-1 font-medium">Area / Floor (sq.ft)</label>
+            <label className="text-slate-400 block mb-1 font-medium">
+              {useGovtNorms ? 'Footprint / Floor' : 'Area / Floor (sq.ft)'}
+            </label>
             <input
               type="number"
               min={0}
-              value={builtUpPerFloor === 0 ? '' : builtUpPerFloor}
+              disabled={useGovtNorms}
+              value={useGovtNorms ? (activePerFloorSqFt === 0 ? '' : activePerFloorSqFt) : builtUpPerFloor === 0 ? '' : builtUpPerFloor}
               placeholder="0"
               onChange={(e) => setBuiltUpPerFloor(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
-              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400"
+              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400 disabled:opacity-65"
             />
-            {plotAreaSqFt > 0 && builtUpPerFloor === 0 && (
+            {!useGovtNorms && plotAreaSqFt > 0 && builtUpPerFloor === 0 && (
               <button
                 type="button"
                 onClick={() => setBuiltUpPerFloor(plotAreaSqFt)}

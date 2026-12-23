@@ -110,9 +110,9 @@ let snapshot: AuthSnapshot = buildSnapshot();
 
 export function isPrivateModeEnabled(): boolean {
   const flag = (import.meta as any).env?.VITE_PRIVATE_MODE;
-  if (flag === 'false') return false;
-  if (flag === 'true') return true;
-  return Boolean(getSupabase());
+  // Default ON so unapproved visitors never land directly on internal site data or ERP views.
+  // Only set VITE_PRIVATE_MODE=false explicitly when you want the open local demo launcher.
+  return flag !== 'false';
 }
 
 function buildSnapshot(): AuthSnapshot {

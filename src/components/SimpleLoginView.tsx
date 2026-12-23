@@ -575,23 +575,23 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
               </button>
             </div>
             <p className="text-[11px]" style={{ color: 'var(--vt-muted)' }}>
-              New accounts start as <strong>pending</strong> — no internal site data, crew lists, or ERP modules are visible until approved by an admin.
+              Access is invite- and approval-only. New accounts remain <strong>pending</strong> until approved by an administrator.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 vt-stagger" style={{ animationDelay: '180ms' }}>
             {[
               {
-                title: 'Field Studio',
-                desc: 'Voice-first roll call, stock tracking, and GPS-stamped photo proof in EN, తెలుగు & हिन्दी.',
+                title: 'Field Operations',
+                desc: 'Simple daily updates for site teams in English, తెలుగు & हिन्दी.',
               },
               {
-                title: '4-Lock Payment Guard',
-                desc: 'PO match, site proof, variance cap, and duplicate-UTR blocking before every payout.',
+                title: 'Verified Records',
+                desc: 'Photo-backed approvals and controlled vendor workflows.',
               },
               {
-                title: 'Owner & Client Portals',
-                desc: 'Role-gated approvals, Kakinada BOQ norms, and calm milestone transparency.',
+                title: 'Client Updates',
+                desc: 'Calm, milestone-based visibility for homeowners once invited.',
               },
             ].map((item) => (
               <div

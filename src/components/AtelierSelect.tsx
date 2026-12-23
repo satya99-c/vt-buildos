@@ -57,7 +57,7 @@ export function AtelierSelect<T extends string | number = string>({
   }, [open]);
 
   const heightCls =
-    size === 'sm' ? 'h-[34px] px-3 text-[11px]' : size === 'lg' ? 'h-[42px] px-3.5 text-xs' : 'h-[38px] px-3 text-xs';
+    size === 'sm' ? 'h-[36px] px-3 text-[11px]' : size === 'lg' ? 'h-[42px] px-3.5 text-xs' : 'h-[38px] px-3 text-xs';
 
   return (
     <div ref={rootRef} className={`relative ${className}`}>
@@ -68,16 +68,16 @@ export function AtelierSelect<T extends string | number = string>({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((prev) => !prev)}
-        className={`w-full rounded-xl border flex items-center justify-between gap-2 text-left cursor-pointer transition-colors ${heightCls} ${
+        className={`w-full rounded-xl border flex items-center justify-between gap-2.5 text-left cursor-pointer transition-colors ${heightCls} ${
           mono ? 'font-mono' : 'font-medium'
         } ${triggerClassName}`}
         style={{
-          backgroundColor: 'var(--vt-bg)',
+          backgroundColor: 'var(--vt-surface)',
           borderColor: open ? 'var(--vt-brass)' : 'var(--vt-border-strong)',
           color: 'var(--vt-ink)',
         }}
       >
-        <span className="truncate leading-none">{selected?.label ?? ''}</span>
+        <span className="truncate leading-normal">{selected?.label ?? ''}</span>
         <ChevronDown
           className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
           style={{ color: open ? 'var(--vt-brass)' : 'var(--vt-muted)' }}
@@ -88,11 +88,11 @@ export function AtelierSelect<T extends string | number = string>({
         <ul
           role="listbox"
           aria-activedescendant={selected ? `opt-${String(selected.value)}` : undefined}
-          className="absolute left-0 right-0 top-full mt-1.5 z-[110] rounded-xl border p-1 shadow-2xl max-h-60 overflow-y-auto min-w-[160px]"
+          className="absolute left-0 top-full mt-1.5 z-[110] rounded-xl border p-1.5 shadow-2xl max-h-60 overflow-y-auto min-w-full w-max max-w-[300px]"
           style={{
-            backgroundColor: 'var(--vt-bg)',
+            backgroundColor: 'var(--vt-surface)',
             borderColor: 'var(--vt-border-strong)',
-            boxShadow: '0 18px 40px -16px rgba(0,0,0,0.45)',
+            boxShadow: '0 18px 40px -12px rgba(0,0,0,0.5)',
           }}
         >
           {options.map((opt) => {
@@ -128,8 +128,8 @@ export function AtelierSelect<T extends string | number = string>({
                     }
                   }}
                 >
-                  <div className="min-w-0">
-                    <div className={`truncate leading-snug ${isSelected ? 'font-semibold' : 'font-medium'} ${mono ? 'font-mono' : ''}`}>
+                  <div className="min-w-0 flex-1">
+                    <div className={`truncate leading-normal ${isSelected ? 'font-semibold' : 'font-medium'} ${mono ? 'font-mono' : ''}`}>
                       {opt.label}
                     </div>
                     {opt.sublabel && (

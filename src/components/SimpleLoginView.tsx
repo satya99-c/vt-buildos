@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Sun, Moon, CalendarCheck, Lock } from 'lucide-react';
+import { Sun, Moon, CalendarCheck, Lock, LogIn } from 'lucide-react';
 import { UserRole } from '../types';
 import { FieldLang, speakInLanguage } from './VoiceAperture';
 import { InteractiveCard } from './InteractiveCard';
 import { useFieldOps, getSiteMilestoneStats } from '../lib/fieldOpsStore';
 import { useAuthStatus } from '../lib/authService';
 import { BookDemoModal } from './BookDemoModal';
+import { UserLoginModal } from './UserLoginModal';
 
 interface SimpleLoginViewProps {
   theme: 'dark' | 'light';
@@ -221,6 +222,8 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
   const auth = useAuthStatus();
   const [hoveredRole, setHoveredRole] = useState<string | null>(null);
   const [showDemoModal, setShowDemoModal] = useState(false);
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const [loginRole, setLoginRole] = useState<UserRole>('Supervisor');
 
   const presentCrew = ops.workers.filter((w) => w.status !== 'A').length;
   const totalCrew = ops.workers.length;
@@ -422,6 +425,24 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Sign In / Request Access Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setLoginRole('Supervisor');
+              setShowLoginModal(true);
+            }}
+            aria-label="Sign In"
+            className="vt-tactile inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+            style={{
+              backgroundColor: 'var(--vt-accent)',
+              color: 'var(--vt-accent-ink)',
+            }}
+          >
+            <LogIn className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">Sign In</span>
+          </button>
+
           {/* Book a Demo Button (compact icon on phone, labeled pill on desktop) */}
           <button
             type="button"
@@ -894,6 +915,18 @@ export const SimpleLoginView: React.FC<SimpleLoginViewProps> = ({
 
       {showDemoModal && (
         <BookDemoModal lang={lang} onClose={() => setShowDemoModal(false)} />
+      )}
+      {showLoginModal && (
+        <UserLoginModal
+          initialRole={loginRole}
+          lang={lang}
+          siteName={ops.siteName}
+          onClose={() => setShowLoginModal(false)}
+          onSuccess={(role, shell) => {
+            setShowLoginModal(false);
+            onPickRole(role, shell);
+          }}
+        />
       )}
     </div>
   );

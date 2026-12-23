@@ -1,7 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { UserRole } from '../types';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
-import { useAuthStatus, setOwnerPin, disableOwnerPin, lockOwnerSession } from '../lib/authService';
+import {
+  useAuthStatus,
+  setOwnerPin,
+  disableOwnerPin,
+  lockOwnerSession,
+  fetchUserAccounts,
+  updateUserAccountStatus,
+  UserAccountRecord,
+} from '../lib/authService';
 
 const ALL_ROLES: UserRole[] = [
   'Owner',
@@ -28,6 +36,53 @@ export const AdminAccessPanel: React.FC = () => {
   const [pinConfirm, setPinConfirm] = useState('');
   const [pinMsg, setPinMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const [showPinForm, setShowPinForm] = useState(false);
+  const [requests, setRequests] = useState<UserAccountRecord[]>([]);
+  const [loadingRequests, setLoadingRequests] = useState(false);
+  const [requestMsg, setRequestMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+
+  const loadRequests = async () => {
+    setLoadingRequests(true);
+    const list = await fetchUserAccounts();
+    setRequests(list);
+    setLoadingRequests(false);
+  };
+
+  useEffect(() => {
+    void loadRequests();
+  }, []);
+
+  const handleApproveRequest = async (req: UserAccountRecord) => {
+    setRequestMsg(null);
+    const res = await updateUserAccountStatus(req.id, 'approved', 'Admin');
+    if (!res.ok) {
+      setRequestMsg({ tone: 'err', text: res.error || 'Could not approve user.' });
+      return;
+    }
+    const roleTyped = (ALL_ROLES.includes(req.role as UserRole) ? req.role : 'Supervisor') as UserRole;
+    fieldOpsActions.addTeamMember({
+      name: req.name,
+      role: roleTyped,
+      site: req.site || ops.siteName,
+      lang: req.lang || 'en',
+      easyMode: !['Owner', 'Administrator', 'Finance Manager', 'Project Manager'].includes(roleTyped),
+      contact: req.phone || req.email,
+    });
+    setRequestMsg({ tone: 'ok', text: `${req.name} approved and added to the team.` });
+    await loadRequests();
+  };
+
+  const handleRejectRequest = async (req: UserAccountRecord) => {
+    setRequestMsg(null);
+    const res = await updateUserAccountStatus(req.id, 'rejected', 'Admin');
+    if (!res.ok) {
+      setRequestMsg({ tone: 'err', text: res.error || 'Could not reject request.' });
+      return;
+    }
+    setRequestMsg({ tone: 'ok', text: `${req.name} rejected.` });
+    await loadRequests();
+  };
+
+  const pendingRequests = requests.filter((r) => r.status === 'pending');
 
   const handleSavePin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -222,6 +277,96 @@ export const AdminAccessPanel: React.FC = () => {
             style={{ color: pinMsg.tone === 'err' ? 'var(--vt-danger)' : 'var(--vt-ok)' }}
           >
             {pinMsg.text}
+          </div>
+        )}
+      </div>
+
+      {/* Pending Access Requests */}
+      <div
+        className="rounded-2xl p-4 sm:p-5 space-y-3 border"
+        style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)' }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-semibold" style={{ color: 'var(--vt-ink)' }}>
+              Pending Access Requests
+            </h3>
+            <span
+              className="text-[10px] font-semibold uppercase tracking-[0.12em] px-2 py-0.5 rounded-full border"
+              style={{
+                borderColor: pendingRequests.length > 0 ? 'var(--vt-brass)' : 'var(--vt-border)',
+                color: pendingRequests.length > 0 ? 'var(--vt-brass)' : 'var(--vt-muted)',
+              }}
+            >
+              {pendingRequests.length} Pending
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadRequests()}
+            className="vt-tactile min-h-[34px] px-3 rounded-xl text-xs font-medium cursor-pointer border"
+            style={{ borderColor: 'var(--vt-border)', color: 'var(--vt-muted)' }}
+          >
+            {loadingRequests ? 'Refreshing...' : 'Refresh'}
+          </button>
+        </div>
+
+        {requestMsg && (
+          <div
+            className="text-xs font-semibold"
+            role={requestMsg.tone === 'err' ? 'alert' : 'status'}
+            style={{ color: requestMsg.tone === 'err' ? 'var(--vt-danger)' : 'var(--vt-ok)' }}
+          >
+            {requestMsg.text}
+          </div>
+        )}
+
+        {pendingRequests.length === 0 ? (
+          <p className="text-xs" style={{ color: 'var(--vt-muted)' }}>
+            No pending login requests. New users who request access on the login screen will appear here.
+          </p>
+        ) : (
+          <div className="divide-y" style={{ borderColor: 'var(--vt-border)' }}>
+            {pendingRequests.map((req) => (
+              <div
+                key={req.id}
+                className="py-3 flex flex-wrap items-center justify-between gap-3"
+                style={{ borderColor: 'var(--vt-border)' }}
+              >
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold flex items-center gap-2" style={{ color: 'var(--vt-ink)' }}>
+                    <span className="truncate">{req.name}</span>
+                    <span
+                      className="text-[11px] font-normal px-2 py-0.5 rounded-full border"
+                      style={{ borderColor: 'var(--vt-border)', color: 'var(--vt-brass)' }}
+                    >
+                      {req.role}
+                    </span>
+                  </div>
+                  <div className="text-xs mt-0.5 truncate" style={{ color: 'var(--vt-muted)' }}>
+                    {req.email}{req.phone ? ` · ${req.phone}` : ''} · {req.site}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void handleApproveRequest(req)}
+                    className="vt-tactile min-h-[36px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer"
+                    style={{ backgroundColor: 'var(--vt-ok)', color: '#080808' }}
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleRejectRequest(req)}
+                    className="vt-tactile min-h-[36px] px-3 rounded-xl text-xs font-medium cursor-pointer border"
+                    style={{ borderColor: 'var(--vt-danger-border)', color: 'var(--vt-danger)' }}
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

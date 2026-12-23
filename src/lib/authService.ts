@@ -328,3 +328,210 @@ export function useAuthStatus(): AuthSnapshot {
     () => snapshot
   );
 }
+
+// -------------------------------------------------------------
+// INDIVIDUAL USER LOGIN & ADMIN APPROVAL
+// -------------------------------------------------------------
+
+export type UserAccountStatus = 'pending' | 'approved' | 'rejected';
+
+export interface UserAccountRecord {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: string;
+  status: UserAccountStatus;
+  site: string;
+  lang: 'en' | 'te' | 'hi';
+  created_at: string;
+  approved_at: string | null;
+  approved_by: string | null;
+}
+
+const ACTIVE_USER_KEY = 'vt_active_user_v1';
+
+export function getActiveUserSession(): UserAccountRecord | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(ACTIVE_USER_KEY);
+    return raw ? (JSON.parse(raw) as UserAccountRecord) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setActiveUserSession(user: UserAccountRecord | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (user) {
+      window.sessionStorage.setItem(ACTIVE_USER_KEY, JSON.stringify(user));
+    } else {
+      window.sessionStorage.removeItem(ACTIVE_USER_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function requestUserAccess(input: {
+  name: string;
+  email: string;
+  phone?: string;
+  role: string;
+  password: string;
+  site?: string;
+  lang?: 'en' | 'te' | 'hi';
+}): Promise<{ ok: boolean; error?: string; message?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) {
+    return { ok: false, error: 'Database is not connected yet.' };
+  }
+
+  const name = input.name.trim();
+  const email = input.email.trim().toLowerCase();
+  const phone = (input.phone || '').trim();
+  const password = input.password;
+
+  if (!name) return { ok: false, error: 'Enter your full name.' };
+  if (!email) return { ok: false, error: 'Enter your email address.' };
+  if (password.length < 4) return { ok: false, error: 'Password must be at least 4 characters.' };
+
+  const passwordHash = await hashPin(password);
+  const { error } = await supabase.from('user_accounts').insert([
+    {
+      name,
+      email,
+      phone,
+      role: input.role,
+      password_hash: passwordHash,
+      status: 'pending',
+      site: input.site?.trim() || 'VT Grandeur Luxury Towers',
+      lang: input.lang || 'en',
+    },
+  ]);
+
+  if (error) {
+    if (error.code === '23505') {
+      return { ok: false, error: 'An account with this email already exists. Try signing in.' };
+    }
+    return { ok: false, error: error.message };
+  }
+
+  return {
+    ok: true,
+    message: 'Request submitted. Your account is pending admin approval.',
+  };
+}
+
+export async function signInWithCredentials(input: {
+  role: string;
+  identifier: string;
+  password: string;
+}): Promise<{
+  ok: boolean;
+  status?: UserAccountStatus;
+  account?: UserAccountRecord;
+  error?: string;
+}> {
+  const supabase = getSupabase();
+  if (!supabase) {
+    return { ok: false, error: 'Database is not connected yet.' };
+  }
+
+  const identifier = input.identifier.trim().toLowerCase();
+  if (!identifier || !input.password) {
+    return { ok: false, error: 'Enter your email or phone and password.' };
+  }
+
+  const { data, error } = await supabase
+    .from('user_accounts')
+    .select('id, name, email, phone, role, password_hash, status, site, lang, created_at, approved_at, approved_by')
+    .or(`email.eq.${identifier},phone.eq.${identifier}`)
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  if (!data) {
+    return { ok: false, error: 'Account not found. Request access first.' };
+  }
+
+  const candidateHash = await hashPin(input.password);
+  if (candidateHash !== data.password_hash) {
+    return { ok: false, error: 'Incorrect password.' };
+  }
+
+  if (data.status === 'pending') {
+    return {
+      ok: false,
+      status: 'pending',
+      error: 'Your account is waiting for admin approval.',
+    };
+  }
+
+  if (data.status === 'rejected') {
+    return {
+      ok: false,
+      status: 'rejected',
+      error: 'Your access request was rejected by the admin.',
+    };
+  }
+
+  const account: UserAccountRecord = {
+    id: data.id,
+    name: data.name,
+    email: data.email,
+    phone: data.phone || '',
+    role: data.role,
+    status: data.status,
+    site: data.site || 'VT Grandeur Luxury Towers',
+    lang: data.lang || 'en',
+    created_at: data.created_at,
+    approved_at: data.approved_at,
+    approved_by: data.approved_by,
+  };
+
+  setActiveUserSession(account);
+  return { ok: true, status: 'approved', account };
+}
+
+export async function fetchUserAccounts(): Promise<UserAccountRecord[]> {
+  const supabase = getSupabase();
+  if (!supabase) return [];
+
+  const { data, error } = await supabase
+    .from('user_accounts')
+    .select('id, name, email, phone, role, status, site, lang, created_at, approved_at, approved_by')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Error fetching user accounts:', error);
+    return [];
+  }
+
+  return (data || []) as UserAccountRecord[];
+}
+
+export async function updateUserAccountStatus(
+  id: string,
+  status: 'approved' | 'rejected',
+  approvedBy = 'Admin'
+): Promise<{ ok: boolean; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: 'Database is not connected.' };
+
+  const { error } = await supabase
+    .from('user_accounts')
+    .update({
+      status,
+      approved_at: new Date().toISOString(),
+      approved_by: approvedBy,
+    })
+    .eq('id', id);
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}

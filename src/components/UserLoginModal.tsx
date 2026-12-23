@@ -10,12 +10,10 @@ const ALL_ROLES: UserRole[] = [
   'Customer',
   'Supplier',
   'Site Engineer',
-  'Project Manager',
-  'Finance Manager',
   'Owner',
 ];
 
-const ADMIN_ROLES: UserRole[] = ['Owner', 'Finance Manager', 'Project Manager'];
+const ADMIN_ROLES: UserRole[] = ['Owner'];
 
 interface UserLoginModalProps {
   initialRole?: UserRole;

@@ -13,8 +13,6 @@ import {
 
 const ALL_ROLES: UserRole[] = [
   'Owner',
-  'Finance Manager',
-  'Project Manager',
   'Site Engineer',
   'Supervisor',
   'Customer',
@@ -62,7 +60,7 @@ export const AdminAccessPanel: React.FC = () => {
       role: roleTyped,
       site: req.site || ops.siteName,
       lang: req.lang || 'en',
-      easyMode: !['Owner', 'Finance Manager', 'Project Manager'].includes(roleTyped),
+      easyMode: roleTyped !== 'Owner',
       contact: req.phone || req.email,
     });
     setRequestMsg({ tone: 'ok', text: `${req.name} approved and added to the team.` });
@@ -123,7 +121,7 @@ export const AdminAccessPanel: React.FC = () => {
       role,
       site: site.trim() || ops.siteName,
       lang,
-      easyMode: !['Owner', 'Finance Manager', 'Project Manager'].includes(role),
+      easyMode: role !== 'Owner',
       contact: contact.trim() || '+91 —',
     });
     setName('');

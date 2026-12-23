@@ -11,8 +11,6 @@ export interface Organization {
 
 export type UserRole =
   | 'Owner'
-  | 'Finance Manager'
-  | 'Project Manager'
   | 'Site Engineer'
   | 'Supervisor'
   | 'Customer'

@@ -66,11 +66,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, [isOpenMobile, onCloseMobile]);
   const roles: UserRole[] = [
     'Owner',
-    'Finance Manager',
-    'Project Manager',
     'Site Engineer',
     'Supervisor',
     'Customer',
+    'Supplier',
   ];
 
   const navSections = [

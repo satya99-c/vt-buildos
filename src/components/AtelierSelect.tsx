@@ -88,11 +88,12 @@ export function AtelierSelect<T extends string | number = string>({
         <ul
           role="listbox"
           aria-activedescendant={selected ? `opt-${String(selected.value)}` : undefined}
-          className="absolute left-0 top-full mt-1.5 z-[110] rounded-xl border p-1.5 shadow-2xl max-h-60 overflow-y-auto min-w-full w-max max-w-[300px]"
+          className="absolute left-0 right-0 top-full mt-1 z-[110] rounded-xl border p-1 max-h-56 overflow-y-auto"
           style={{
             backgroundColor: 'var(--vt-surface)',
             borderColor: 'var(--vt-border-strong)',
-            boxShadow: '0 18px 40px -12px rgba(0,0,0,0.5)',
+            boxShadow: '0 8px 24px -8px rgba(0, 0, 0, 0.35)',
+            backdropFilter: 'blur(12px)',
           }}
         >
           {options.map((opt) => {

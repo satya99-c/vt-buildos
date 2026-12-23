@@ -701,242 +701,325 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
         </div>
       )}
 
-      {/* Input Parameters Section - Solid Surface, Default 0 with manual typing */}
-      <div className="bg-[#0E1424] p-6 rounded-3xl border border-white/5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <span>1. Site Dimensions &amp; Kakinada Govt Norms (G.O. 119)</span>
-            </h3>
-            <label className="inline-flex items-center gap-2 text-[11px] font-semibold cursor-pointer px-3 py-1 rounded-full bg-[#090D16] border border-cyan-400/30 text-cyan-300">
-              <input
-                type="checkbox"
-                checked={useGovtNorms}
-                onChange={(e) => setUseGovtNorms(e.target.checked)}
-              />
-              <span>Auto-Calc Kakinada (AP G.O. 119) Setbacks</span>
-            </label>
+      {/* Input Parameters Section — Simple by default, full Kakinada / custom controls under More options */}
+      <div className="bg-[#0E1424] p-4 sm:p-6 rounded-3xl border border-white/5 space-y-4">
+        {/* Clean single-line header with compact mode toggle */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <h3 className="text-sm font-bold text-white">1. Estimate Details</h3>
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#090D16] border border-white/10 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setUseGovtNorms(true)}
+              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                useGovtNorms ? 'vt-accent-btn font-bold' : 'font-medium text-slate-400 hover:text-white'
+              }`}
+            >
+              Kakinada Norms
+            </button>
+            <button
+              type="button"
+              onClick={() => setUseGovtNorms(false)}
+              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                !useGovtNorms ? 'vt-accent-btn font-bold' : 'font-medium text-slate-400 hover:text-white'
+              }`}
+            >
+              Manual Area
+            </button>
           </div>
-
-          <span className="text-[11px] text-slate-400 font-mono whitespace-nowrap">
-            {useGovtNorms ? `KMC / KUDA · ${BUILDING_TYPE_META[buildingType].label}` : 'Manual Area Mode'}
-          </span>
         </div>
 
-        {/* Building Type & G+N Selector (Individual / Group House / Apartment) */}
-        {useGovtNorms && (
-          <div className="p-4 sm:p-5 rounded-2xl bg-[#090D16] border border-white/10 space-y-4 text-xs">
-            {/* Row 1: Spacious 50/50 split for Building Type & Floor Config */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-400 font-medium">Building Type</span>
-                  <span className="text-[10px] font-mono text-slate-400">AP G.O. 119</span>
-                </div>
-                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#0E1424] border border-white/10">
-                  {(['individual', 'group', 'apartment'] as NormBuildingType[]).map((bt) => {
-                    const active = buildingType === bt;
-                    const shortLabel = bt === 'individual' ? 'Individual' : bt === 'group' ? 'Group' : 'Apartment';
-                    return (
-                      <button
-                        key={bt}
-                        type="button"
-                        onClick={() => {
-                          setBuildingType(bt);
-                          if (bt === 'apartment') setHasStilt(true);
-                        }}
-                        className={`min-h-[38px] px-1.5 sm:px-2.5 rounded-xl text-[11px] transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center ${
-                          active
-                            ? 'vt-accent-btn font-bold shadow-xs'
-                            : 'font-semibold text-slate-300 hover:text-white'
-                        }`}
-                      >
-                        <span className="sm:hidden">{shortLabel}</span>
-                        <span className="hidden sm:inline">{BUILDING_TYPE_META[bt].label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+        {/* Core Inputs: just the 4 numbers needed */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div>
+            <label className="text-slate-400 block mb-1 font-medium">Plot Width (ft)</label>
+            <input
+              type="number"
+              min={0}
+              value={plotWidth === 0 ? '' : plotWidth}
+              placeholder="0"
+              onChange={(e) => setPlotWidth(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
+              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400"
+            />
+          </div>
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-400 font-medium">Floor Config</span>
-                  <span
-                    className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full"
-                    style={
-                      floorsAboveGround > 3
-                        ? { backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }
-                        : { color: 'var(--vt-muted)' }
-                    }
-                  >
-                    {hasStilt ? `Stilt + G+${floorsAboveGround}` : `G+${floorsAboveGround}`} · {activeFloors} {activeFloors === 1 ? 'floor' : 'floors'}
-                  </span>
-                </div>
-                <div className="grid grid-cols-5 gap-1.5 p-1 rounded-2xl bg-[#0E1424] border border-white/10">
-                  {[0, 1, 2, 3].map((n) => (
+          <div>
+            <label className="text-slate-400 block mb-1 font-medium">Plot Length (ft)</label>
+            <input
+              type="number"
+              min={0}
+              value={plotLength === 0 ? '' : plotLength}
+              placeholder="0"
+              onChange={(e) => setPlotLength(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
+              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400"
+            />
+          </div>
+
+          <div>
+            <label className="text-slate-400 block mb-1 font-medium">Finish Quality</label>
+            <div className="relative flex items-center">
+              <select
+                value={finishQuality}
+                onChange={(e) => setFinishQuality(e.target.value as any)}
+                className="appearance-none w-full py-[10px] pl-3 pr-8 bg-[#090D16] border border-white/10 rounded-xl text-xs leading-4 text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
+              >
+                <option value="Standard">Standard</option>
+                <option value="Premium">Premium</option>
+                <option value="Luxury">Luxury</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+            </div>
+          </div>
+
+          <div>
+            <label className="text-slate-400 block mb-1 font-medium">Builder Margin (%)</label>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={contractorMarginPct === 0 ? '' : contractorMarginPct}
+              placeholder="0"
+              onChange={(e) =>
+                setContractorMarginPct(e.target.value === '' ? 0 : Math.min(100, Math.max(0, Number(e.target.value))))
+              }
+              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400"
+            />
+          </div>
+        </div>
+
+        {/* Mode-specific selector: Simple Building Type + Floors OR Manual Area fields */}
+        {useGovtNorms ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+            <div className="space-y-1.5">
+              <span className="text-slate-400 font-medium block">Building Type</span>
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#090D16] border border-white/10">
+                {(['individual', 'group', 'apartment'] as NormBuildingType[]).map((bt) => {
+                  const active = buildingType === bt;
+                  const shortLabel = bt === 'individual' ? 'Individual' : bt === 'group' ? 'Group' : 'Apartment';
+                  return (
                     <button
-                      key={n}
+                      key={bt}
                       type="button"
-                      onClick={() => setFloorsAboveGround(n)}
-                      className={`min-h-[38px] px-1.5 sm:px-2 rounded-xl text-[11px] font-mono transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center ${
-                        floorsAboveGround === n
-                          ? 'vt-accent-btn font-bold shadow-xs'
-                          : 'font-semibold text-slate-300 hover:text-white'
+                      onClick={() => {
+                        setBuildingType(bt);
+                        if (bt === 'apartment') setHasStilt(true);
+                      }}
+                      className={`h-[34px] px-1.5 sm:px-2.5 rounded-lg text-[11px] transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center ${
+                        active ? 'vt-accent-btn font-bold' : 'font-medium text-slate-300 hover:text-white'
                       }`}
                     >
-                      G+{n}
+                      <span className="sm:hidden">{shortLabel}</span>
+                      <span className="hidden sm:inline">{BUILDING_TYPE_META[bt].label}</span>
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setFloorsAboveGround((prev) => (prev <= 3 ? 4 : prev))}
-                    className={`min-h-[38px] px-1.5 sm:px-2 rounded-xl text-[11px] transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center ${
-                      floorsAboveGround > 3
-                        ? 'vt-accent-btn font-bold shadow-xs'
-                        : 'font-semibold text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {floorsAboveGround > 3 ? `G+${floorsAboveGround}` : 'Custom'}
-                  </button>
-                </div>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Row 2: Road Width, Stilt Parking, Custom G+ Stepper & Customize Drawer Toggle */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/5">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <label htmlFor="boq-road-width" className="text-[11px] text-slate-400 font-medium whitespace-nowrap">
-                    Road Width
-                  </label>
-                  <div className="relative inline-flex items-center">
-                    <select
-                      id="boq-road-width"
-                      value={roadWidthM}
-                      onChange={(e) => setRoadWidthM(Number(e.target.value))}
-                      className="appearance-none py-[9px] pl-3 pr-8 bg-[#0E1424] border border-white/10 rounded-xl text-[11px] leading-4 text-white font-mono focus:outline-none cursor-pointer"
-                    >
-                      <option value={9}>≤ 9m (30 ft)</option>
-                      <option value={12}>9–12m (40 ft)</option>
-                      <option value={18}>12–18m (60 ft)</option>
-                      <option value={24}>18m+ (60+ ft)</option>
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                  </div>
-                </div>
-
-                <label className="h-9 px-3 rounded-xl border border-white/10 bg-[#0E1424] inline-flex items-center gap-2 cursor-pointer text-[11px] text-slate-200 font-semibold whitespace-nowrap">
-                  <input
-                    type="checkbox"
-                    checked={hasStilt}
-                    onChange={(e) => setHasStilt(e.target.checked)}
-                  />
-                  <span>Stilt Parking</span>
-                </label>
-
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-400 font-medium">Floors</span>
                 {floorsAboveGround > 3 && (
-                  <div className="h-9 px-2 rounded-xl border border-white/15 bg-[#0E1424] inline-flex items-center gap-1.5">
-                    <span className="text-[10px] text-slate-400 pl-1 whitespace-nowrap">Floors:</span>
+                  <div className="inline-flex items-center gap-1 text-[11px] font-mono">
                     <button
                       type="button"
                       aria-label="Decrease custom floors"
                       onClick={() => setFloorsAboveGround((prev) => Math.max(0, prev - 1))}
-                      className="w-6 h-6 rounded-lg bg-[#090D16] border border-white/15 text-slate-200 font-mono font-bold cursor-pointer flex items-center justify-center"
+                      className="w-5 h-5 rounded-md bg-[#090D16] border border-white/15 text-slate-200 font-bold cursor-pointer flex items-center justify-center"
                     >
                       −
                     </button>
-                    <span className="min-w-[36px] text-center text-[11px] font-mono font-bold text-white">
-                      G+{floorsAboveGround}
-                    </span>
+                    <span className="min-w-[30px] text-center font-bold text-white">G+{floorsAboveGround}</span>
                     <button
                       type="button"
                       aria-label="Increase custom floors"
                       onClick={() => setFloorsAboveGround((prev) => Math.min(20, prev + 1))}
-                      className="w-6 h-6 rounded-lg bg-[#090D16] border border-white/15 text-slate-200 font-mono font-bold cursor-pointer flex items-center justify-center"
+                      className="w-5 h-5 rounded-md bg-[#090D16] border border-white/15 text-slate-200 font-bold cursor-pointer flex items-center justify-center"
                     >
                       +
                     </button>
                   </div>
                 )}
               </div>
-
-              <button
-                type="button"
-                onClick={() => setShowCustomize((prev) => !prev)}
-                className="h-9 px-3.5 rounded-xl bg-[#0E1424] hover:bg-[#162038] border border-cyan-400/30 text-cyan-300 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>
-                  {showCustomize ? 'Hide Customize' : 'Customize Setbacks, Floors & Rates'}
-                  {(hasCustomSetbacks || hasCustomFloorAreas || hasCustomRates) ? ' ●' : ''}
-                </span>
-              </button>
-            </div>
-
-            {/* Live Computed Setbacks & Buildable Area Summary */}
-            {plotAreaSqFt > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 border-t border-white/5 text-[11px]">
-                <div className="p-2.5 rounded-xl bg-[#0E1424] border border-white/5">
-                  <div className="text-slate-400">Setbacks (F / R / S)</div>
-                  <div className="font-mono font-bold text-white mt-0.5">
-                    {norms.frontSetbackM}m / {norms.rearSetbackM}m / {norms.sideSetbackM}m
-                  </div>
-                  <div className="font-mono text-[10px] text-slate-400">
-                    ({norms.frontSetbackFt}&prime; / {norms.rearSetbackFt}&prime; / {norms.sideSetbackFt}&prime;)
-                  </div>
-                </div>
-
-                <div className="p-2.5 rounded-xl bg-[#0E1424] border border-white/5">
-                  <div className="text-slate-400">Net Footprint / Floor</div>
-                  <div className="font-mono font-bold text-cyan-300 mt-0.5">
-                    {norms.footprintSqFt.toLocaleString('en-IN')} sq.ft
-                  </div>
-                  <div className="font-mono text-[10px] text-slate-400">
-                    {norms.buildableWidthFt}&prime; × {norms.buildableLengthFt}&prime; ({norms.coveragePct}% cov.)
-                  </div>
-                </div>
-
-                <div className="p-2.5 rounded-xl bg-[#0E1424] border border-white/5">
-                  <div className="text-slate-400">Habitable Built-Up</div>
-                  <div className="font-mono font-bold text-emerald-400 mt-0.5">
-                    {norms.netBuiltUpTotalSqFt.toLocaleString('en-IN')} sq.ft
-                  </div>
-                  <div className="font-mono text-[10px] text-slate-400">
-                    {hasStilt ? `Stilt + ${norms.habitableFloors} flr` : `G+${floorsAboveGround} (${norms.habitableFloors} flr)`} · {norms.buildingHeightM}m
-                  </div>
-                </div>
-
-                <div className="p-2.5 rounded-xl bg-[#0E1424] border border-white/5">
-                  <div className="text-slate-400">BOQ Area Basis</div>
-                  <div className="font-mono font-bold text-white mt-0.5">
-                    {norms.effectiveBoqAreaSqFt.toLocaleString('en-IN')} sq.ft
-                  </div>
-                  <div className="font-mono text-[10px] text-slate-400">
-                    {hasStilt ? `Incl. 55% stilt (${norms.stiltParkingSqFt.toLocaleString('en-IN')} sqft)` : BUILDING_TYPE_META[buildingType].commonAreaPct > 0 ? `${BUILDING_TYPE_META[buildingType].commonAreaPct}% common norm` : 'Net habitable slab'}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {norms.warnings.length > 0 && (
-              <div className="rounded-xl px-3 py-2 bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] space-y-0.5">
-                {norms.warnings.map((w, i) => (
-                  <div key={i}>• {w}</div>
+              <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-[#090D16] border border-white/10">
+                {[0, 1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setFloorsAboveGround(n)}
+                    className={`h-[34px] px-1 rounded-lg text-[11px] font-mono transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center ${
+                      floorsAboveGround === n ? 'vt-accent-btn font-bold' : 'font-medium text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    G+{n}
+                  </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setFloorsAboveGround((prev) => (prev <= 3 ? 4 : prev))}
+                  className={`h-[34px] px-1 rounded-lg text-[11px] transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center ${
+                    floorsAboveGround > 3 ? 'vt-accent-btn font-bold' : 'font-medium text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {floorsAboveGround > 3 ? `G+${floorsAboveGround}` : 'Custom'}
+                </button>
               </div>
-            )}
-
-            <div className="text-[10px] text-slate-400">
-              {norms.applicableRule} · Reference preliminary estimate — verify final sanction with a licensed AP architect / KMC DPMS.
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <label className="text-slate-400 block mb-1 font-medium">Total Floors (incl. G)</label>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                value={floors === 0 ? '' : floors}
+                placeholder="0"
+                onChange={(e) => setFloors(e.target.value === '' ? 0 : Math.max(0, Math.floor(Number(e.target.value))))}
+                className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400"
+              />
             </div>
 
-            {showCustomize && (
-              <div className="p-4 rounded-2xl bg-[#0E1424] border border-cyan-400/30 space-y-4 text-xs">
+            <div>
+              <label className="text-slate-400 block mb-1 font-medium">Area / Floor (sq.ft)</label>
+              <input
+                type="number"
+                min={0}
+                value={builtUpPerFloor === 0 ? '' : builtUpPerFloor}
+                placeholder="0"
+                onChange={(e) => setBuiltUpPerFloor(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
+                className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400"
+              />
+              {plotAreaSqFt > 0 && builtUpPerFloor === 0 && (
+                <button
+                  type="button"
+                  onClick={() => setBuiltUpPerFloor(plotAreaSqFt)}
+                  className="mt-1 text-[10px] font-mono text-cyan-400 underline cursor-pointer"
+                >
+                  Use plot area ({plotAreaSqFt.toLocaleString('en-IN')})
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Warnings stay visible when relevant */}
+        {useGovtNorms && norms.warnings.length > 0 && (
+          <div className="rounded-xl px-3 py-2 bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] space-y-0.5">
+            {norms.warnings.map((w, i) => (
+              <div key={i}>• {w}</div>
+            ))}
+          </div>
+        )}
+
+        {/* Clean summary footer + More options disclosure */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs pt-3 border-t border-white/5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-400">
+            <span>
+              Plot: <strong className="text-white font-mono">{plotAreaSqFt.toLocaleString('en-IN')} sq.ft</strong>
+            </span>
+            <span>·</span>
+            <span>
+              Built-up: <strong className="text-cyan-400 font-mono">{totalBuiltUpArea.toLocaleString('en-IN')} sq.ft</strong>
+            </span>
+            {useGovtNorms && plotAreaSqFt > 0 && (
+              <>
+                <span className="hidden sm:inline">·</span>
+                <span className="font-mono text-[11px]">
+                  Setbacks {norms.frontSetbackFt}&prime;/{norms.rearSetbackFt}&prime;/{norms.sideSetbackFt}&prime;
+                  {hasStilt ? ' · Stilt' : ''}
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="text-emerald-400 font-mono font-semibold whitespace-nowrap">
+              ₹{ratePerSqFt.toLocaleString('en-IN')} / sq.ft
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowCustomize((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>
+                {showCustomize ? 'Hide options' : 'More options'}
+                {(hasCustomSetbacks || hasCustomFloorAreas || hasCustomRates || hasStilt || roadWidthM !== 9) ? ' ●' : ''}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Progressive Disclosure: Client, Road Width, Stilt, Setbacks, Floor Areas & Unit Rates */}
+        {showCustomize && (
+          <div className="p-4 rounded-2xl bg-[#090D16] border border-white/10 space-y-4 text-xs">
+            {/* Client & Project Details */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-slate-400 block mb-1 font-medium">Client Name</label>
+                <input
+                  type="text"
+                  value={clientName}
+                  onChange={(e) => setClientName(e.target.value)}
+                  placeholder="e.g. Srikanth Varma"
+                  className="w-full h-[38px] bg-[#0E1424] border border-white/10 rounded-xl px-3 text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+              <div>
+                <label className="text-slate-400 block mb-1 font-medium">Project / Proposal Name</label>
+                <input
+                  type="text"
+                  value={projectName}
+                  onChange={(e) => setProjectName(e.target.value)}
+                  placeholder="e.g. Skyline Villa - Residential Turnkey"
+                  className="w-full h-[38px] bg-[#0E1424] border border-white/10 rounded-xl px-3 text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+            </div>
+
+            {useGovtNorms && (
+              <>
+                {/* Road Width & Stilt Parking */}
+                <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-white/5">
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="boq-road-width" className="text-[11px] text-slate-400 font-medium whitespace-nowrap">
+                      Road Width
+                    </label>
+                    <div className="relative inline-flex items-center">
+                      <select
+                        id="boq-road-width"
+                        value={roadWidthM}
+                        onChange={(e) => setRoadWidthM(Number(e.target.value))}
+                        className="appearance-none py-[8px] pl-3 pr-8 bg-[#0E1424] border border-white/10 rounded-xl text-[11px] leading-4 text-white font-mono focus:outline-none cursor-pointer"
+                      >
+                        <option value={9}>≤ 9m (30 ft)</option>
+                        <option value={12}>9–12m (40 ft)</option>
+                        <option value={18}>12–18m (60 ft)</option>
+                        <option value={24}>18m+ (60+ ft)</option>
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                    </div>
+                  </div>
+
+                  <label className="h-[34px] px-3 rounded-xl border border-white/10 bg-[#0E1424] inline-flex items-center gap-2 cursor-pointer text-[11px] text-slate-200 font-semibold whitespace-nowrap">
+                    <input
+                      type="checkbox"
+                      checked={hasStilt}
+                      onChange={(e) => setHasStilt(e.target.checked)}
+                    />
+                    <span>Stilt Parking</span>
+                  </label>
+
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {plotAreaSqYds} Sq.Yds · Footprint {norms.footprintSqFt.toLocaleString('en-IN')} sq.ft/flr ({norms.coveragePct}%)
+                  </span>
+                </div>
+
                 {/* Custom Setbacks (ft) */}
-                <div className="space-y-2">
+                <div className="space-y-2 pt-3 border-t border-white/5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-white">Custom Setbacks (ft) — Front, Rear, Left, Right</span>
+                    <span className="font-bold text-white">Custom Setbacks (ft)</span>
                     <button
                       type="button"
                       onClick={() => setCustomSetbacks({})}
@@ -945,7 +1028,7 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
                       Reset to Govt Norms
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     {(
                       [
                         { key: 'front', label: 'Front (ft)', placeholder: norms.frontSetbackFt },
@@ -969,29 +1052,17 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
                               [s.key]: val === '' ? null : Math.max(0, Number(val)),
                             }));
                           }}
-                          className="w-full bg-[#090D16] border border-white/10 rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none"
+                          className="w-full bg-[#0E1424] border border-white/10 rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none"
                         />
                       </div>
                     ))}
-                    <div>
-                      <label className="text-[10px] text-slate-400 block mb-1">Upper Floors (G+N)</label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={20}
-                        step={1}
-                        value={floorsAboveGround}
-                        onChange={(e) => setFloorsAboveGround(Math.min(20, Math.max(0, Math.floor(Number(e.target.value) || 0))))}
-                        className="w-full bg-[#090D16] border border-white/10 rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none"
-                      />
-                    </div>
                   </div>
                 </div>
 
-                {/* Custom Area Per Floor (for partial terrace / penthouse / stepped slabs) */}
+                {/* Custom Area Per Floor */}
                 <div className="space-y-2 pt-3 border-t border-white/5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-white">Custom Area per Floor (sq.ft) — e.g. partial top floor</span>
+                    <span className="font-bold text-white">Custom Area per Floor (sq.ft)</span>
                     <button
                       type="button"
                       onClick={() => setCustomFloorAreas({})}
@@ -1022,199 +1093,74 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
                                 [idx]: val === '' ? null : Math.max(0, Number(val)),
                               }));
                             }}
-                            className="w-full bg-[#090D16] border border-white/10 rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none"
+                            className="w-full bg-[#0E1424] border border-white/10 rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none"
                           />
                         </div>
                       );
                     })}
                   </div>
                 </div>
+              </>
+            )}
 
-                {/* Custom Unit Rates */}
-                <div className="space-y-2 pt-3 border-t border-white/5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-white">Custom Material &amp; Labour Rates (₹)</span>
-                    <button
-                      type="button"
-                      onClick={() => setCustomRates({})}
-                      className="text-[11px] font-mono text-cyan-300 underline cursor-pointer"
-                    >
-                      Reset to Default Rates
-                    </button>
+            {/* Custom Unit Rates */}
+            <div className="space-y-2 pt-3 border-t border-white/5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-white">Custom Material &amp; Labour Rates (₹)</span>
+                <button
+                  type="button"
+                  onClick={() => setCustomRates({})}
+                  className="text-[11px] font-mono text-cyan-300 underline cursor-pointer"
+                >
+                  Reset to Default Rates
+                </button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                {(
+                  [
+                    { key: 'cement', label: 'Cement / Bag', def: 390 },
+                    { key: 'steel', label: 'Steel / MT', def: 66000 },
+                    { key: 'sand', label: 'Sand / Brass', def: 4200 },
+                    { key: 'agg', label: 'Agg. / Brass', def: 3400 },
+                    { key: 'brick', label: 'Brick / Pc', def: 9.5 },
+                    { key: 'tile', label: 'Tiles / sqft', def: baseTr.tile },
+                    { key: 'woodwork', label: 'Woodwork / sqft', def: baseTr.woodwork },
+                    { key: 'paint', label: 'Painting / sqft', def: baseTr.paint },
+                    { key: 'sanitary', label: 'Sanitary / sqft', def: baseTr.sanitary },
+                    { key: 'shuttering', label: 'Shuttering / sqft', def: baseTr.shuttering },
+                    { key: 'mep', label: 'MEP / sqft', def: baseTr.mep },
+                    { key: 'labour', label: 'Labour / sqft', def: baseTr.labour },
+                  ] as const
+                ).map((r) => (
+                  <div key={r.key}>
+                    <label className="text-[10px] text-slate-400 block mb-1">{r.label}</label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={customRates[r.key] ?? ''}
+                      placeholder={String(r.def)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCustomRates((prev) => ({
+                          ...prev,
+                          [r.key]: val === '' ? undefined : Math.max(0, Number(val)),
+                        }));
+                      }}
+                      className="w-full bg-[#0E1424] border border-white/10 rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none"
+                    />
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
-                    {(
-                      [
-                        { key: 'cement', label: 'Cement / Bag', def: 390 },
-                        { key: 'steel', label: 'Steel / MT', def: 66000 },
-                        { key: 'sand', label: 'Sand / Brass', def: 4200 },
-                        { key: 'agg', label: 'Agg. / Brass', def: 3400 },
-                        { key: 'brick', label: 'Brick / Pc', def: 9.5 },
-                        { key: 'tile', label: 'Tiles / sqft', def: baseTr.tile },
-                        { key: 'woodwork', label: 'Woodwork / sqft', def: baseTr.woodwork },
-                        { key: 'paint', label: 'Painting / sqft', def: baseTr.paint },
-                        { key: 'sanitary', label: 'Sanitary / sqft', def: baseTr.sanitary },
-                        { key: 'shuttering', label: 'Shuttering / sqft', def: baseTr.shuttering },
-                        { key: 'mep', label: 'MEP / sqft', def: baseTr.mep },
-                        { key: 'labour', label: 'Labour / sqft', def: baseTr.labour },
-                      ] as const
-                    ).map((r) => (
-                      <div key={r.key}>
-                        <label className="text-[10px] text-slate-400 block mb-1">{r.label}</label>
-                        <input
-                          type="number"
-                          min={0}
-                          step="any"
-                          value={customRates[r.key] ?? ''}
-                          placeholder={String(r.def)}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setCustomRates((prev) => ({
-                              ...prev,
-                              [r.key]: val === '' ? undefined : Math.max(0, Number(val)),
-                            }));
-                          }}
-                          className="w-full bg-[#090D16] border border-white/10 rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                ))}
+              </div>
+            </div>
+
+            {useGovtNorms && (
+              <div className="text-[10px] text-slate-400 pt-2 border-t border-white/5">
+                {norms.applicableRule} · Reference preliminary estimate — verify final sanction with a licensed AP architect / KMC DPMS.
               </div>
             )}
           </div>
         )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div>
-            <label className="text-slate-400 block mb-1 font-medium">Client Name</label>
-            <input
-              type="text"
-              value={clientName}
-              onChange={(e) => setClientName(e.target.value)}
-              placeholder="e.g. Srikanth Varma"
-              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white focus:outline-none focus:border-cyan-400"
-            />
-          </div>
-          <div>
-            <label className="text-slate-400 block mb-1 font-medium">Project / Proposal Name</label>
-            <input
-              type="text"
-              value={projectName}
-              onChange={(e) => setProjectName(e.target.value)}
-              placeholder="e.g. Skyline Villa - Residential Turnkey"
-              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-2.5 text-white focus:outline-none focus:border-cyan-400"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-          <div>
-            <label className="text-slate-400 block mb-1 font-medium">Plot Width (ft)</label>
-            <input
-              type="number"
-              min={0}
-              value={plotWidth === 0 ? '' : plotWidth}
-              placeholder="0"
-              onChange={(e) => setPlotWidth(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
-              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-2xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400"
-            />
-          </div>
-
-          <div>
-            <label className="text-slate-400 block mb-1 font-medium">Plot Length (ft)</label>
-            <input
-              type="number"
-              min={0}
-              value={plotLength === 0 ? '' : plotLength}
-              placeholder="0"
-              onChange={(e) => setPlotLength(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
-              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-2xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400"
-            />
-          </div>
-
-          <div>
-            <label className="text-slate-400 block mb-1 font-medium">
-              {useGovtNorms ? 'Total Floors (Govt)' : 'Total Floors (incl. G)'}
-            </label>
-            <input
-              type="number"
-              min={0}
-              step={1}
-              disabled={useGovtNorms}
-              value={useGovtNorms ? activeFloors : floors === 0 ? '' : floors}
-              placeholder="0"
-              onChange={(e) => setFloors(e.target.value === '' ? 0 : Math.max(0, Math.floor(Number(e.target.value))))}
-              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-2xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400 disabled:opacity-65"
-            />
-          </div>
-
-          <div>
-            <label className="text-slate-400 block mb-1 font-medium">
-              {useGovtNorms ? 'Footprint / Floor' : 'Area / Floor (sq.ft)'}
-            </label>
-            <input
-              type="number"
-              min={0}
-              disabled={useGovtNorms}
-              value={useGovtNorms ? (activePerFloorSqFt === 0 ? '' : activePerFloorSqFt) : builtUpPerFloor === 0 ? '' : builtUpPerFloor}
-              placeholder="0"
-              onChange={(e) => setBuiltUpPerFloor(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
-              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-2xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400 disabled:opacity-65"
-            />
-            {!useGovtNorms && plotAreaSqFt > 0 && builtUpPerFloor === 0 && (
-              <button
-                type="button"
-                onClick={() => setBuiltUpPerFloor(plotAreaSqFt)}
-                className="mt-1 text-[10px] font-mono text-cyan-400 underline cursor-pointer"
-              >
-                Use plot area ({plotAreaSqFt.toLocaleString('en-IN')})
-              </button>
-            )}
-          </div>
-
-          <div>
-            <label className="text-slate-400 block mb-1 font-medium">Finishes Quality</label>
-            <div className="relative flex items-center">
-              <select
-                value={finishQuality}
-                onChange={(e) => setFinishQuality(e.target.value as any)}
-                className="appearance-none w-full py-[10px] pl-3 pr-8 bg-[#090D16] border border-white/10 rounded-2xl text-xs leading-4 text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
-              >
-                <option value="Standard">Standard · ₹{tierEstimateRate('Standard').toLocaleString('en-IN')}</option>
-                <option value="Premium">Premium · ₹{tierEstimateRate('Premium').toLocaleString('en-IN')}</option>
-                <option value="Luxury">Luxury · ₹{tierEstimateRate('Luxury').toLocaleString('en-IN')}</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-            </div>
-          </div>
-
-          <div>
-            <label className="text-slate-400 block mb-1 font-medium">Builder Margin (%)</label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={contractorMarginPct === 0 ? '' : contractorMarginPct}
-              placeholder="0"
-              onChange={(e) =>
-                setContractorMarginPct(e.target.value === '' ? 0 : Math.min(100, Math.max(0, Number(e.target.value))))
-              }
-              className="w-full h-[38px] bg-[#090D16] border border-white/10 rounded-2xl px-3 text-white font-mono focus:outline-none focus:border-cyan-400"
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between text-xs text-slate-400 pt-3 border-t border-white/5 mt-2">
-          <div className="flex items-center gap-4">
-            <span>Plot Area: <strong className="text-white font-mono">{plotAreaSqFt} sq.ft ({plotAreaSqYds} Sq.Yds)</strong></span>
-            <span>•</span>
-            <span>Total Built-up: <strong className="text-cyan-400 font-mono font-bold">{totalBuiltUpArea.toLocaleString()} sq.ft</strong></span>
-          </div>
-          <span className="text-emerald-400 font-mono font-semibold">
-            Estimated Unit Rate: ₹{ratePerSqFt.toLocaleString()} / sq.ft (All-Inclusive)
-          </span>
-        </div>
       </div>
 
       {/* Bill of Quantities Table - Rounded-3xl */}

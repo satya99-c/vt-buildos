@@ -4,6 +4,7 @@ import { X, ShieldCheck, UserPlus, LogIn } from 'lucide-react';
 import { UserRole } from '../types';
 import { requestUserAccess, signInWithCredentials } from '../lib/authService';
 import { FieldLang } from './VoiceAperture';
+import { AtelierSelect } from './AtelierSelect';
 
 const ALL_ROLES: UserRole[] = [
   'Supervisor',
@@ -188,18 +189,13 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
               <label className="text-[11px] font-medium" style={{ color: 'var(--vt-muted)' }}>
                 Requested Role
               </label>
-              <select
+              <AtelierSelect<UserRole>
+                size="lg"
+                ariaLabel="Requested Role"
                 value={role}
-                onChange={(e) => setRole(e.target.value as UserRole)}
-                className="w-full py-[11px] rounded-xl px-3 text-xs leading-4 border cursor-pointer focus:outline-none"
-                style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
-              >
-                {ALL_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
+                onChange={setRole}
+                options={ALL_ROLES.map((r) => ({ value: r, label: r }))}
+              />
             </div>
           )}
 

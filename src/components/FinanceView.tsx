@@ -61,9 +61,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     return set;
   };
 
-  const totalDebit = entries.reduce((sum, e) => sum + e.debit, 0);
-  const totalCredit = entries.reduce((sum, e) => sum + e.credit, 0);
-  const isLedgerBalanced = totalDebit === totalCredit;
+  const totalDebit = entries.reduce((sum, e) => sum + (e.debit ?? 0), 0);
+  const totalCredit = entries.reduce((sum, e) => sum + (e.credit ?? 0), 0);
+  const isLedgerBalanced = Math.abs(totalDebit - totalCredit) < 0.01;
   const verifiedClaimTotal = claims.reduce((sum, c, idx) => {
     const check = validatePaymentClaim(c, getPriorUtrs(idx));
     return check.level === 'verified' ? sum + c.amount : sum;

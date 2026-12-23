@@ -142,15 +142,23 @@ export const App: React.FC = () => {
     }
   };
 
+  const VALID_ROLES: UserRole[] = [
+    'Owner', 'Administrator', 'Finance Manager', 'Project Manager',
+    'Site Engineer', 'Supervisor', 'Storekeeper', 'Customer', 'Supplier',
+  ];
+  const parseValidRole = (raw: string | null): UserRole | null =>
+    raw && VALID_ROLES.includes(raw as UserRole) ? (raw as UserRole) : null;
+
   // Sync browser Back / Forward buttons cleanly across workspaces
   useEffect(() => {
     const onPopState = () => {
       try {
         const params = new URLSearchParams(window.location.search);
         const urlMode = params.get('mode');
-        const urlRole = params.get('role') as UserRole | null;
+        const urlRole = parseValidRole(params.get('role'));
         const urlLang = params.get('lang');
         const urlTab = params.get('tab');
+        const urlSite = params.get('site');
 
         if (isPrivateGateActive()) {
           setWorkspaceMode('landing');
@@ -173,6 +181,7 @@ export const App: React.FC = () => {
         if (urlRole) setCurrentRole(urlRole);
         if (urlLang === 'en' || urlLang === 'te' || urlLang === 'hi') setFieldLang(urlLang);
         setActiveTab(urlTab || 'dashboard');
+        if (urlSite) fieldOpsActions.setSiteName(urlSite);
       } catch {
         // ignore
       }
@@ -186,7 +195,7 @@ export const App: React.FC = () => {
     try {
       const params = new URLSearchParams(window.location.search);
       const urlSite = params.get('site');
-      const urlRole = params.get('role') as UserRole | null;
+      const urlRole = parseValidRole(params.get('role'));
       const urlTab = params.get('tab');
       if (urlSite) fieldOpsActions.setSiteName(urlSite);
       if (urlRole) setCurrentRole(urlRole);

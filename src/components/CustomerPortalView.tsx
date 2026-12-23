@@ -27,7 +27,7 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({ project:
   const stampedPhotos = ops.approvals.filter((a) => Boolean(a.photoDataUrl));
   const verifiedClaims = ops.paymentClaims;
 
-  const paidAmount = activeProject.spent || 0;
+  const paidAmount = activeProject.spent ?? 0;
   const remainingAmount = Math.max(0, activeProject.contractAmount - paidAmount);
   const progressPercent = milestoneStats.pct;
 

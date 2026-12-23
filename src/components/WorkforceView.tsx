@@ -101,9 +101,12 @@ export const WorkforceView: React.FC<WorkforceViewProps> = ({
   const absentCount = workers.filter((w) => w.status === 'A').length;
 
   // Calculate days difference in range for cumulative wage payout
-  const startD = new Date(startDate);
-  const endD = new Date(endDate);
-  const diffDays = Math.max(1, Math.round((endD.getTime() - startD.getTime()) / (1000 * 60 * 60 * 24)) + 1);
+  const startMs = new Date(startDate).getTime();
+  const endMs = new Date(endDate).getTime();
+  const diffDays =
+    Number.isFinite(startMs) && Number.isFinite(endMs)
+      ? Math.max(1, Math.round((endMs - startMs) / (1000 * 60 * 60 * 24)) + 1)
+      : 1;
 
   const totalWagesToPayToday = workers.reduce((sum, w) => sum + w.toPayToday, 0);
   const totalEstimatedRangePayout = totalWagesToPayToday * diffDays;

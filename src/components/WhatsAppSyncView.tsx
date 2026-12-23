@@ -196,17 +196,23 @@ export const WhatsAppSyncView: React.FC<WhatsAppSyncViewProps> = ({
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = { error: `HTTP ${res.status} non-JSON response` };
+      }
       if (res.ok && data.success) {
         setLiveSendResult({
           success: true,
-          message: `WhatsApp message dispatched via Meta Cloud API! Message ID: ${data.data?.messages?.[0]?.id || 'Delivered'}`,
-          details: data.data,
+          message: `WhatsApp message dispatched via Meta Cloud API! Message ID: ${data.id || data.data?.messages?.[0]?.id || 'Delivered'}`,
+          details: data.data || data,
         });
       } else {
         setLiveSendResult({
           success: false,
-          message: data.error || 'Meta API returned an error.',
+          message: data.error || `Meta API returned HTTP ${res.status}.`,
           details: data.details || data,
         });
       }

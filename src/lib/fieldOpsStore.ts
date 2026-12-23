@@ -426,10 +426,10 @@ function loadState(): FieldOpsState {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return buildDefaultState();
     const parsed = JSON.parse(raw) as Partial<FieldOpsState>;
-    if (!Array.isArray(parsed.workers) || !Array.isArray(parsed.materials)) {
-      return buildDefaultState();
-    }
     const defaults = buildDefaultState();
+    if (!Array.isArray(parsed.workers) || !Array.isArray(parsed.materials)) {
+      return defaults;
+    }
     const team = Array.isArray(parsed.team)
       ? parsed.team.map((m) => ({
           ...m,
@@ -449,6 +449,10 @@ function loadState(): FieldOpsState {
       inspections: Array.isArray(parsed.inspections) ? parsed.inspections : [],
       milestones: Array.isArray(parsed.milestones) ? parsed.milestones : DEFAULT_MILESTONES,
       boqProposals: Array.isArray(parsed.boqProposals) ? parsed.boqProposals : [],
+      approvals: Array.isArray(parsed.approvals) ? parsed.approvals : defaults.approvals,
+      auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : defaults.auditLog,
+      tasks: Array.isArray(parsed.tasks) ? parsed.tasks : defaults.tasks,
+      siteName: typeof parsed.siteName === 'string' && parsed.siteName.trim() ? parsed.siteName : defaults.siteName,
     };
   } catch {
     return buildDefaultState();
@@ -462,7 +466,17 @@ function emit() {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Ignore quota overflow (e.g., very large photos) cleanly
+    // Quota fallback: drop oldest base64 photos from approvals while preserving ledger rows
+    try {
+      const trimmed: FieldOpsState = {
+        ...state,
+        approvals: state.approvals.map((a, idx) => (idx >= 5 ? { ...a, photoDataUrl: undefined } : a)),
+      };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+      state = trimmed;
+    } catch {
+      // Last resort: keep in-memory state updated without crashing UI
+    }
   }
   listeners.forEach((l) => l());
 }
@@ -555,17 +569,21 @@ export const fieldOpsActions = {
     summary: string,
     actor = 'Voice Roll'
   ) {
+    if (updates.length === 0) return;
     const map = new Map(updates.map((u) => [u.id, u.status]));
+    let matchedCount = 0;
     const nextWorkers = state.workers.map((w) => {
       const next = map.get(w.id);
       if (!next) return w;
+      matchedCount += 1;
       const toPayToday =
         next === 'P' ? w.dailyWage : next === 'H' ? Math.round(w.dailyWage / 2) : 0;
       return { ...w, status: next, toPayToday };
     });
+    if (matchedCount === 0) return;
     const totalPay = nextWorkers.reduce((s, w) => s + w.toPayToday, 0);
     const approval: ApprovalItem = {
-      id: `apr-${Date.now()}`,
+      id: `apr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       kind: 'Attendance',
       title: `Voice roll call: ${summary}`,
       detail: `Updated live payroll to ₹${totalPay.toLocaleString('en-IN')}.`,
@@ -586,19 +604,23 @@ export const fieldOpsActions = {
   },
 
   stepMaterial(materialId: string, delta: number, actor = 'Supervisor') {
+    if (!Number.isFinite(delta) || delta === 0) return;
     const nextMaterials = state.materials.map((m) => {
       if (m.id !== materialId) return m;
       const nextClosing = Math.max(0, m.closingStock + delta);
+      effectiveDelta = nextClosing - m.closingStock;
+      if (effectiveDelta === 0) return m;
       return {
         ...m,
-        purchased: delta > 0 ? m.purchased + delta : m.purchased,
-        issued: delta < 0 ? m.issued + Math.abs(delta) : m.issued,
+        purchased: effectiveDelta > 0 ? m.purchased + effectiveDelta : m.purchased,
+        issued: effectiveDelta < 0 ? m.issued + Math.abs(effectiveDelta) : m.issued,
         closingStock: nextClosing,
         lastUpdated: new Date().toISOString().slice(0, 10),
       };
     });
+    if (effectiveDelta === 0) return;
     const mat = nextMaterials.find((m) => m.id === materialId);
-    const actionLabel = delta > 0 ? `Added +${delta}` : `Issued ${delta}`;
+    const actionLabel = effectiveDelta > 0 ? `Added +${effectiveDelta}` : `Issued ${effectiveDelta}`;
     state = {
       ...state,
       materials: nextMaterials,

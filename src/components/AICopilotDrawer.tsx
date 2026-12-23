@@ -91,6 +91,7 @@ export const AICopilotDrawer: React.FC<AICopilotDrawerProps> = ({
 
     const reply = answerFromLiveStore(textToSend);
     setTimeout(() => {
+
       setMessages((prev) => [...prev, { sender: 'ai', text: reply, time: 'Just now' }]);
     }, 220);
   };

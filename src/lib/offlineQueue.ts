@@ -16,22 +16,27 @@ export interface QueuedMutation {
 const QUEUE_KEY = 'vt_offline_outbox_v1';
 const CHANNEL_NAME = 'vt_buildos_sync_leader';
 
+const MAX_ATTEMPTS = 5;
+
 function readQueue(): QueuedMutation[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(QUEUE_KEY);
-    return raw ? (JSON.parse(raw) as QueuedMutation[]) : [];
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as QueuedMutation[]) : [];
   } catch {
     return [];
   }
 }
 
-function writeQueue(items: QueuedMutation[]): void {
-  if (typeof window === 'undefined') return;
+function writeQueue(items: QueuedMutation[]): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(QUEUE_KEY, JSON.stringify(items));
+    return true;
   } catch {
-    // Ignore storage quota errors gracefully
+    return false;
   }
   window.dispatchEvent(new CustomEvent('vt:offline-queue', { detail: { count: items.length } }));
 }
@@ -52,7 +57,9 @@ export function enqueueMutation(endpoint: string, payload: Record<string, unknow
     attempts: 0,
   };
   const next = [...readQueue(), item];
-  writeQueue(next);
+  if (!writeQueue(next)) {
+    throw new Error('Offline outbox storage full; unable to persist mutation');
+  }
   return item;
 }
 
@@ -69,37 +76,51 @@ export function clearOfflineQueue(): void {
 }
 
 let isFlushing = false;
+let remoteFlushActive = false;
 
 export async function flushOfflineQueue(
   handler: (item: QueuedMutation) => Promise<boolean>
 ): Promise<number> {
-  if (typeof window === 'undefined' || isFlushing || !navigator.onLine) return 0;
+  if (typeof window === 'undefined' || isFlushing || remoteFlushActive || !navigator.onLine) return 0;
   isFlushing = true;
 
   const channel =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL_NAME) : null;
+  if (channel) {
+    channel.onmessage = (event: MessageEvent) => {
+      if (event.data?.type === 'flush-start') remoteFlushActive = true;
+      if (event.data?.type === 'flush-done') remoteFlushActive = false;
+    };
+  }
 
   let synced = 0;
   try {
-    const queue = readQueue();
-    if (queue.length === 0) return 0;
+    const snapshot = readQueue();
+    if (snapshot.length === 0) return 0;
 
-    channel?.postMessage({ type: 'flush-start', count: queue.length });
-    const remaining: QueuedMutation[] = [];
+    channel?.postMessage({ type: 'flush-start', count: snapshot.length });
+    const processedIds = new Set(snapshot.map((i) => i.idempotencyKey));
+    const retried: QueuedMutation[] = [];
 
-    for (const item of queue) {
+    for (const item of snapshot) {
+      if (item.attempts >= MAX_ATTEMPTS) continue;
       try {
         const ok = await handler(item);
         if (ok) {
           synced += 1;
-        } else {
-          remaining.push({ ...item, attempts: item.attempts + 1 });
+        } else if (item.attempts + 1 < MAX_ATTEMPTS) {
+          retried.push({ ...item, attempts: item.attempts + 1 });
         }
       } catch {
-        remaining.push({ ...item, attempts: item.attempts + 1 });
+        if (item.attempts + 1 < MAX_ATTEMPTS) {
+          retried.push({ ...item, attempts: item.attempts + 1 });
+        }
       }
     }
 
+    // Re-read to preserve mutations enqueued while the async flush was running
+    const newlyAdded = readQueue().filter((item) => !processedIds.has(item.idempotencyKey));
+    const remaining = [...retried, ...newlyAdded];
     writeQueue(remaining);
     channel?.postMessage({ type: 'flush-done', synced, remaining: remaining.length });
   } finally {
@@ -126,7 +147,7 @@ export function registerPwaLifecycle(): void {
   void requestPersistentStorage();
 
   if ('serviceWorker' in navigator && (import.meta as any).env?.PROD) {
-    window.addEventListener('load', () => {
+    const register = () => {
       navigator.serviceWorker
         .register('/sw.js')
         .then((registration) => {
@@ -141,6 +162,11 @@ export function registerPwaLifecycle(): void {
           });
         })
         .catch(() => undefined);
-    });
+    };
+    if (document.readyState === 'complete') {
+      register();
+    } else {
+      window.addEventListener('load', register, { once: true });
+    }
   }
 }

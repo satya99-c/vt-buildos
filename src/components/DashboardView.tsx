@@ -101,8 +101,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     {
       level: 1,
       title: 'Substructure & Foundation',
-      budgetCr: (totalBudget * 0.15) / 10000000 || 4.65,
-      spentCr: (totalSpent * 0.16) / 10000000 || 4.45,
+      budgetCr: (totalBudget * 0.15) / 10000000,
+      spentCr: (totalSpent * 0.16) / 10000000,
       progress: 98,
       status: 'Near Completion',
       subtasks: ['Soil testing & excavation (100%)', 'PCC & Footing casting (100%)', 'Plinth beam waterproofing (95%)'],
@@ -110,8 +110,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     {
       level: 2,
       title: 'RCC Superstructure & Columns',
-      budgetCr: (totalBudget * 0.45) / 10000000 || 13.95,
-      spentCr: (totalSpent * 0.46) / 10000000 || 12.8,
+      budgetCr: (totalBudget * 0.45) / 10000000,
+      spentCr: (totalSpent * 0.46) / 10000000,
       progress: 74,
       status: 'Active WIP',
       subtasks: ['Columns L1-L10 (100%)', 'Slab casting up to 12th floor (78%)', 'Staircase & lift shafts (70%)'],
@@ -119,8 +119,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     {
       level: 3,
       title: 'AAC Blockwork & Plastering',
-      budgetCr: (totalBudget * 0.18) / 10000000 || 5.58,
-      spentCr: (totalSpent * 0.16) / 10000000 || 3.1,
+      budgetCr: (totalBudget * 0.18) / 10000000,
+      spentCr: (totalSpent * 0.16) / 10000000,
       progress: 52,
       status: 'Active WIP',
       subtasks: ['Internal partition walls (65%)', 'External sand-face plaster (45%)', 'Door frame fixing (40%)'],
@@ -128,8 +128,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     {
       level: 4,
       title: 'MEP & Firefighting Systems',
-      budgetCr: (totalBudget * 0.14) / 10000000 || 4.34,
-      spentCr: (totalSpent * 0.13) / 10000000 || 1.95,
+      budgetCr: (totalBudget * 0.14) / 10000000,
+      spentCr: (totalSpent * 0.13) / 10000000,
       progress: 38,
       status: 'Active WIP',
       subtasks: ['Concealed electrical conduit (55%)', 'Plumbing down-take stacks (42%)', 'Fire sprinkler piping (25%)'],
@@ -137,8 +137,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     {
       level: 5,
       title: 'Finishes & Project Handover',
-      budgetCr: (totalBudget * 0.08) / 10000000 || 2.48,
-      spentCr: (totalSpent * 0.05) / 10000000 || 0.65,
+      budgetCr: (totalBudget * 0.08) / 10000000,
+      spentCr: (totalSpent * 0.05) / 10000000,
       progress: 14,
       status: 'Scheduled',
       subtasks: ['Vitrified tile flooring (20%)', 'Exterior weather-proof paint (10%)', 'Fixture fittings & sanitization (5%)'],
@@ -147,11 +147,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // CapEx Cost Categories
   const costCategories = [
-    { id: 'steel-cement', label: 'TMT Steel & Cement', pct: 40, color: 'bg-cyan-500', amountLakhs: (displaySpent * 0.4) / 100000 || 1240 },
-    { id: 'labour', label: 'Skilled & Unskilled Labour', pct: 28, color: 'bg-amber-500', amountLakhs: (displaySpent * 0.28) / 100000 || 868 },
-    { id: 'machinery', label: 'Plant, Machinery & RMC', pct: 16, color: 'bg-emerald-500', amountLakhs: (displaySpent * 0.16) / 100000 || 496 },
-    { id: 'mep', label: 'MEP & Subcontracts', pct: 11, color: 'bg-indigo-500', amountLakhs: (displaySpent * 0.11) / 100000 || 341 },
-    { id: 'qa', label: 'Site Safety, HSE & Testing', pct: 5, color: 'bg-rose-500', amountLakhs: (displaySpent * 0.05) / 100000 || 155 },
+    { id: 'steel-cement', label: 'TMT Steel & Cement', pct: 40, color: 'bg-cyan-500', amountLakhs: (displaySpent * 0.4) / 100000 },
+    { id: 'labour', label: 'Skilled & Unskilled Labour', pct: 28, color: 'bg-amber-500', amountLakhs: (displaySpent * 0.28) / 100000 },
+    { id: 'machinery', label: 'Plant, Machinery & RMC', pct: 16, color: 'bg-emerald-500', amountLakhs: (displaySpent * 0.16) / 100000 },
+    { id: 'mep', label: 'MEP & Subcontracts', pct: 11, color: 'bg-indigo-500', amountLakhs: (displaySpent * 0.11) / 100000 },
+    { id: 'qa', label: 'Site Safety, HSE & Testing', pct: 5, color: 'bg-rose-500', amountLakhs: (displaySpent * 0.05) / 100000 },
   ];
 
   const handleQuickAddSubmit = (e: React.FormEvent) => {
@@ -170,9 +170,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       siteAddress: newLocation ? `${newLocation}, Hyderabad` : 'Site Location, Hyderabad',
       plotDimensions: '100 x 60 ft',
       buildingType: 'Residential & Commercial',
-      floors: Number(newFloors) || 5,
-      contractAmount: Number(newContractVal) || 15000000,
-      budget: Number(newBudgetVal) || 13500000,
+      floors: Math.max(0, Number.isFinite(Number(newFloors)) ? Number(newFloors) : 5),
+      contractAmount: Math.max(0, Number.isFinite(Number(newContractVal)) ? Number(newContractVal) : 0),
+      budget: Math.max(0, Number.isFinite(Number(newBudgetVal)) ? Number(newBudgetVal) : 0),
       spent: 0,
       progress: 5,
       status: 'Construction',
@@ -408,10 +408,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div className="bg-[#0E1424] p-4 rounded-2xl border border-slate-800">
           <div className="text-[11px] font-semibold text-slate-400">Cost Variance</div>
-          <div className="text-xl font-bold text-emerald-400 mt-1.5 font-mono-numbers">
-            +₹{(displayVariance / 10000000).toFixed(2)} Cr
+          <div
+            className={`text-xl font-bold mt-1.5 font-mono-numbers ${
+              displayVariance >= 0 ? 'text-emerald-400' : 'text-rose-400'
+            }`}
+          >
+            {displayVariance >= 0 ? '+' : '-'}₹{(Math.abs(displayVariance) / 10000000).toFixed(2)} Cr
           </div>
-          <div className="text-[11px] text-emerald-400 mt-1">Under budget buffer</div>
+          <div className={`text-[11px] mt-1 ${displayVariance >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+            {displayVariance >= 0 ? 'Under budget buffer' : 'Over budget variance'}
+          </div>
         </div>
 
         <div

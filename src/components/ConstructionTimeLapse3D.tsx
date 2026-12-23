@@ -303,13 +303,17 @@ export const ConstructionTimeLapse3D: React.FC<ConstructionTimeLapse3DProps> = (
   onStageChange,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
+  const onStageChangeRef = useRef(onStageChange);
+  useEffect(() => {
+    onStageChangeRef.current = onStageChange;
+  }, [onStageChange]);
 
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    const width = container.clientWidth || window.innerWidth;
-    const height = container.clientHeight || window.innerHeight;
+    const width = Math.max(1, container.clientWidth || window.innerWidth);
+    const height = Math.max(1, container.clientHeight || window.innerHeight);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#18191C');
@@ -322,17 +326,28 @@ export const ConstructionTimeLapse3D: React.FC<ConstructionTimeLapse3DProps> = (
     // Final road-facing front facade hero camera (smooth glide at 8-10s)
     const HERO_CAM_POS = new THREE.Vector3(4.2, 4.0, 14.8);
     const HERO_LOOK_AT = new THREE.Vector3(0, 1.35, 3.8);
+    const currentLook = new THREE.Vector3();
+    let lastStageKey = '';
 
     camera.position.copy(LOCKED_CAM_POS);
     camera.lookAt(LOCKED_LOOK_AT);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    } catch {
+      return;
+    }
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     container.appendChild(renderer.domElement);
 
     // Modern Architecture Studio Lighting (Soft Window Daylight + Warm Ambient)
@@ -681,21 +696,23 @@ export const ConstructionTimeLapse3D: React.FC<ConstructionTimeLapse3DProps> = (
       // 8–10s: Locked camera glides smoothly forward & downward to Front Facade
       const camT = easeInOutCubic((elapsed - 8.0) / 2.0);
       camera.position.lerpVectors(LOCKED_CAM_POS, HERO_CAM_POS, camT);
-      const currentLook = new THREE.Vector3().lerpVectors(LOCKED_LOOK_AT, HERO_LOOK_AT, camT);
+      currentLook.lerpVectors(LOCKED_LOOK_AT, HERO_LOOK_AT, camT);
       camera.lookAt(currentLook);
 
-      if (onStageChange) {
+      if (onStageChangeRef.current) {
         let phase = '2D ARCHITECTURAL BLUEPRINT';
         if (elapsed >= 1.0 && elapsed < 3.0) phase = 'EXTRUDING OUTER & BOUNDARY WALLS';
         else if (elapsed >= 3.0 && elapsed < 5.0) phase = 'EXTRUDING INTERNAL ROOMS & O.T.S.';
         else if (elapsed >= 5.0 && elapsed < 6.5) phase = 'ASSEMBLING GATES, DOORS & STAIRCASE';
         else if (elapsed >= 6.5 && elapsed < 8.0) phase = 'ROOF SLAB & EXTERIOR FINISHES';
         else if (elapsed >= 8.0) phase = 'FRONT-FACADE HERO REVEAL';
-        onStageChange({
-          phase,
-          floor: elapsed >= 6.5 ? 1 : 0,
-          progressPct: Math.min(100, Math.round((elapsed / 10.0) * 100)),
-        });
+        const floor = elapsed >= 6.5 ? 1 : 0;
+        const progressPct = Math.min(100, Math.round((elapsed / 10.0) * 100));
+        const stageKey = `${phase}|${floor}|${progressPct}`;
+        if (stageKey !== lastStageKey) {
+          lastStageKey = stageKey;
+          onStageChangeRef.current({ phase, floor, progressPct });
+        }
       }
 
       renderer.render(scene, camera);
@@ -705,8 +722,8 @@ export const ConstructionTimeLapse3D: React.FC<ConstructionTimeLapse3DProps> = (
 
     const handleResize = () => {
       if (!container) return;
-      const w = container.clientWidth || window.innerWidth;
-      const h = container.clientHeight || window.innerHeight;
+      const w = Math.max(1, container.clientWidth || window.innerWidth);
+      const h = Math.max(1, container.clientHeight || window.innerHeight);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -720,12 +737,24 @@ export const ConstructionTimeLapse3D: React.FC<ConstructionTimeLapse3DProps> = (
       cancelAnimationFrame(frameId);
       resizeObserver.disconnect();
       window.removeEventListener('resize', handleResize);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      scene.traverse((obj: any) => {
+        if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+          obj.geometry.dispose();
+        }
+        const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+        mats.forEach((mat: any) => {
+          if (mat.map && typeof mat.map.dispose === 'function') mat.map.dispose();
+          if (mat.bumpMap && typeof mat.bumpMap.dispose === 'function') mat.bumpMap.dispose();
+          if (typeof mat.dispose === 'function') mat.dispose();
+        });
+      });
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
     };
-  }, [onStageChange]);
+  }, []);
 
   return (
     <div

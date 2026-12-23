@@ -65,12 +65,15 @@ export const SafetyReportModal: React.FC<SafetyReportModalProps> = ({
       const stamped = await stampProofPhoto(file, siteName);
       setPhotoDataUrl(stamped.dataUrl);
       setGpsLabel(stamped.gpsLabel);
+    } catch {
+      onSubmitted(lang === 'te' ? 'ఫోటో చదవడం విఫలమైంది' : lang === 'hi' ? 'फ़ोटो पढ़ा नहीं जा सका' : 'Could not read photo — try JPG/PNG');
     } finally {
       setStamping(false);
     }
   };
 
   const handleSubmit = () => {
+    if (stamping) return;
     const label = chosen.en;
     fieldOpsActions.addSafetyHazard({
       label,
@@ -88,6 +91,7 @@ export const SafetyReportModal: React.FC<SafetyReportModalProps> = ({
         : `Safety alert dispatched: ${label}`;
     speakInLanguage(confirmMsg, lang);
     onSubmitted(confirmMsg);
+    setSelected('wire');
     setNote('');
     setPhotoDataUrl(undefined);
     setGpsLabel(undefined);
@@ -97,9 +101,13 @@ export const SafetyReportModal: React.FC<SafetyReportModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs p-4 flex items-center justify-center"
-      onClick={onClose}
+      onClick={() => {
+        if (!stamping) onClose();
+      }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
         className="vt-surface vt-reveal max-w-2xl w-full rounded-3xl p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >

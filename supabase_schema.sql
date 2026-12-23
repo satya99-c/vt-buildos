@@ -154,13 +154,23 @@ ALTER TABLE public.purchase_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.journal_entries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.crm_leads ENABLE ROW LEVEL SECURITY;
 
--- Anonymous Access Policies (for seamless web app connection)
-CREATE POLICY "Allow public read/write organizations" ON public.organizations FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write projects" ON public.projects FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write workers" ON public.workers FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write daily_attendance" ON public.daily_attendance FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write materials" ON public.materials FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write stock_movements" ON public.stock_movements FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write purchase_orders" ON public.purchase_orders FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write journal_entries" ON public.journal_entries FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write crm_leads" ON public.crm_leads FOR ALL USING (true) WITH CHECK (true);
+-- Baseline Authenticated Access Policies (run supabase_rls_hardening.sql next for strict per-tenant RBAC)
+DROP POLICY IF EXISTS "Allow public read/write organizations" ON public.organizations;
+DROP POLICY IF EXISTS "Allow public read/write projects" ON public.projects;
+DROP POLICY IF EXISTS "Allow public read/write workers" ON public.workers;
+DROP POLICY IF EXISTS "Allow public read/write daily_attendance" ON public.daily_attendance;
+DROP POLICY IF EXISTS "Allow public read/write materials" ON public.materials;
+DROP POLICY IF EXISTS "Allow public read/write stock_movements" ON public.stock_movements;
+DROP POLICY IF EXISTS "Allow public read/write purchase_orders" ON public.purchase_orders;
+DROP POLICY IF EXISTS "Allow public read/write journal_entries" ON public.journal_entries;
+DROP POLICY IF EXISTS "Allow public read/write crm_leads" ON public.crm_leads;
+
+CREATE POLICY "Authenticated access organizations" ON public.organizations FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access projects" ON public.projects FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access workers" ON public.workers FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access daily_attendance" ON public.daily_attendance FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access materials" ON public.materials FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access stock_movements" ON public.stock_movements FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access purchase_orders" ON public.purchase_orders FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access journal_entries" ON public.journal_entries FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access crm_leads" ON public.crm_leads FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);

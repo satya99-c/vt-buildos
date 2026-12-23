@@ -60,7 +60,11 @@ export const SiteOperationsView: React.FC = () => {
 
     return () => {
       if (recognitionRef.current) {
-        recognitionRef.current.stop();
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore InvalidStateError if already stopped
+        }
       }
       clearInterval(timerRef.current);
     };

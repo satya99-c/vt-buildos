@@ -43,6 +43,19 @@ export const WhatsAppFlexibleDrawer: React.FC<WhatsAppFlexibleDrawerProps> = ({
   ]);
 
   useEffect(() => {
+    setThread((prev) =>
+      prev.map((m) =>
+        m.id === 'wa-welcome'
+          ? {
+              ...m,
+              text: `VT BuildOS WhatsApp Bridge (${ops.siteName}).\nNo app needed — speak, snap a photo, share location, or tap a quick button below.`,
+            }
+          : m
+      )
+    );
+  }, [ops.siteName]);
+
+  useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();

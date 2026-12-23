@@ -159,14 +159,20 @@ ALTER TABLE public.projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.workers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.materials ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Allow public read/write organizations" ON public.organizations FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write projects" ON public.projects FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write workers" ON public.workers FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write materials" ON public.materials FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Authenticated access organizations" ON public.organizations FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access projects" ON public.projects FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access workers" ON public.workers FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated access materials" ON public.materials FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
 `;
-    navigator.clipboard.writeText(schemaSql);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    navigator.clipboard
+      ?.writeText(schemaSql)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => {
+        setCopied(false);
+      });
   };
 
   if (!isOpen || typeof document === 'undefined') return null;

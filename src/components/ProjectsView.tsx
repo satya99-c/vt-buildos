@@ -56,10 +56,14 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
 
   useEffect(() => {
     async function loadDb() {
-      const dbProjects = await dbFetchProjects();
-      if (dbProjects && dbProjects.length > 0) {
-        setProjects(dbProjects);
-        if (onProjectsChange) onProjectsChange(dbProjects);
+      try {
+        const dbProjects = await dbFetchProjects();
+        if (dbProjects && dbProjects.length > 0) {
+          setProjects(dbProjects);
+          if (onProjectsChange) onProjectsChange(dbProjects);
+        }
+      } catch (err) {
+        console.error('Failed to fetch projects:', err);
       }
     }
     loadDb();
@@ -73,44 +77,52 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
     setFormError(null);
 
     setSaving(true);
-    const newProjData: Omit<Project, 'id'> = {
-      code: 'VT-PRJ-' + (projects.length + 101),
-      name: projectName,
-      client: clientName,
-      location: siteAddress.split(',')[1]?.trim() || siteAddress.split(',')[0]?.trim() || 'Site',
-      siteAddress: siteAddress,
-      plotDimensions: plotDims,
-      buildingType: buildingType,
-      floors: Number(floors),
-      contractAmount: Number(contractAmount),
-      budget: Number(budgetAmount),
-      spent: 0,
-      progress: 0,
-      status: 'Construction',
-      startDate: new Date().toISOString().split('T')[0],
-      completionDate: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      projectManager: 'Site Lead Engineer',
-      teamSize: 12,
-      cpi: 1.0,
-      spi: 1.0,
-      image: 'https://images.unsplash.com/photo-1541888946425-d0fbb18015f6?auto=format&fit=crop&w=800&q=80',
-    };
+    try {
+      const newProjData: Omit<Project, 'id'> = {
+        code: 'VT-PRJ-' + (projects.length + 101),
+        name: projectName,
+        client: clientName,
+        location: siteAddress.split(',')[1]?.trim() || siteAddress.split(',')[0]?.trim() || 'Site',
+        siteAddress: siteAddress,
+        plotDimensions: plotDims,
+        buildingType: buildingType,
+        floors: Math.max(0, Number(floors) || 0),
+        contractAmount: Math.max(0, Number(contractAmount) || 0),
+        budget: Math.max(0, Number(budgetAmount) || 0),
+        spent: 0,
+        progress: 0,
+        status: 'Construction',
+        startDate: new Date().toISOString().split('T')[0],
+        completionDate: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        projectManager: 'Site Lead Engineer',
+        teamSize: 12,
+        cpi: 1.0,
+        spi: 1.0,
+        image: 'https://images.unsplash.com/photo-1541888946425-d0fbb18015f6?auto=format&fit=crop&w=800&q=80',
+      };
 
-    const saved = await dbInsertProject(newProjData);
-    const finalizedProject: Project = saved || {
-      ...newProjData,
-      id: 'proj-' + Date.now(),
-    };
+      let saved: Project | null = null;
+      try {
+        saved = await dbInsertProject(newProjData);
+      } catch (err) {
+        console.error('Failed to persist project:', err);
+      }
+      const finalizedProject: Project = saved || {
+        ...newProjData,
+        id: 'proj-' + Date.now(),
+      };
 
-    const updated = [finalizedProject, ...projects];
-    setProjects(updated);
-    if (onProjectsChange) onProjectsChange(updated);
+      const updated = [finalizedProject, ...projects];
+      setProjects(updated);
+      if (onProjectsChange) onProjectsChange(updated);
 
-    setSaving(false);
-    setShowNewProjectModal(false);
-    setProjectName('');
-    setClientName('');
-    setSiteAddress('');
+      setShowNewProjectModal(false);
+      setProjectName('');
+      setClientName('');
+      setSiteAddress('');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const filteredProjects = projects.filter((p) => {

@@ -62,7 +62,7 @@ export const SimpleMoneyBoard: React.FC = () => {
     <section className="vt-surface rounded-3xl p-6 space-y-6">
       <div className="border-b pb-4" style={{ borderColor: 'var(--vt-border)' }}>
         <div className="text-xs uppercase tracking-[0.16em]" style={{ color: 'var(--vt-muted)' }}>
-          Simple Ledger &amp; 4-Lock Guard · Issue #9
+          Simple Ledger &amp; 4-Lock Guard
         </div>
         <h2 className="vt-display text-2xl font-medium mt-1" style={{ color: 'var(--vt-ink)' }}>
           Money In / Out &amp; Payout Verification

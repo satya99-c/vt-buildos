@@ -45,6 +45,8 @@ export const DeliveryCheckInPanel: React.FC<DeliveryCheckInPanelProps> = ({
       setPhotoDataUrl(stamped.dataUrl);
       setGpsLabel(stamped.gpsLabel);
       onNotify(`Bill photo stamped · ${stamped.gpsLabel}`);
+    } catch {
+      onNotify('Could not read photo — please retake or pick JPG/PNG');
     } finally {
       setStamping(false);
     }
@@ -90,7 +92,7 @@ export const DeliveryCheckInPanel: React.FC<DeliveryCheckInPanelProps> = ({
       <div className="flex flex-wrap items-end justify-between gap-3 border-b pb-4" style={{ borderColor: 'var(--vt-border)' }}>
         <div>
           <div className="text-xs uppercase tracking-[0.16em]" style={{ color: 'var(--vt-muted)' }}>
-            Supplier &amp; Storekeeper · Issue #15
+            Supplier &amp; Storekeeper
           </div>
           <h2 className="vt-display text-2xl font-medium mt-1" style={{ color: 'var(--vt-ink)' }}>
             {lang === 'te' ? 'డెలివరీ చెక్-ఇన్' : lang === 'hi' ? 'डिलीवरी चेक-इन' : 'Delivery Check-In'}

@@ -470,9 +470,9 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
         <div class="info-grid">
           <div class="info-box">
             <strong>CLIENT & PROJECT PARTICULARS:</strong><br/>
-            <strong>Client Name:</strong> ${clientName || 'Valued Client'}<br/>
-            <strong>Project Name:</strong> ${projectName || 'Residential Construction'}<br/>
-            <strong>Specifications:</strong> ${finishQuality} Finish Package
+            <strong>Client Name:</strong> ${String(clientName || 'Valued Client').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c))}<br/>
+            <strong>Project Name:</strong> ${String(projectName || 'Residential Construction').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c))}<br/>
+            <strong>Specifications:</strong> ${String(finishQuality).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c))} Finish Package
           </div>
           <div class="info-box">
             <strong>SITE & STRUCTURAL PARTICULARS:</strong><br/>
@@ -557,6 +557,7 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
 
     const iframe = document.createElement('iframe');
     iframe.id = 'vt-quotation-iframe';
+    iframe.setAttribute('sandbox', 'allow-same-origin allow-modals');
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
     iframe.style.bottom = '0';

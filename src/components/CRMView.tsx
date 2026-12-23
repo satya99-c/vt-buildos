@@ -36,7 +36,7 @@ export const CRMView: React.FC = () => {
       email: leadEmail.trim() || 'client@example.com',
       location: leadLocation.trim() || 'Andhra Pradesh',
       buildingType: leadBuildingType,
-      budget: Number(leadBudget) || 0,
+      budget: Math.max(0, Number.isFinite(Number(leadBudget)) ? Number(leadBudget) : 0),
       stage: leadStage,
       source: 'Manual',
     });

@@ -23,7 +23,6 @@ CREATE TABLE IF NOT EXISTS public.user_profiles (
     'Project Manager',
     'Site Engineer',
     'Supervisor',
-    'Storekeeper',
     'Customer',
     'Supplier'
   )),
@@ -33,7 +32,6 @@ CREATE TABLE IF NOT EXISTS public.user_profiles (
     'Project Manager',
     'Site Engineer',
     'Supervisor',
-    'Storekeeper',
     'Customer',
     'Supplier'
   )),
@@ -86,7 +84,7 @@ DECLARE
 BEGIN
   IF req_role NOT IN (
     'Owner', 'Finance Manager', 'Project Manager',
-    'Site Engineer', 'Supervisor', 'Storekeeper', 'Customer', 'Supplier'
+    'Site Engineer', 'Supervisor', 'Customer', 'Supplier'
   ) THEN
     req_role := 'Supervisor';
   END IF;

@@ -70,7 +70,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     'Project Manager',
     'Site Engineer',
     'Supervisor',
-    'Storekeeper',
     'Customer',
   ];
 

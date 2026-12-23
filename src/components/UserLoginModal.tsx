@@ -7,7 +7,6 @@ import { FieldLang } from './VoiceAperture';
 
 const ALL_ROLES: UserRole[] = [
   'Supervisor',
-  'Storekeeper',
   'Customer',
   'Supplier',
   'Site Engineer',

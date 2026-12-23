@@ -17,7 +17,6 @@ CREATE TABLE IF NOT EXISTS public.organization_members (
     'Project Manager',
     'Site Engineer',
     'Supervisor',
-    'Storekeeper',
     'Customer',
     'Supplier'
   )),

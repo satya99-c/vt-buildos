@@ -15,7 +15,6 @@ export type UserRole =
   | 'Project Manager'
   | 'Site Engineer'
   | 'Supervisor'
-  | 'Storekeeper'
   | 'Customer'
   | 'Supplier';
 

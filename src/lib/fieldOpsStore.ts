@@ -394,7 +394,7 @@ const buildDefaultState = (): FieldOpsState => ({
   ],
   team: [
     { id: 'tm-1', name: 'Raju Narayana', role: 'Supervisor', site: 'VT Grandeur Luxury Towers', lang: 'te', easyMode: true, active: true, contact: '+91 98480 11223' },
-    { id: 'tm-2', name: 'Lakshmi Devi', role: 'Storekeeper', site: 'VT Grandeur Luxury Towers', lang: 'te', easyMode: true, active: true, contact: '+91 98480 33114' },
+    { id: 'tm-2', name: 'Lakshmi Devi', role: 'Supervisor', site: 'VT Grandeur Luxury Towers', lang: 'te', easyMode: true, active: true, contact: '+91 98480 33114' },
     { id: 'tm-3', name: 'Ananya Rao', role: 'Customer', site: 'VT Lakefront Smart Villas', lang: 'en', easyMode: true, active: true, contact: '+91 98480 77889' },
     { id: 'tm-4', name: 'Suresh Sharma', role: 'Project Manager', site: 'All 3 Active Sites', lang: 'en', easyMode: false, active: true, contact: '+91 98480 55442' },
     { id: 'tm-5', name: 'Kiran Steel Co.', role: 'Supplier', site: 'VT Horizon Commercial Hub', lang: 'hi', easyMode: true, active: true, contact: '+91 98480 66221' },
@@ -567,7 +567,7 @@ export const fieldOpsActions = {
     emit();
   },
 
-  stepMaterial(materialId: string, delta: number, actor = 'Storekeeper') {
+  stepMaterial(materialId: string, delta: number, actor = 'Supervisor') {
     const nextMaterials = state.materials.map((m) => {
       if (m.id !== materialId) return m;
       const nextClosing = Math.max(0, m.closingStock + delta);

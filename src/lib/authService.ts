@@ -13,6 +13,8 @@ export interface OwnerLockConfig {
 
 export interface AuthSnapshot {
   mode: AuthMode;
+  privateMode: boolean;
+  approvedUser: boolean;
   lockEnabled: boolean;
   pinUnlocked: boolean;
   failedAttempts: number;
@@ -106,24 +108,43 @@ let cachedSession: Session | null = null;
 const listeners = new Set<() => void>();
 let snapshot: AuthSnapshot = buildSnapshot();
 
+export function isPrivateModeEnabled(): boolean {
+  const flag = (import.meta as any).env?.VITE_PRIVATE_MODE;
+  if (flag === 'false') return false;
+  if (flag === 'true') return true;
+  return Boolean(getSupabase());
+}
+
 function buildSnapshot(): AuthSnapshot {
   const cfg = readLockConfig();
   const mode: AuthMode = getSupabase() ? 'supabase' : 'local';
+  const privateMode = isPrivateModeEnabled();
   const pinUnlocked = readPinUnlocked();
   const supabaseSignedIn = Boolean(cachedSession?.user);
+  const activeProfile = getActiveUserSession();
+  const approvedUser = Boolean(
+    supabaseSignedIn && activeProfile && activeProfile.status === 'approved'
+  );
   const needsSupabase = mode === 'supabase' && !supabaseSignedIn;
   const needsPin = cfg.enabled && !pinUnlocked;
 
   return {
     mode,
+    privateMode,
+    approvedUser,
     lockEnabled: cfg.enabled,
     pinUnlocked,
     failedAttempts: cfg.failedAttempts,
     lockedUntil: cfg.lockedUntil,
     supabaseUserEmail: cachedSession?.user?.email ?? null,
     supabaseSignedIn,
-    requiresAdminAuth: needsSupabase || needsPin,
+    requiresAdminAuth: needsSupabase || needsPin || (privateMode && !approvedUser),
   };
+}
+
+export function isPrivateGateActive(): boolean {
+  const snap = getAuthSnapshot();
+  return snap.privateMode && !snap.approvedUser;
 }
 
 function notify() {
@@ -300,6 +321,7 @@ export async function signOutAll(): Promise<void> {
     }
   }
   cachedSession = null;
+  setActiveUserSession(null);
   writePinUnlocked(false);
   notify();
 }

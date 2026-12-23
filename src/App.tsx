@@ -6,6 +6,7 @@ import { fieldOpsActions } from './lib/fieldOpsStore';
 import {
   useAuthStatus,
   getAuthSnapshot,
+  isPrivateGateActive,
   isSiteGateUrl,
   signOutAll,
   syncSupabaseAuthListener,
@@ -79,6 +80,7 @@ export const App: React.FC = () => {
   // Workspace mode: 'landing' (Role Picker), 'user' (Field Studio), 'command' (7 AM Brief & Approvals), 'admin' (Full 15-Module ERP)
   const [workspaceMode, setWorkspaceMode] = useState<'landing' | 'user' | 'command' | 'admin'>(() => {
     try {
+      if (isPrivateGateActive()) return 'landing';
       const params = new URLSearchParams(window.location.search);
       const urlMode = params.get('mode');
       const needsAuth = getAuthSnapshot().requiresAdminAuth;
@@ -150,7 +152,9 @@ export const App: React.FC = () => {
         const urlLang = params.get('lang');
         const urlTab = params.get('tab');
 
-        if (urlMode === 'command' || urlMode === 'admin') {
+        if (isPrivateGateActive()) {
+          setWorkspaceMode('landing');
+        } else if (urlMode === 'command' || urlMode === 'admin') {
           if (getAuthSnapshot().requiresAdminAuth) {
             setPendingAuthTarget({ mode: urlMode, role: urlRole || 'Owner' });
             setWorkspaceMode('landing');
@@ -188,7 +192,7 @@ export const App: React.FC = () => {
       if (urlRole) setCurrentRole(urlRole);
       if (urlTab) setActiveTab(urlTab);
       const urlMode = params.get('mode');
-      if ((urlMode === 'command' || urlMode === 'admin') && getAuthSnapshot().requiresAdminAuth) {
+      if (!isPrivateGateActive() && (urlMode === 'command' || urlMode === 'admin') && getAuthSnapshot().requiresAdminAuth) {
         setPendingAuthTarget({ mode: urlMode, role: urlRole || 'Owner' });
       }
       setSiteGateLocked(isSiteGateUrl());
@@ -216,6 +220,10 @@ export const App: React.FC = () => {
     next: 'landing' | 'user' | 'command' | 'admin',
     roleOverride?: UserRole
   ) => {
+    if (next !== 'landing' && isPrivateGateActive()) {
+      setWorkspaceMode('landing');
+      return;
+    }
     if ((next === 'command' || next === 'admin') && getAuthSnapshot().requiresAdminAuth) {
       setPendingAuthTarget({ mode: next, role: roleOverride || 'Owner' });
       return;
@@ -358,7 +366,9 @@ export const App: React.FC = () => {
     </Suspense>
   );
 
-  if (workspaceMode === 'landing') {
+  const privateGateBlocked = auth.privateMode && !auth.approvedUser;
+
+  if (workspaceMode === 'landing' || privateGateBlocked) {
     return (
       <>
         <AmbientCanvas theme={theme} />
@@ -370,7 +380,7 @@ export const App: React.FC = () => {
           onPickRole={handlePickWorkspaceRole}
           onQuickJump={handleQuickJump}
         />
-        {authModal}
+        {!privateGateBlocked && authModal}
       </>
     );
   }

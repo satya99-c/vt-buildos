@@ -21,6 +21,7 @@ const ADMIN_ROLES: UserRole[] = ['Owner', 'Administrator', 'Finance Manager', 'P
 
 interface UserLoginModalProps {
   initialRole?: UserRole;
+  initialMode?: 'signin' | 'request';
   lang: FieldLang;
   siteName: string;
   onClose: () => void;
@@ -29,12 +30,13 @@ interface UserLoginModalProps {
 
 export const UserLoginModal: React.FC<UserLoginModalProps> = ({
   initialRole = 'Supervisor',
+  initialMode = 'signin',
   lang,
   siteName,
   onClose,
   onSuccess,
 }) => {
-  const [mode, setMode] = useState<'signin' | 'request'>('signin');
+  const [mode, setMode] = useState<'signin' | 'request'>(initialMode);
   const [role, setRole] = useState<UserRole>(initialRole);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -126,12 +128,12 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
               className="vt-display text-2xl font-medium mt-1"
               style={{ color: 'var(--vt-ink)' }}
             >
-              {mode === 'signin' ? 'Sign In' : 'Request Access'}
+              {mode === 'signin' ? 'Sign In' : 'Sign Up'}
             </h2>
             <p className="text-xs mt-1" style={{ color: 'var(--vt-muted)' }}>
               {mode === 'signin'
-                ? 'Sign in with your approved role credentials.'
-                : 'Submit your credentials for admin approval.'}
+                ? 'Sign in with your approved account credentials.'
+                : 'Creates your account · Admin approval is required before your first login.'}
             </p>
           </div>
           <button
@@ -180,7 +182,7 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
             }
           >
             <UserPlus className="w-3.5 h-3.5" />
-            <span>Request Access</span>
+            <span>Sign Up</span>
           </button>
         </div>
 
@@ -301,10 +303,10 @@ export const UserLoginModal: React.FC<UserLoginModalProps> = ({
             {submitting
               ? mode === 'signin'
                 ? 'Signing in...'
-                : 'Submitting...'
+                : 'Creating account...'
               : mode === 'signin'
               ? 'Sign In'
-              : 'Submit for Admin Approval'}
+              : 'Sign Up (Pending Approval)'}
           </button>
         </form>
       </div>

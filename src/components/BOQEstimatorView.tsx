@@ -46,9 +46,10 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
   const [roadWidthM, setRoadWidthM] = useState<number>(9);
   const [hasStilt, setHasStilt] = useState<boolean>(false);
 
-  // Customizable setback & unit-rate overrides
+  // Customizable setback, per-floor area & unit-rate overrides
   const [showCustomize, setShowCustomize] = useState<boolean>(false);
   const [customSetbacks, setCustomSetbacks] = useState<CustomSetbacksFt>({});
+  const [customFloorAreas, setCustomFloorAreas] = useState<Record<number, number | null>>({});
   const [customRates, setCustomRates] = useState<{
     cement?: number;
     steel?: number;
@@ -66,6 +67,7 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
 
   const hasCustomRates = Object.values(customRates).some((v) => typeof v === 'number');
   const hasCustomSetbacks = Object.values(customSetbacks).some((v) => typeof v === 'number');
+  const hasCustomFloorAreas = Object.values(customFloorAreas).some((v) => typeof v === 'number');
 
   const [showPdfModal, setShowPdfModal] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -92,6 +94,10 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
     buildingType,
     hasStilt,
     customSetbacksFt: customSetbacks,
+    customFloorAreasSqFt: Array.from(
+      { length: hasStilt ? Math.max(1, floorsAboveGround) : floorsAboveGround + 1 },
+      (_, i) => customFloorAreas[i] ?? null
+    ),
   });
 
   const activeFloors = useGovtNorms ? norms.habitableFloors : Math.max(0, floors || 0);
@@ -747,8 +753,8 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
               </div>
 
               <div className="md:col-span-3 space-y-1.5">
-                <span className="text-slate-400 font-medium block">Floor Config (up to G+3)</span>
-                <div className="grid grid-cols-4 gap-1.5">
+                <span className="text-slate-400 font-medium block">Floor Config (G+N)</span>
+                <div className="grid grid-cols-5 gap-1">
                   {[0, 1, 2, 3].map((n) => (
                     <button
                       key={n}
@@ -763,6 +769,25 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
                       G+{n}
                     </button>
                   ))}
+                  <input
+                    type="number"
+                    min={0}
+                    max={20}
+                    step={1}
+                    value={floorsAboveGround}
+                    aria-label="Custom upper floors above ground"
+                    title="Custom floors above ground (0–20)"
+                    onChange={(e) =>
+                      setFloorsAboveGround(
+                        e.target.value === '' ? 0 : Math.min(20, Math.max(0, Math.floor(Number(e.target.value))))
+                      )
+                    }
+                    className={`w-full rounded-xl border text-center text-[11px] font-mono font-bold focus:outline-none ${
+                      floorsAboveGround > 3
+                        ? 'bg-cyan-400 text-slate-950 border-cyan-400'
+                        : 'bg-[#0E1424] text-white border-white/15 focus:border-cyan-400'
+                    }`}
+                  />
                 </div>
               </div>
 
@@ -856,8 +881,8 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 <span>
-                  {showCustomize ? 'Hide Customize' : 'Customize Setbacks & Rates'}
-                  {(hasCustomSetbacks || hasCustomRates) ? ' ●' : ''}
+                  {showCustomize ? 'Hide Customize' : 'Customize Setbacks, Floors & Rates'}
+                  {(hasCustomSetbacks || hasCustomFloorAreas || hasCustomRates) ? ' ●' : ''}
                 </span>
               </button>
             </div>
@@ -909,13 +934,55 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
                       <input
                         type="number"
                         min={0}
-                        max={10}
+                        max={20}
                         step={1}
                         value={floorsAboveGround}
-                        onChange={(e) => setFloorsAboveGround(Math.min(10, Math.max(0, Math.floor(Number(e.target.value) || 0))))}
+                        onChange={(e) => setFloorsAboveGround(Math.min(20, Math.max(0, Math.floor(Number(e.target.value) || 0))))}
                         className="w-full bg-[#090D16] border border-white/10 rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none"
                       />
                     </div>
+                  </div>
+                </div>
+
+                {/* Custom Area Per Floor (for partial terrace / penthouse / stepped slabs) */}
+                <div className="space-y-2 pt-3 border-t border-white/5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-white">Custom Area per Floor (sq.ft) — e.g. partial top floor</span>
+                    <button
+                      type="button"
+                      onClick={() => setCustomFloorAreas({})}
+                      className="text-[11px] font-mono text-cyan-300 underline cursor-pointer"
+                    >
+                      Reset Equal Floors
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                    {Array.from({ length: norms.habitableFloors }, (_, idx) => {
+                      const floorLabel = hasStilt
+                        ? `Floor ${idx + 1}`
+                        : idx === 0
+                        ? 'Ground Floor'
+                        : `Floor ${idx}`;
+                      return (
+                        <div key={idx}>
+                          <label className="text-[10px] text-slate-400 block mb-1">{floorLabel}</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={customFloorAreas[idx] ?? ''}
+                            placeholder={String(norms.footprintSqFt)}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setCustomFloorAreas((prev) => ({
+                                ...prev,
+                                [idx]: val === '' ? null : Math.max(0, Number(val)),
+                              }));
+                            }}
+                            className="w-full bg-[#090D16] border border-white/10 rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none"
+                          />
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 

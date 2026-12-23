@@ -25,6 +25,8 @@ export interface NormInputs {
   buildingType: NormBuildingType;
   hasStilt: boolean;
   customSetbacksFt?: CustomSetbacksFt;
+  /** Optional per-floor custom built-up areas (sq.ft), index 0 = first habitable floor */
+  customFloorAreasSqFt?: Array<number | null | undefined>;
 }
 
 export interface NormResult {
@@ -88,7 +90,7 @@ function round2(n: number): number {
 export function calculateKakinadaNorms(input: NormInputs): NormResult {
   const w = Math.max(0, Number(input.plotWidthFt) || 0);
   const l = Math.max(0, Number(input.plotLengthFt) || 0);
-  const aboveG = Math.min(10, Math.max(0, Math.floor(Number(input.floorsAboveGround) || 0)));
+  const aboveG = Math.min(20, Math.max(0, Math.floor(Number(input.floorsAboveGround) || 0)));
   const roadM = Math.max(0, Number(input.roadWidthM) || 9);
   const type = input.buildingType;
   const hasStilt = Boolean(input.hasStilt);
@@ -172,7 +174,22 @@ export function calculateKakinadaNorms(input: NormInputs): NormResult {
   const coveragePct = plotAreaSqFt > 0 ? Math.round((footprintSqFt / plotAreaSqFt) * 100) : 0;
 
   const stiltParkingSqFt = hasStilt ? footprintSqFt : 0;
-  const rawHabitableSqFt = footprintSqFt * habitableFloors;
+  let rawHabitableSqFt = footprintSqFt * habitableFloors;
+  const customAreas = input.customFloorAreasSqFt;
+  const hasAnyCustomFloorArea =
+    Array.isArray(customAreas) &&
+    customAreas.slice(0, habitableFloors).some((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0);
+  if (hasAnyCustomFloorArea) {
+    let sum = 0;
+    for (let i = 0; i < habitableFloors; i += 1) {
+      const override = customAreas![i];
+      sum +=
+        typeof override === 'number' && Number.isFinite(override) && override >= 0
+          ? override
+          : footprintSqFt;
+    }
+    rawHabitableSqFt = Math.round(sum);
+  }
   const netBuiltUpTotalSqFt = rawHabitableSqFt;
   // For BOQ costing, include stilt slab at ~55% equivalent civil cost rate
   const effectiveBoqAreaSqFt = Math.round(rawHabitableSqFt + stiltParkingSqFt * 0.55);

@@ -226,7 +226,7 @@ export const AdminAccessPanel: React.FC = () => {
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
               <h3 className="text-sm font-semibold" style={{ color: 'var(--vt-ink)' }}>
                 Owner / Admin Sign-In Guard
               </h3>
@@ -574,10 +574,10 @@ export const AdminAccessPanel: React.FC = () => {
         {ops.team.map((m) => (
           <div
             key={m.id}
-            className={`py-4 flex flex-wrap items-center justify-between gap-4 ${m.active ? '' : 'opacity-50'}`}
+            className={`py-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-4 ${m.active ? '' : 'opacity-50'}`}
             style={{ borderColor: 'var(--vt-border)' }}
           >
-            <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
               <div
                 className="w-11 h-11 rounded-full vt-display text-base flex items-center justify-center shrink-0"
                 style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
@@ -597,7 +597,7 @@ export const AdminAccessPanel: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
               <AtelierSelect
                 className="w-[104px]"
                 size="sm"

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Building2,
   LayoutDashboard,
@@ -20,6 +20,9 @@ import {
   Sun,
   Moon,
   X,
+  ChevronDown,
+  ChevronRight,
+  Wrench,
 } from 'lucide-react';
 import { Organization, TenantId, UserRole } from '../types';
 import { useFieldOps } from '../lib/fieldOpsStore';
@@ -64,6 +67,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpenMobile, onCloseMobile]);
+  const DEV_TOOLS_KEY = 'vt_dev_tools_open_v1';
+  const isDevTabActive = activeTab === 'mobile-app' || activeTab === 'references';
+  const [devToolsOpen, setDevToolsOpen] = useState<boolean>(() => {
+    if (isDevTabActive) return true;
+    try {
+      return typeof window !== 'undefined' && window.localStorage.getItem(DEV_TOOLS_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (isDevTabActive && !devToolsOpen) {
+      setDevToolsOpen(true);
+    }
+  }, [isDevTabActive, devToolsOpen]);
+
+  const toggleDevTools = () => {
+    setDevToolsOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(DEV_TOOLS_KEY, String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
   const roles: UserRole[] = [
     'Owner',
     'Site Engineer',
@@ -99,11 +131,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { id: 'whatsapp-sync', label: 'WhatsApp Autonomous Sync', icon: MessageSquare, badge: 'Live Bot' },
         { id: 'customer-portal', label: 'Customer Portal', icon: Building, badge: 'Escrow' },
-        { id: 'mobile-app', label: 'Site Engineer Mobile App', icon: Smartphone, badge: 'Offline' },
         { id: 'import-center', label: 'Data Import Center', icon: FileSpreadsheet, badge: 'CSV / Excel' },
-        { id: 'references', label: 'Reference Blueprints', icon: ImageIcon, badge: '8 Designs' },
       ],
     },
+  ];
+
+  const devToolsItems = [
+    { id: 'mobile-app', label: 'Site Engineer Mobile App', icon: Smartphone, badge: 'Demo' },
+    { id: 'references', label: 'Reference Blueprints', icon: ImageIcon, badge: '8 Designs' },
   ];
 
   return (
@@ -230,6 +265,60 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           </div>
         ))}
+
+        {/* Collapsible Developer & Demo Tools */}
+        <div className="pt-2 border-t border-slate-800/60">
+          <button
+            type="button"
+            onClick={toggleDevTools}
+            aria-expanded={devToolsOpen}
+            aria-controls="sidebar-dev-tools"
+            className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-[10px] font-bold text-slate-400 hover:text-slate-200 uppercase tracking-wider cursor-pointer transition-colors"
+          >
+            <span className="flex items-center gap-1.5">
+              <Wrench className="w-3 h-3" />
+              <span>Developer &amp; Demo Tools</span>
+            </span>
+            {devToolsOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+          </button>
+          {devToolsOpen && (
+            <div id="sidebar-dev-tools" className="space-y-1 mt-1">
+              {devToolsItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectTab(item.id);
+                      onCloseMobile?.();
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-2xl text-xs font-semibold transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-[#141C2E] text-cyan-300 border border-cyan-400/40 font-bold'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-[#111726]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`} />
+                      <span>{item.label}</span>
+                    </div>
+                    <span
+                      className={`text-[9px] px-2 py-0.5 rounded-xl font-mono font-medium whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? 'bg-cyan-400 text-slate-950 font-bold'
+                          : 'bg-[#141C2E] text-slate-400 border border-slate-700/60'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Theme Switcher in Sidebar */}

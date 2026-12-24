@@ -265,7 +265,7 @@ async function transcribeWhatsAppAudio(mediaId: string, accessToken: string): Pr
 
     const audioRes = await fetch(downloadUrl, {
       headers: { Authorization: `Bearer ${accessToken}` },
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(3500),
     });
     if (!audioRes.ok) return null;
     const audioBuffer = await audioRes.arrayBuffer();
@@ -280,7 +280,7 @@ async function transcribeWhatsAppAudio(mediaId: string, accessToken: string): Pr
       method: 'POST',
       headers: { Authorization: `Bearer ${groqKey}` },
       body: form,
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(3500),
     });
     if (!sttRes.ok) return null;
     const sttData = await sttRes.json();
@@ -322,7 +322,7 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
       },
       body: JSON.stringify({
         model: process.env.LLM_MODEL || 'claude-haiku-5.5',
-        max_tokens: 350,
+        max_tokens: 250,
         messages: [
           {
             role: 'system',
@@ -333,6 +333,7 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
           { role: 'user', content: userText },
         ],
       }),
+      signal: AbortSignal.timeout(4000),
     });
     if (!resp.ok) return null;
     const data = await resp.json();
@@ -1135,6 +1136,16 @@ export default async function handler(req: any, res: any) {
             { id: 'menu_payment', title: 'Payments' },
             { id: 'open_menu', title: 'Main Menu' },
           ]);
+        } else if (voiceTranscript) {
+          replyPayload = replyButtons(
+            fromNumber,
+            `Heard: "${voiceTranscript.slice(0, 200)}"\nTap an action below:`,
+            [
+              { id: 'menu_stock', title: 'Stock Check' },
+              { id: 'menu_payment', title: 'Payments' },
+              { id: 'open_menu', title: 'Main Menu' },
+            ]
+          );
         } else {
           replyPayload = replyListMenu(fromNumber);
         }

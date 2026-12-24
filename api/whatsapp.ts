@@ -990,12 +990,21 @@ export default async function handler(req: any, res: any) {
         lower === 'tasks' ||
         lower === 'todo' ||
         lower.includes('pending work') ||
+        lower.includes('pending task') ||
+        lower.includes('any pending') ||
         lower.includes('what is pending') ||
+        lower.includes('open task') ||
+        lower.includes('task status') ||
+        lower.includes('peding') ||
+        lower.includes('taskunaya') ||
         lower.includes('em pending') ||
         lower.includes('emi pending') ||
         lower.includes('panulu') ||
         lower.includes('migilayi') ||
-        lower.includes('migilindi')
+        lower.includes('migilindi') ||
+        lower.includes('పెండింగ్') ||
+        lower.includes('పనులు') ||
+        (lower.includes('task') && (lower.includes('pending') || lower.includes('unnaya') || lower.includes('unnai') || lower.includes('left')))
       ) {
         const tasksText = await buildTasksReply();
         replyPayload = replyButtons(fromNumber, tasksText, [

@@ -455,18 +455,22 @@ export async function requestUserAccess(input: {
   }
 
   const passwordHash = await hashPin(password);
-  const { error } = await supabase.from('user_accounts').insert([
-    {
-      name,
-      email,
-      phone,
-      role: input.role,
-      password_hash: passwordHash,
-      status: 'pending',
-      site: '',
-      lang: input.lang || 'en',
-    },
-  ]);
+  const { data: inserted, error } = await supabase
+    .from('user_accounts')
+    .insert([
+      {
+        name,
+        email,
+        phone,
+        role: input.role,
+        password_hash: passwordHash,
+        status: 'pending',
+        site: '',
+        lang: input.lang || 'en',
+      },
+    ])
+    .select('id')
+    .single();
 
   if (error) {
     if (error.code === '23505') {
@@ -481,6 +485,7 @@ export async function requestUserAccess(input: {
     body: JSON.stringify({
       action: 'access_notify',
       event: 'pending',
+      id: inserted?.id || '',
       name,
       email,
       phone,

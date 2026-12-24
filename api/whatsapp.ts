@@ -300,27 +300,36 @@ export default async function handler(req: any, res: any) {
         const assignedSite = String(body.site || 'Unassigned').trim().slice(0, 200);
         const approvedBy = String(body.approvedBy || 'Admin').trim().slice(0, 80);
 
+        const targetId = String(body.id || '').trim();
+        const isPendingInteractive = eventType === 'pending' && Boolean(targetId);
+
         const messageBody =
           eventType === 'approved'
             ? `VT BuildOS · Access Approved\n• User: ${userName || userEmail}\n• Role: ${userRole}\n• Projects: ${assignedSite}\n• By: ${approvedBy}`
-            : `VT BuildOS · New Access Request\n• Name: ${userName}\n• Role: ${userRole}\n• Email: ${userEmail}${userPhone ? `\n• Phone: ${userPhone}` : ''}\n\nReply:\napprove ${userEmail} <project1, project2>`;
+            : `VT BuildOS · New Access Request\n• Name: ${userName}\n• Role: ${userRole}\n• Email: ${userEmail}${userPhone ? `\n• Phone: ${userPhone}` : ''}`;
 
         const results = await Promise.all(
           adminPhones.map(async (to) => {
             try {
+              const payload = isPendingInteractive
+                ? replyButtons(to, messageBody, [
+                    { id: `wa_pickproj:${targetId}`, title: 'Approve' },
+                    { id: `wa_reject:${targetId}`, title: 'Deny' },
+                  ])
+                : {
+                    messaging_product: 'whatsapp',
+                    recipient_type: 'individual',
+                    to,
+                    type: 'text',
+                    text: { preview_url: false, body: messageBody },
+                  };
               const r = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
                 method: 'POST',
                 headers: {
                   Authorization: `Bearer ${ACCESS_TOKEN}`,
                   'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({
-                  messaging_product: 'whatsapp',
-                  recipient_type: 'individual',
-                  to,
-                  type: 'text',
-                  text: { preview_url: false, body: messageBody },
-                }),
+                body: JSON.stringify(payload),
               });
               const txt = await r.text();
               return { to, ok: r.ok, status: r.status, response: txt.slice(0, 300) };
@@ -534,6 +543,81 @@ export default async function handler(req: any, res: any) {
             { id: 'open_menu', title: 'All Options' },
           ]
         );
+      }
+      // Admin-only interactive tap-to-approve flow (zero copying/typing)
+      else if (isAdminSender && interactiveId.startsWith('wa_pickproj:')) {
+        const targetId = interactiveId.slice('wa_pickproj:'.length).trim();
+        const projects = await querySupabase('projects?select=name&order=created_at.desc&limit=9');
+        const rows = (projects || [])
+          .map((p) => String(p.name || '').trim())
+          .filter(Boolean)
+          .map((name) => ({
+            id: `wa_assign:${targetId}:${name}`.slice(0, 200),
+            title: name.slice(0, 24),
+            description: 'Tap to approve & assign',
+          }));
+        if (rows.length === 0) {
+          rows.push({
+            id: `wa_assign:${targetId}:Unassigned`,
+            title: 'Approve (Unassigned)',
+            description: 'Assign project later in web',
+          });
+        }
+        replyPayload = {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: fromNumber,
+          type: 'interactive',
+          interactive: {
+            type: 'list',
+            header: { type: 'text', text: 'Assign Project' },
+            body: { text: 'Select a project to approve this user:' },
+            action: {
+              button: 'Choose Project',
+              sections: [{ title: 'Available Projects', rows: rows.slice(0, 10) }],
+            },
+          },
+        };
+      } else if (isAdminSender && interactiveId.startsWith('wa_assign:')) {
+        const rest = interactiveId.slice('wa_assign:'.length);
+        const sep = rest.indexOf(':');
+        const targetId = sep === -1 ? rest : rest.slice(0, sep);
+        const assignedSite = sep === -1 ? 'Unassigned' : rest.slice(sep + 1);
+        const ok = await patchSupabase(`user_accounts?id=eq.${encodeURIComponent(targetId)}`, {
+          status: 'approved',
+          site: assignedSite,
+          approved_at: new Date().toISOString(),
+          approved_by: `${registeredUser.name || 'Admin'} (WhatsApp)`,
+        });
+        replyPayload = {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: fromNumber,
+          type: 'text',
+          text: {
+            preview_url: false,
+            body: ok
+              ? `Approved and assigned to: ${assignedSite}`
+              : 'Could not approve user. Please try again.',
+          },
+        };
+      } else if (isAdminSender && interactiveId.startsWith('wa_reject:')) {
+        const targetId = interactiveId.slice('wa_reject:'.length).trim();
+        const ok = await patchSupabase(`user_accounts?id=eq.${encodeURIComponent(targetId)}`, {
+          status: 'rejected',
+          approved_at: new Date().toISOString(),
+          approved_by: `${registeredUser.name || 'Admin'} (WhatsApp)`,
+        });
+        replyPayload = {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: fromNumber,
+          type: 'text',
+          text: {
+            preview_url: false,
+            body: ok ? 'Access request denied.' : 'Could not deny request. Please try again.',
+          },
+        };
       }
       // Admin-only WhatsApp approval & multi-project assignment
       else if (isAdminSender && (lower === 'pending' || lower === 'requests' || lower.includes('pending request'))) {

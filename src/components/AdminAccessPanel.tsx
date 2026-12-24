@@ -49,6 +49,32 @@ export const AdminAccessPanel: React.FC = () => {
       dbFetchProjects().catch(() => null),
     ]);
     setRequests(list);
+    // Sync approved Supabase accounts into local team directory (for WhatsApp approvals)
+    const existingContacts = new Set(
+      ops.team.map((m) => String(m.contact || '').trim().toLowerCase())
+    );
+    list
+      .filter((u) => u.status === 'approved')
+      .forEach((u) => {
+        const keyPhone = String(u.phone || '').trim().toLowerCase();
+        const keyEmail = String(u.email || '').trim().toLowerCase();
+        const alreadyInTeam =
+          (keyPhone && existingContacts.has(keyPhone)) ||
+          (keyEmail && existingContacts.has(keyEmail));
+        if (!alreadyInTeam) {
+          const roleTyped = (ALL_ROLES.includes(u.role as UserRole) ? u.role : 'Supervisor') as UserRole;
+          fieldOpsActions.addTeamMember({
+            name: u.name,
+            role: roleTyped,
+            site: u.site || 'Unassigned',
+            lang: u.lang || 'en',
+            easyMode: roleTyped !== 'Owner',
+            contact: u.phone || u.email,
+          });
+          if (keyPhone) existingContacts.add(keyPhone);
+          if (keyEmail) existingContacts.add(keyEmail);
+        }
+      });
     const names = Array.from(
       new Set(
         [

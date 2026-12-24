@@ -129,4 +129,38 @@ describe('fieldOpsStore', () => {
     expect(addedIds).toHaveLength(5);
     expect(new Set(addedIds).size).toBe(5);
   });
+
+  it('persists norms, stilt flag, and custom overrides in saveBOQProposal', () => {
+    const saved = fieldOpsActions.saveBOQProposal({
+      clientName: 'Sita Rao',
+      projectName: 'Kakinada Heights',
+      plotWidth: 40,
+      plotLength: 60,
+      floors: 3,
+      builtUpPerFloor: 1172,
+      finishQuality: 'Premium',
+      contractorMarginPct: 12,
+      totalBuiltUpArea: 4161,
+      grandTotal: 9500000,
+      ratePerSqFt: 2283,
+      useGovtNorms: true,
+      buildingType: 'apartment',
+      floorsAboveGround: 3,
+      roadWidthM: 12,
+      hasStilt: true,
+      customSetbacks: { front: 10, rear: 6 },
+      customFloorAreas: { 0: 1100 },
+      customRates: { cement: 410, steel: 68000 },
+    });
+
+    const persisted = readPersisted();
+    const found = persisted.boqProposals.find((p) => p.id === saved.id);
+    expect(found).toBeDefined();
+    expect(found?.useGovtNorms).toBe(true);
+    expect(found?.hasStilt).toBe(true);
+    expect(found?.buildingType).toBe('apartment');
+    expect(found?.customSetbacks).toEqual({ front: 10, rear: 6 });
+    expect(found?.customFloorAreas).toEqual({ 0: 1100 });
+    expect(found?.customRates).toEqual({ cement: 410, steel: 68000 });
+  });
 });

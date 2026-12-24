@@ -128,6 +128,14 @@ export interface BOQProposal {
   ratePerSqFt: number;
   savedAt: string;
   linkedProjectId?: string;
+  useGovtNorms?: boolean;
+  buildingType?: 'individual' | 'group' | 'apartment';
+  floorsAboveGround?: number;
+  roadWidthM?: number;
+  hasStilt?: boolean;
+  customSetbacks?: { front?: number; rear?: number; left?: number; right?: number };
+  customFloorAreas?: Record<number, number | null>;
+  customRates?: Record<string, number | undefined>;
 }
 
 export interface FieldOpsState {

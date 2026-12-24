@@ -267,12 +267,12 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
       doc.text(`Plot: ${plotWidth} ft x ${plotLength} ft (${plotAreaSqFt} sq.ft / ${plotAreaSqYds} sq.yds)`, 112, y + 12);
       doc.text(
         useGovtNorms
-          ? `Floors: ${activeFloors} (${hasStilt ? 'Stilt + ' : ''}G+${floorsAboveGround}) · ${BUILDING_TYPE_META[buildingType].label}`
+          ? `Floors: ${hasStilt ? `Stilt + ${activeFloors} Habitable Floors` : activeFloors} · ${BUILDING_TYPE_META[buildingType].label}`
           : `Floors: ${activeFloors} Floors (G+${Math.max(0, activeFloors - 1)})`,
         112,
         y + 17
       );
-      doc.text(`Total Built-up Area: ${totalBuiltUpArea.toLocaleString()} sq.ft`, 112, y + 22);
+      doc.text(`Total Built-up Area: ${totalBuiltUpArea.toLocaleString('en-IN')} sq.ft`, 112, y + 22);
 
       y += 34;
 
@@ -356,10 +356,10 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
       doc.setTextColor(71, 85, 105);
 
       doc.text('Direct Materials Cost:', summaryX + 4, y + 6);
-      doc.text(`INR ${totalMaterialCost.toLocaleString()}`, 192, y + 6, { align: 'right' });
+      doc.text(`INR ${totalMaterialCost.toLocaleString('en-IN')}`, 192, y + 6, { align: 'right' });
 
       doc.text('Direct Site Labour:', summaryX + 4, y + 11);
-      doc.text(`INR ${labourCost.toLocaleString()}`, 192, y + 11, { align: 'right' });
+      doc.text(`INR ${labourCost.toLocaleString('en-IN')}`, 192, y + 11, { align: 'right' });
 
       // Grand Total Highlight
       doc.setFillColor(15, 23, 42);
@@ -479,10 +479,10 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
             <strong>Plot Dimensions:</strong> ${plotWidth} ft x ${plotLength} ft (${plotAreaSqFt} sq.ft / ${plotAreaSqYds} sq.yds)<br/>
             <strong>Number of Floors:</strong> ${
               useGovtNorms
-                ? `${activeFloors} (${hasStilt ? 'Stilt + ' : ''}G+${floorsAboveGround}) · ${BUILDING_TYPE_META[buildingType].label}`
+                ? `${hasStilt ? `Stilt + ${activeFloors} Habitable Floors` : activeFloors} · ${BUILDING_TYPE_META[buildingType].label}`
                 : `${activeFloors} Floors (G+${Math.max(0, activeFloors - 1)})`
             }<br/>
-            <strong>Total Built-Up Area:</strong> ${totalBuiltUpArea.toLocaleString()} sq.ft
+            <strong>Total Built-Up Area:</strong> ${totalBuiltUpArea.toLocaleString('en-IN')} sq.ft
           </div>
         </div>
 
@@ -518,15 +518,15 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
         <table class="totals-table">
           <tr>
             <td>Total Direct Materials Cost:</td>
-            <td class="text-right font-mono">₹${totalMaterialCost.toLocaleString()}</td>
+            <td class="text-right font-mono">₹${totalMaterialCost.toLocaleString('en-IN')}</td>
           </tr>
           <tr>
-            <td>Direct Site Labour & Shuttering:</td>
-            <td class="text-right font-mono">₹${labourCost.toLocaleString()}</td>
+            <td>Direct Site Labour:</td>
+            <td class="text-right font-mono">₹${labourCost.toLocaleString('en-IN')}</td>
           </tr>
           <tr>
             <td>Subtotal Direct Construction:</td>
-            <td class="text-right font-mono"><strong>₹${directCivilCost.toLocaleString()}</strong></td>
+            <td class="text-right font-mono"><strong>₹${directCivilCost.toLocaleString('en-IN')}</strong></td>
           </tr>
           <tr class="grand-total">
             <td>GRAND TOTAL ESTIMATE:</td>
@@ -534,7 +534,7 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
           </tr>
           <tr>
             <td colspan="2" style="font-size: 11px; text-align: right; color: #475569; padding-top: 4px;">
-              Effective Unit Rate: <strong>₹${ratePerSqFt.toLocaleString()} / sq.ft</strong>
+              Effective Unit Rate: <strong>₹${ratePerSqFt.toLocaleString('en-IN')} / sq.ft</strong>
             </td>
           </tr>
         </table>
@@ -597,12 +597,27 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
       totalBuiltUpArea,
       grandTotal: grandQuotationTotal,
       ratePerSqFt,
+      useGovtNorms,
+      buildingType,
+      floorsAboveGround,
+      roadWidthM,
+      hasStilt,
+      ...(hasCustomSetbacks ? { customSetbacks: { ...customSetbacks } } : {}),
+      ...(hasCustomFloorAreas ? { customFloorAreas: { ...customFloorAreas } } : {}),
+      ...(hasCustomRates ? { customRates: { ...customRates } } : {}),
     });
     showNotice(`Saved estimate ${created.refCode}`);
   };
 
   const handleReopenProposal = (p: BOQProposal) => {
-    setUseGovtNorms(false);
+    setUseGovtNorms(Boolean(p.useGovtNorms));
+    if (p.buildingType) setBuildingType(p.buildingType);
+    if (typeof p.floorsAboveGround === 'number') setFloorsAboveGround(p.floorsAboveGround);
+    if (typeof p.roadWidthM === 'number') setRoadWidthM(p.roadWidthM);
+    setHasStilt(Boolean(p.hasStilt));
+    setCustomSetbacks(p.customSetbacks ? { ...p.customSetbacks } : {});
+    setCustomFloorAreas(p.customFloorAreas ? { ...p.customFloorAreas } : {});
+    setCustomRates(p.customRates ? { ...p.customRates } : {});
     setClientName(p.clientName);
     setProjectName(p.projectName);
     setPlotWidth(p.plotWidth);
@@ -1182,15 +1197,15 @@ export const BOQEstimatorView: React.FC<BOQEstimatorViewProps> = ({ onCreateProj
         <div className="p-6 bg-[#090D16] border-t border-white/5 space-y-2.5 text-xs">
           <div className="flex justify-between text-slate-300">
             <span>Direct Materials & Supplies:</span>
-            <span className="font-mono font-bold">₹{totalMaterialCost.toLocaleString()}</span>
+            <span className="font-mono font-bold">₹{totalMaterialCost.toLocaleString('en-IN')}</span>
           </div>
           <div className="flex justify-between text-slate-300">
-            <span>Direct Site Labour & Shuttering:</span>
-            <span className="font-mono font-bold">₹{labourCost.toLocaleString()}</span>
+            <span>Direct Site Labour:</span>
+            <span className="font-mono font-bold">₹{labourCost.toLocaleString('en-IN')}</span>
           </div>
           <div className="flex justify-between text-slate-300">
             <span>Subtotal Direct Construction Cost:</span>
-            <span className="font-mono font-bold text-white">₹{directCivilCost.toLocaleString()}</span>
+            <span className="font-mono font-bold text-white">₹{directCivilCost.toLocaleString('en-IN')}</span>
           </div>
           <div className="flex justify-between text-base font-extrabold text-white pt-3 border-t border-white/5">
             <span className="text-white">Grand Quotation Total:</span>

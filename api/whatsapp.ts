@@ -127,6 +127,27 @@ async function buildPaymentReply(): Promise<string> {
   return parts.join('\n');
 }
 
+async function postSupabase(path: string, payload: Record<string, unknown>): Promise<boolean> {
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+  const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+  if (!supabaseUrl || !supabaseKey) return false;
+  try {
+    const resp = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+      method: 'POST',
+      headers: {
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify(payload),
+    });
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
 async function patchSupabase(path: string, payload: Record<string, unknown>): Promise<boolean> {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
   const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
@@ -709,6 +730,37 @@ export default async function handler(req: any, res: any) {
             body: ok ? `Rejected ${targetEmail}.` : `Could not reject ${targetEmail}.`,
           },
         };
+      }
+      // Natural-language payment logging (e.g. "paid to mason 70000", "spent 12000 on steel")
+      else if (/\b(paid|spent|given|expense)\b/i.test(textBody) && /\d{2,}/.test(textBody.replace(/,/g, ''))) {
+        const cleanText = textBody.replace(/,/g, '');
+        const amtMatch = cleanText.match(/\d+(?:\.\d+)?/);
+        const amount = amtMatch ? Number(amtMatch[0]) : 0;
+        if (amount > 0) {
+          const ref = `WA-${Date.now().toString().slice(-6)}`;
+          const ok = await postSupabase('journal_entries', {
+            entry_date: new Date().toISOString().slice(0, 10),
+            reference: ref,
+            account: 'Site Expense',
+            description: textBody.trim().slice(0, 160),
+            debit: amount,
+            credit: 0,
+            project: registeredUser.site || 'General Site',
+          });
+          replyPayload = replyButtons(
+            fromNumber,
+            ok
+              ? `Payment Logged: ${formatInr(amount)}\n• Note: ${textBody.trim()}\n• Ref: ${ref}\n• Saved to Supabase ledger.`
+              : `Could not save payment of ${formatInr(amount)}. Please try again.`,
+            [
+              { id: 'menu_payment', title: 'Payments' },
+              { id: 'menu_status', title: 'Site Status' },
+              { id: 'open_menu', title: 'Main Menu' },
+            ]
+          );
+        } else {
+          replyPayload = replyListMenu(fromNumber);
+        }
       }
       // Direct button / list reply routing
       else if (interactiveId === 'menu_attendance' || lower.includes('attendance') || lower.includes('crew')) {

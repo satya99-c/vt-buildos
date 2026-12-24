@@ -605,6 +605,7 @@ export const fieldOpsActions = {
 
   stepMaterial(materialId: string, delta: number, actor = 'Supervisor') {
     if (!Number.isFinite(delta) || delta === 0) return;
+    let effectiveDelta = 0;
     const nextMaterials = state.materials.map((m) => {
       if (m.id !== materialId) return m;
       const nextClosing = Math.max(0, m.closingStock + delta);

@@ -143,11 +143,19 @@ export const App: React.FC = () => {
   };
 
   const VALID_ROLES: UserRole[] = [
-    'Owner', 'Administrator', 'Finance Manager', 'Project Manager',
-    'Site Engineer', 'Supervisor', 'Storekeeper', 'Customer', 'Supplier',
+    'Owner', 'Site Engineer', 'Supervisor', 'Customer', 'Supplier',
   ];
-  const parseValidRole = (raw: string | null): UserRole | null =>
-    raw && VALID_ROLES.includes(raw as UserRole) ? (raw as UserRole) : null;
+  const LEGACY_ROLE_MAP: Record<string, UserRole> = {
+    Administrator: 'Owner',
+    'Finance Manager': 'Owner',
+    'Project Manager': 'Owner',
+    Storekeeper: 'Supervisor',
+  };
+  const parseValidRole = (raw: string | null): UserRole | null => {
+    if (!raw) return null;
+    if (VALID_ROLES.includes(raw as UserRole)) return raw as UserRole;
+    return LEGACY_ROLE_MAP[raw] ?? null;
+  };
 
   // Sync browser Back / Forward buttons cleanly across workspaces
   useEffect(() => {

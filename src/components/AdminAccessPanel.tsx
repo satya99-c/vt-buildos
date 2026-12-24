@@ -94,7 +94,11 @@ export const AdminAccessPanel: React.FC = () => {
     setRequestMsg(null);
     const roleTyped = (ALL_ROLES.includes(req.role as UserRole) ? req.role : 'Supervisor') as UserRole;
     const picked = assignProjects[req.id] || [];
-    const assignedSite = picked.length > 0 ? picked.join(', ') : (req.site || '').trim() || 'Unassigned';
+    if (picked.length === 0) {
+      setRequestMsg({ tone: 'err', text: 'Select at least one project before approving.' });
+      return;
+    }
+    const assignedSite = picked.join(', ');
     const res = await updateUserAccountStatus(req.id, 'approved', roleTyped, assignedSite);
     if (!res.ok) {
       setRequestMsg({ tone: 'err', text: res.error || 'Could not approve user.' });
@@ -447,8 +451,14 @@ export const AdminAccessPanel: React.FC = () => {
                   </div>
                   <button
                     type="button"
+                    disabled={(assignProjects[req.id] || []).length === 0}
                     onClick={() => void handleApproveRequest(req)}
-                    className="vt-tactile min-h-[36px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer"
+                    title={
+                      (assignProjects[req.id] || []).length === 0
+                        ? 'Select at least one project first'
+                        : 'Approve user'
+                    }
+                    className="vt-tactile min-h-[36px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{ backgroundColor: 'var(--vt-ok)', color: '#080808' }}
                   >
                     Approve

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { defineConfig } from '@playwright/test';
 
 const systemChrome = '/usr/bin/google-chrome';
-const useSystemChrome = fs.existsSync(systemChrome);
+const useSystemChrome = !process.env.CI && fs.existsSync(systemChrome);
 
 export default defineConfig({
   testDir: './e2e',

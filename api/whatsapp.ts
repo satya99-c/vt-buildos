@@ -100,28 +100,29 @@ async function buildStockReply(): Promise<string> {
 
 async function buildPaymentReply(): Promise<string> {
   const [pos, journals] = await Promise.all([
-    querySupabase('purchase_orders?select=po_number,vendor,total_amount,status&order=created_at.desc&limit=5'),
-    querySupabase('journal_entries?select=description,debit,credit,entry_date&order=created_at.desc&limit=5'),
+    querySupabase('purchase_orders?select=po_number,supplier,item,amount,status,payment_due&order=created_at.desc&limit=5'),
+    querySupabase('journal_entries?select=reference,account,description,debit,credit,entry_date&order=created_at.desc&limit=5'),
   ]);
-  const parts: string[] = ['VT BuildOS · Live Payments'];
+  const parts: string[] = ['VT BuildOS · Live Payments & Transactions'];
   if (pos && pos.length > 0) {
-    const totalPo = pos.reduce((s, p) => s + Number(p.total_amount || 0), 0);
+    const totalPo = pos.reduce((s, p) => s + Number(p.amount || 0), 0);
     parts.push(`\nRecent POs (${formatInr(totalPo)}):`);
     pos.forEach((p) => {
-      parts.push(`• ${p.po_number || 'PO'} · ${p.vendor || 'Vendor'}: ${formatInr(p.total_amount)} (${p.status || 'Open'})`);
+      parts.push(`• ${p.po_number || 'PO'} · ${p.supplier || 'Supplier'}: ${formatInr(p.amount)} (${p.status || 'Open'})`);
     });
   }
   if (journals && journals.length > 0) {
     const totalDebit = journals.reduce((s, j) => s + Number(j.debit || 0), 0);
     const totalCredit = journals.reduce((s, j) => s + Number(j.credit || 0), 0);
-    parts.push(`\nRecent Ledger (Dr ${formatInr(totalDebit)} / Cr ${formatInr(totalCredit)}):`);
+    parts.push(`\nRecent Transactions (Dr ${formatInr(totalDebit)} / Cr ${formatInr(totalCredit)}):`);
     journals.forEach((j) => {
       const amt = Number(j.debit || 0) || Number(j.credit || 0);
-      parts.push(`• ${j.description || 'Entry'}: ${formatInr(amt)}`);
+      const kind = Number(j.debit || 0) > 0 ? 'Dr' : 'Cr';
+      parts.push(`• ${j.description || j.account || 'Entry'}: ${formatInr(amt)} (${kind})`);
     });
   }
   if ((!pos || pos.length === 0) && (!journals || journals.length === 0)) {
-    parts.push('No payment or ledger records found in Supabase yet.');
+    parts.push('No payment or transaction records found in Supabase yet.');
   }
   return parts.join('\n');
 }
@@ -722,6 +723,9 @@ export default async function handler(req: any, res: any) {
       } else if (
         interactiveId === 'menu_payment' ||
         lower.includes('payment') ||
+        lower.includes('transaction') ||
+        lower.includes('txn') ||
+        lower.includes('expense') ||
         lower.includes('pay') ||
         lower.includes('money') ||
         lower.includes('ledger') ||

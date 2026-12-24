@@ -98,7 +98,40 @@ async function buildStockReply(): Promise<string> {
   return `VT BuildOS · Live Stock\n${lines.join('\n')}`;
 }
 
-async function buildPaymentReply(): Promise<string> {
+function categorizePayment(text: string): string {
+  const t = text.toLowerCase();
+  if (/(fuel|diesel|petrol|gas)/.test(t)) return 'Fuel Expenses';
+  if (/(watchman|security|guard)/.test(t)) return 'Watchman / Security';
+  if (/(mason|helper|worker|labor|labour|salary|wage|plumber|electrician|carpenter|painter|barbender)/.test(t)) return 'Labor & Wages';
+  if (/(cement|steel|sand|brick|aggregate|material|hardware|pipe|paint|wood|tile)/.test(t)) return 'Materials';
+  if (/(transport|freight|lorry|truck|auto|tractor|rent|jcb|crane)/.test(t)) return 'Transport & Machinery';
+  return 'Site Expense';
+}
+
+function extractPaymentFilter(text: string): string {
+  const t = text.toLowerCase();
+  const keywords = ['watchman', 'security', 'guard', 'fuel', 'diesel', 'petrol', 'mason', 'plumber', 'electrician', 'carpenter', 'painter', 'cement', 'steel', 'sand', 'brick', 'labor', 'labour', 'salary', 'wage', 'transport', 'lorry', 'jcb', 'crane', 'material'];
+  for (const kw of keywords) {
+    if (t.includes(kw)) return kw;
+  }
+  return '';
+}
+
+async function buildPaymentReply(filterKeyword = ''): Promise<string> {
+  if (filterKeyword) {
+    const matched = await querySupabase(
+      `journal_entries?select=reference,account,description,debit,credit,entry_date&or=(description.ilike.*${encodeURIComponent(filterKeyword)}*,account.ilike.*${encodeURIComponent(filterKeyword)}*)&order=created_at.desc&limit=15`
+    );
+    if (!matched || matched.length === 0) {
+      return `No payments found matching "${filterKeyword}".`;
+    }
+    const total = matched.reduce((s, j) => s + Number(j.debit || 0) + Number(j.credit || 0), 0);
+    const lines = matched.map((j) => {
+      const amt = Number(j.debit || 0) || Number(j.credit || 0);
+      return `• ${j.entry_date || ''} · ${j.description || j.account}: ${formatInr(amt)} [${j.account || 'Site Expense'}]`;
+    });
+    return `VT BuildOS · Payments (${filterKeyword})\nTotal: ${formatInr(total)}\n\n${lines.join('\n')}`;
+  }
   const [pos, journals] = await Promise.all([
     querySupabase('purchase_orders?select=po_number,supplier,item,amount,status,payment_due&order=created_at.desc&limit=5'),
     querySupabase('journal_entries?select=reference,account,description,debit,credit,entry_date&order=created_at.desc&limit=5'),
@@ -738,10 +771,11 @@ export default async function handler(req: any, res: any) {
         const amount = amtMatch ? Number(amtMatch[0]) : 0;
         if (amount > 0) {
           const ref = `WA-${Date.now().toString().slice(-6)}`;
+          const category = categorizePayment(textBody);
           const ok = await postSupabase('journal_entries', {
             entry_date: new Date().toISOString().slice(0, 10),
             reference: ref,
-            account: 'Site Expense',
+            account: category,
             description: textBody.trim().slice(0, 160),
             debit: amount,
             credit: 0,
@@ -750,7 +784,7 @@ export default async function handler(req: any, res: any) {
           replyPayload = replyButtons(
             fromNumber,
             ok
-              ? `Payment Logged: ${formatInr(amount)}\n• Note: ${textBody.trim()}\n• Ref: ${ref}\n• Saved to Supabase ledger.`
+              ? `Payment Logged: ${formatInr(amount)}\n• Category: ${category}\n• Note: ${textBody.trim()}\n• Ref: ${ref}\n• Saved to Supabase ledger.`
               : `Could not save payment of ${formatInr(amount)}. Please try again.`,
             [
               { id: 'menu_payment', title: 'Payments' },
@@ -809,13 +843,19 @@ export default async function handler(req: any, res: any) {
         lower.includes('transaction') ||
         lower.includes('txn') ||
         lower.includes('expense') ||
+        lower.includes('fuel') ||
+        lower.includes('diesel') ||
+        lower.includes('petrol') ||
+        lower.includes('watchman') ||
+        lower.includes('security') ||
         lower.includes('pay') ||
         lower.includes('money') ||
         lower.includes('ledger') ||
         lower.includes('balance') ||
         lower.includes('po')
       ) {
-        const paymentText = await buildPaymentReply();
+        const filterKw = interactiveId === 'menu_payment' ? '' : extractPaymentFilter(textBody);
+        const paymentText = await buildPaymentReply(filterKw);
         replyPayload = replyButtons(
           fromNumber,
           paymentText,

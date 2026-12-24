@@ -93,8 +93,23 @@ function splitCsvLine(line: string): string[] {
   return out;
 }
 
+const CATEGORY_BY_LOWER = new Map<string, InventoryItem['category']>(
+  Array.from(VALID_CATEGORIES).map((c) => [c.toLowerCase(), c])
+);
+
+function parseStrictNonNegative(raw: string | undefined, fallback = 0): number | null {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return fallback;
+  const cleaned = trimmed.replace(/[₹$,\s]/g, '');
+  if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return null;
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return num;
+}
+
 function parseCsvText(text: string, entity: ImportEntity): { headers: string[]; missing: string[]; rows: ParsedRow[] } {
   const lines = text
+    .replace(/^\uFEFF/, '')
     .replace(/\r\n/g, '\n')
     .split('\n')
     .map((l) => l.trim())
@@ -104,9 +119,16 @@ function parseCsvText(text: string, entity: ImportEntity): { headers: string[]; 
     return { headers: [], missing: TEMPLATES[entity].headers, rows: [] };
   }
 
-  const headers = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
-  const required = entity === 'workers' ? ['name'] : entity === 'materials' ? ['name'] : ['name', 'client'];
-  const missing = required.filter((r) => !headers.includes(r.toLowerCase()));
+  const headers = splitCsvLine(lines[0]).map((h) => h.replace(/^\uFEFF/, '').toLowerCase());
+  const missing: string[] = [];
+  if (entity === 'workers') {
+    if (!headers.includes('name') && !headers.includes('employee_name')) missing.push('name');
+  } else if (entity === 'materials') {
+    if (!headers.includes('name')) missing.push('name');
+  } else {
+    if (!headers.includes('name')) missing.push('name');
+    if (!headers.includes('client')) missing.push('client');
+  }
 
   const rows: ParsedRow[] = lines.slice(1).map((lineText, idx) => {
     const cols = splitCsvLine(lineText);
@@ -117,28 +139,30 @@ function parseCsvText(text: string, entity: ImportEntity): { headers: string[]; 
 
     if (entity === 'workers') {
       const name = raw.name || raw.employee_name || '';
-      const wage = Number((raw.dailywage || raw.salary || '0').replace(/[^0-9.]/g, ''));
+      const wage = parseStrictNonNegative(raw.dailywage || raw.salary, 0);
       if (!name) return { line: idx + 2, raw, valid: false, error: 'Missing worker name' };
-      if (!Number.isFinite(wage) || wage < 0) return { line: idx + 2, raw, valid: false, error: 'Invalid daily wage' };
+      if (wage === null) return { line: idx + 2, raw, valid: false, error: 'Invalid daily wage' };
       return { line: idx + 2, raw, valid: true };
     }
 
     if (entity === 'materials') {
       const name = raw.name || '';
-      const stock = Number((raw.openingstock || '0').replace(/[^0-9.]/g, ''));
-      const rate = Number((raw.unitrate || '0').replace(/[^0-9.]/g, ''));
+      const stock = parseStrictNonNegative(raw.openingstock, 0);
+      const rate = parseStrictNonNegative(raw.unitrate, 0);
+      const minSafety = parseStrictNonNegative(raw.minsafetylevel, 25);
       if (!name) return { line: idx + 2, raw, valid: false, error: 'Missing material name' };
-      if (!Number.isFinite(stock) || stock < 0) return { line: idx + 2, raw, valid: false, error: 'Invalid opening stock' };
-      if (!Number.isFinite(rate) || rate < 0) return { line: idx + 2, raw, valid: false, error: 'Invalid unit rate' };
+      if (stock === null) return { line: idx + 2, raw, valid: false, error: 'Invalid opening stock' };
+      if (rate === null) return { line: idx + 2, raw, valid: false, error: 'Invalid unit rate' };
+      if (minSafety === null) return { line: idx + 2, raw, valid: false, error: 'Invalid min safety level' };
       return { line: idx + 2, raw, valid: true };
     }
 
     const name = raw.name || '';
     const client = raw.client || '';
-    const budget = Number((raw.budget || '0').replace(/[^0-9.]/g, ''));
+    const budget = parseStrictNonNegative(raw.budget, 0);
     if (!name) return { line: idx + 2, raw, valid: false, error: 'Missing project name' };
     if (!client) return { line: idx + 2, raw, valid: false, error: 'Missing client name' };
-    if (!Number.isFinite(budget) || budget < 0) return { line: idx + 2, raw, valid: false, error: 'Invalid budget' };
+    if (budget === null) return { line: idx + 2, raw, valid: false, error: 'Invalid budget' };
     return { line: idx + 2, raw, valid: true };
   });
 
@@ -220,7 +244,7 @@ export const DataImportCenterView: React.FC<DataImportCenterViewProps> = ({ onAd
             name: r.name || r.employee_name || '',
             role: r.role || r.trade_category || 'General Labour',
             category: 'Skilled',
-            dailyWage: Number((r.dailywage || r.salary || '700').replace(/[^0-9.]/g, '')) || 0,
+            dailyWage: parseStrictNonNegative(r.dailywage || r.salary, 700) ?? 0,
             assignedSite: r.assignedsite || r.site || ops.siteName,
             status: 'P',
             mobile: r.mobile || '+91 98480 00000',
@@ -229,22 +253,22 @@ export const DataImportCenterView: React.FC<DataImportCenterViewProps> = ({ onAd
         );
         if (added) count += 1;
       } else if (entity === 'materials') {
-        const rawCat = (r.category || 'Cement') as InventoryItem['category'];
+        const matchedCat = CATEGORY_BY_LOWER.get((r.category || '').trim().toLowerCase());
         const added = fieldOpsActions.addMaterial(
           {
             name: r.name || '',
-            category: VALID_CATEGORIES.has(rawCat) ? rawCat : 'Cement',
+            category: matchedCat || 'Cement',
             unit: r.unit || 'Units',
-            openingStock: Number((r.openingstock || '0').replace(/[^0-9.]/g, '')) || 0,
-            unitRate: Number((r.unitrate || '0').replace(/[^0-9.]/g, '')) || 0,
-            minSafetyLevel: Number((r.minsafetylevel || '25').replace(/[^0-9.]/g, '')) || 25,
+            openingStock: parseStrictNonNegative(r.openingstock, 0) ?? 0,
+            unitRate: parseStrictNonNegative(r.unitrate, 0) ?? 0,
+            minSafetyLevel: parseStrictNonNegative(r.minsafetylevel, 25) ?? 25,
           },
           'CSV Import'
         );
         if (added) count += 1;
       } else if (entity === 'projects' && onAddProject) {
         const newId = `PRJ-${Date.now().toString().slice(-4)}-${count}`;
-        const budget = Number((r.budget || '0').replace(/[^0-9.]/g, '')) || 0;
+        const budget = parseStrictNonNegative(r.budget, 0) ?? 0;
         onAddProject({
           id: newId,
           code: newId,

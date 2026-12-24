@@ -629,7 +629,7 @@ export const fieldOpsActions = {
         ? [makeAudit(actor, `${actionLabel} ${mat.name} (now ${mat.closingStock})`, 'Material'), ...state.auditLog].slice(0, 60)
         : state.auditLog,
     };
-    queueIfOffline('/api/field/materials', { materialId, delta, actor, site: state.siteName });
+    queueIfOffline('/api/field/materials', { materialId, delta: effectiveDelta, actor, site: state.siteName });
     emit();
   },
 
@@ -826,7 +826,7 @@ export const fieldOpsActions = {
   addTeamMember(member: Omit<TeamMember, 'id' | 'active'>) {
     const newMember: TeamMember = {
       ...member,
-      id: `tm-${Date.now()}`,
+      id: `tm-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       active: true,
     };
     state = {

@@ -376,6 +376,16 @@ export default async function handler(req: any, res: any) {
       }
 
       const fromNumber = String(firstMsg.from || '').replace(/[^0-9]/g, '');
+      const last10 = fromNumber.slice(-10);
+
+      // Only reply to phone numbers registered & approved in the Admin list (public.user_accounts)
+      const registeredUsers = await querySupabase(
+        `user_accounts?select=id,name,role,phone,status&status=eq.approved&phone=ilike.*${last10}*&limit=1`
+      );
+      if (!last10 || !registeredUsers || registeredUsers.length === 0) {
+        return res.status(200).json({ status: 'ignored_unregistered_number' });
+      }
+
       const msgType = String(firstMsg.type || '');
       const interactiveId = String(
         firstMsg.interactive?.button_reply?.id || firstMsg.interactive?.list_reply?.id || ''

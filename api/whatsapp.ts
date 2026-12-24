@@ -166,6 +166,37 @@ async function buildPendingReply(): Promise<string> {
   return parts.join('\n');
 }
 
+async function buildProjectsReply(): Promise<string> {
+  const rows = await querySupabase('projects?select=name,status,progress,budget,spent,location&order=created_at.desc&limit=10');
+  if (!rows || rows.length === 0) return 'No projects found in Supabase yet.';
+  const lines = rows.map(
+    (p) => `• ${p.name} (${p.status || 'Active'}) · ${p.progress || 0}% · Spent ${formatInr(p.spent)} / ${formatInr(p.budget)}`
+  );
+  return `VT BuildOS · Projects (${rows.length})\n${lines.join('\n')}`;
+}
+
+async function buildWorkersReply(): Promise<string> {
+  const rows = await querySupabase('workers?select=name,role,status,daily_wage,assigned_site&order=created_at.desc&limit=15');
+  if (!rows || rows.length === 0) return 'No worker records found in Supabase yet.';
+  const present = rows.filter((w) => w.status && w.status !== 'A').length;
+  const lines = rows.map((w) => `• ${w.name} (${w.role}) · ${w.status || 'P'} · ${formatInr(w.daily_wage)}/day`);
+  return `VT BuildOS · Crew (${present}/${rows.length} Present)\n${lines.join('\n')}`;
+}
+
+async function buildTeamReply(): Promise<string> {
+  const rows = await querySupabase('user_accounts?select=name,role,phone,site,status&order=created_at.desc&limit=15');
+  if (!rows || rows.length === 0) return 'No team accounts found in Supabase yet.';
+  const lines = rows.map((u) => `• ${u.name} (${u.role} · ${u.status}) · ${u.site || 'Unassigned'}${u.phone ? ` · ${u.phone}` : ''}`);
+  return `VT BuildOS · Team (${rows.length})\n${lines.join('\n')}`;
+}
+
+async function buildLeadsReply(): Promise<string> {
+  const rows = await querySupabase('crm_leads?select=name,phone,status,budget&order=created_at.desc&limit=10');
+  if (!rows || rows.length === 0) return 'No CRM leads found in Supabase yet.';
+  const lines = rows.map((l) => `• ${l.name || 'Lead'} (${l.status || 'New'})${l.phone ? ` · ${l.phone}` : ''}`);
+  return `VT BuildOS · CRM Leads (${rows.length})\n${lines.join('\n')}`;
+}
+
 async function buildStatusReply(): Promise<string> {
   const [projects, workers] = await Promise.all([
     querySupabase('projects?select=name,progress,budget,spent,status&order=created_at.desc&limit=3'),
@@ -753,6 +784,33 @@ export default async function handler(req: any, res: any) {
             body: 'Priority safety alert routed to the Owner Command Inbox. Send a quick photo if safe to do so.',
           },
         };
+      } else if (lower.includes('project') || lower.includes('site')) {
+        const projectsText = await buildProjectsReply();
+        replyPayload = replyButtons(fromNumber, projectsText, [
+          { id: 'menu_stock', title: 'Stock Check' },
+          { id: 'menu_payment', title: 'Payments' },
+          { id: 'open_menu', title: 'Main Menu' },
+        ]);
+      } else if (lower.includes('worker') || lower.includes('labor') || lower.includes('labour') || lower.includes('present') || lower.includes('absent')) {
+        const workersText = await buildWorkersReply();
+        replyPayload = replyButtons(fromNumber, workersText, [
+          { id: 'menu_attendance', title: 'Crew Roll' },
+          { id: 'menu_status', title: 'Site Status' },
+          { id: 'open_menu', title: 'Main Menu' },
+        ]);
+      } else if (lower.includes('team') || lower.includes('user') || lower.includes('member') || lower.includes('staff')) {
+        const teamText = await buildTeamReply();
+        replyPayload = replyButtons(fromNumber, teamText, [
+          { id: 'menu_pending', title: 'Pending Users' },
+          { id: 'menu_status', title: 'Site Status' },
+          { id: 'open_menu', title: 'Main Menu' },
+        ]);
+      } else if (lower.includes('lead') || lower.includes('crm') || lower.includes('inquiry') || lower.includes('client')) {
+        const leadsText = await buildLeadsReply();
+        replyPayload = replyButtons(fromNumber, leadsText, [
+          { id: 'menu_status', title: 'Site Status' },
+          { id: 'open_menu', title: 'Main Menu' },
+        ]);
       } else if (interactiveId === 'menu_status' || lower.includes('status') || lower.includes('summary') || lower.includes('brief')) {
         const statusText = await buildStatusReply();
         replyPayload = replyButtons(

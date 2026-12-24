@@ -70,7 +70,6 @@ export const QualitySafetyView: React.FC = () => {
         : checkedCount === 0
         ? `Failed (0/${totalCount} Verified)`
         : `Incomplete (${checkedCount}/${totalCount} Verified)`,
-      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
       checklistPassedCount: checkedCount,
       totalChecklistCount: totalCount,
     });

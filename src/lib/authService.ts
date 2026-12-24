@@ -475,6 +475,19 @@ export async function requestUserAccess(input: {
     return { ok: false, error: error.message };
   }
 
+  void fetch('/api/whatsapp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'access_notify',
+      event: 'pending',
+      name,
+      email,
+      phone,
+      role: input.role,
+    }),
+  }).catch(() => undefined);
+
   return {
     ok: true,
     message: 'Request submitted. Your account is pending admin approval.',
@@ -638,5 +651,21 @@ export async function updateUserAccountStatus(
     .eq('id', id);
 
   if (error) return { ok: false, error: error.message };
+
+  if (status === 'approved') {
+    void fetch('/api/whatsapp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'access_notify',
+        event: 'approved',
+        role: approvedRole || '',
+        site: assignedSite || 'Unassigned',
+        approvedBy: activeUser?.name || 'Admin',
+        email: id,
+      }),
+    }).catch(() => undefined);
+  }
+
   return { ok: true };
 }

@@ -274,6 +274,58 @@ export default async function handler(req: any, res: any) {
     try {
       const body = req.body || {};
 
+      // 2A-0b. Admin WhatsApp notification for pending access requests & approvals
+      if (body.action === 'access_notify') {
+        if (!ACCESS_TOKEN || !PHONE_NUMBER_ID) {
+          return res.status(200).json({ status: 'whatsapp_unconfigured' });
+        }
+        const admins = await querySupabase(
+          'user_accounts?select=phone&role=eq.Owner&status=eq.approved&limit=5'
+        );
+        const adminPhones = Array.from(
+          new Set(
+            [
+              ...(admins || []).map((a) => String(a.phone || '').replace(/[^0-9]/g, '')),
+              '918074842779',
+            ]
+              .map((p) => (p.length === 10 ? `91${p}` : p))
+              .filter((p) => p.length >= 10)
+          )
+        );
+        const eventType = String(body.event || 'pending');
+        const userName = String(body.name || '').trim().slice(0, 120);
+        const userRole = String(body.role || '').trim().slice(0, 60);
+        const userEmail = String(body.email || '').trim().slice(0, 160);
+        const userPhone = String(body.phone || '').trim().slice(0, 30);
+        const assignedSite = String(body.site || 'Unassigned').trim().slice(0, 200);
+        const approvedBy = String(body.approvedBy || 'Admin').trim().slice(0, 80);
+
+        const messageBody =
+          eventType === 'approved'
+            ? `VT BuildOS · Access Approved\n• User: ${userName || userEmail}\n• Role: ${userRole}\n• Projects: ${assignedSite}\n• By: ${approvedBy}`
+            : `VT BuildOS · New Access Request\n• Name: ${userName}\n• Role: ${userRole}\n• Email: ${userEmail}${userPhone ? `\n• Phone: ${userPhone}` : ''}\n\nReply:\napprove ${userEmail} <project1, project2>`;
+
+        await Promise.all(
+          adminPhones.map((to) =>
+            fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${ACCESS_TOKEN}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                messaging_product: 'whatsapp',
+                recipient_type: 'individual',
+                to,
+                type: 'text',
+                text: { preview_url: false, body: messageBody },
+              }),
+            }).catch(() => undefined)
+          )
+        );
+        return res.status(200).json({ status: 'notified', recipients: adminPhones.length });
+      }
+
       // 2A-0. Public "Book a Demo" Lead Notification (strictly to configured admin WhatsApp)
       if (body.action === 'demo_request') {
         const cleanName = String(body.name || '').trim().slice(0, 120);

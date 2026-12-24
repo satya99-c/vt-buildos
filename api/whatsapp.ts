@@ -350,6 +350,13 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
   }
 }
 
+async function buildTasksReply(): Promise<string> {
+  const rows = await querySupabase('site_tasks?select=site,title,status,created_by&status=eq.open&order=created_at.desc&limit=15');
+  if (!rows || rows.length === 0) return 'No open site tasks right now. Text "task: <work>" to add one.';
+  const lines = rows.map((t, i) => `${i + 1}. [${t.site}] ${t.title}`);
+  return `VT BuildOS · Pending Site Tasks (${rows.length})\n${lines.join('\n')}\n\nReply "done <keyword>" to complete.`;
+}
+
 async function buildStatusReply(): Promise<string> {
   const [projects, workers] = await Promise.all([
     querySupabase('projects?select=name,progress,budget,spent,status&order=created_at.desc&limit=3'),
@@ -953,6 +960,56 @@ export default async function handler(req: any, res: any) {
         } else {
           replyPayload = replyButtons(fromNumber, `No matching material found for "${matKw}".`, [
             { id: 'menu_stock', title: 'All Stock' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]);
+        }
+      }
+      // End-to-end Site Tasks automation (add / list / complete)
+      else if (/\b(task|todo)\s*:/i.test(textBody) || lower.includes('pending work:') || (lower.includes('pending in ') && !lower.includes('what is'))) {
+        const cleanTitle = textBody.replace(/^(task|todo|pending work)\s*:\s*/i, '').trim().slice(0, 160);
+        const siteName = registeredUser.site || 'General Site';
+        const ok = await postSupabase('site_tasks', {
+          site: siteName,
+          title: cleanTitle || textBody.trim().slice(0, 160),
+          status: 'open',
+          created_by: registeredUser.name || 'WhatsApp',
+        });
+        replyPayload = replyButtons(
+          fromNumber,
+          ok ? `Task Saved (${siteName}):\n• ${cleanTitle}` : 'Could not save task. Please try again.',
+          [
+            { id: 'menu_task', title: 'All Tasks' },
+            { id: 'menu_status', title: 'Site Status' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]
+        );
+      } else if (interactiveId === 'menu_task' || lower === 'tasks' || lower === 'todo' || lower.includes('pending work') || lower.includes('what is pending')) {
+        const tasksText = await buildTasksReply();
+        replyPayload = replyButtons(fromNumber, tasksText, [
+          { id: 'menu_status', title: 'Site Status' },
+          { id: 'open_menu', title: 'Main Menu' },
+        ]);
+      } else if (/^(done|completed)\s+/i.test(textBody)) {
+        const kw = textBody.replace(/^(done|completed)\s+/i, '').trim();
+        const matches = kw
+          ? await querySupabase(`site_tasks?select=id,title&status=eq.open&title=ilike.*${encodeURIComponent(kw)}*&limit=1`)
+          : null;
+        if (matches && matches.length > 0) {
+          const ok = await patchSupabase(`site_tasks?id=eq.${encodeURIComponent(matches[0].id)}`, {
+            status: 'done',
+            completed_at: new Date().toISOString(),
+          });
+          replyPayload = replyButtons(
+            fromNumber,
+            ok ? `Marked Done:\n• ${matches[0].title}` : 'Could not update task.',
+            [
+              { id: 'menu_task', title: 'Open Tasks' },
+              { id: 'open_menu', title: 'Main Menu' },
+            ]
+          );
+        } else {
+          replyPayload = replyButtons(fromNumber, `No open task found matching "${kw}".`, [
+            { id: 'menu_task', title: 'Open Tasks' },
             { id: 'open_menu', title: 'Main Menu' },
           ]);
         }

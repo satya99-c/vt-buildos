@@ -650,10 +650,12 @@ export async function updateUserAccountStatus(
     patch.site = assignedSite.trim();
   }
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('user_accounts')
     .update(patch)
-    .eq('id', id);
+    .eq('id', id)
+    .select('name, email, role, site')
+    .single();
 
   if (error) return { ok: false, error: error.message };
 
@@ -664,10 +666,11 @@ export async function updateUserAccountStatus(
       body: JSON.stringify({
         action: 'access_notify',
         event: 'approved',
-        role: approvedRole || '',
-        site: assignedSite || 'Unassigned',
+        name: updated?.name || '',
+        email: updated?.email || '',
+        role: updated?.role || approvedRole || '',
+        site: updated?.site || assignedSite || 'Unassigned',
         approvedBy: activeUser?.name || 'Admin',
-        email: id,
       }),
     }).catch(() => undefined);
   }

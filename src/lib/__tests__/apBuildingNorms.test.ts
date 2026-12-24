@@ -36,8 +36,13 @@ describe('calculateKakinadaNorms', () => {
       buildingType: 'apartment',
       hasStilt: true,
     });
-    expect(withStilt.stiltParkingSqFt).toBeGreaterThan(0);
-    expect(withStilt.effectiveBoqAreaSqFt).toBeGreaterThan(withoutStilt.effectiveBoqAreaSqFt);
+    expect(withStilt.buildingHeightM).toBe(withoutStilt.buildingHeightM);
+    expect(withStilt.footprintSqFt).toBe(withoutStilt.footprintSqFt);
+    expect(withStilt.stiltParkingSqFt).toBe(withStilt.footprintSqFt);
+    expect(withStilt.effectiveBoqAreaSqFt).toBe(
+      Math.round(withStilt.netBuiltUpTotalSqFt + withStilt.stiltParkingSqFt * 0.55)
+    );
+    expect(withStilt.effectiveBoqAreaSqFt).toBeLessThan(withoutStilt.effectiveBoqAreaSqFt);
   });
 
   it('respects custom setback overrides and per-floor area overrides', () => {
@@ -56,5 +61,30 @@ describe('calculateKakinadaNorms', () => {
     expect(res.leftSetbackFt).toBe(4);
     expect(res.rightSetbackFt).toBe(6);
     expect(res.netBuiltUpTotalSqFt).toBe(1700);
+  });
+
+  it('includes stilt level in buildingHeightM and enforces 2.0m apartment side setback at 12m', () => {
+    const res = calculateKakinadaNorms({
+      plotWidthFt: 40,
+      plotLengthFt: 60,
+      floorsAboveGround: 3,
+      roadWidthM: 12,
+      buildingType: 'apartment',
+      hasStilt: true,
+    });
+    expect(res.buildingHeightM).toBe(12);
+    expect(res.sideSetbackM).toBeGreaterThanOrEqual(2.0);
+  });
+
+  it('preserves roadWidthM: 0 and emits a warning instead of defaulting to 9m', () => {
+    const res = calculateKakinadaNorms({
+      plotWidthFt: 40,
+      plotLengthFt: 60,
+      floorsAboveGround: 1,
+      roadWidthM: 0,
+      buildingType: 'individual',
+      hasStilt: false,
+    });
+    expect(res.warnings.some((w) => w.includes('0m'))).toBe(true);
   });
 });

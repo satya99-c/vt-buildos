@@ -178,14 +178,14 @@ export const Header: React.FC<HeaderProps> = ({
 
   const filteredHazards = q
     ? ops.hazards
-        .filter((h) => h.label.toLowerCase().includes(q) || h.note.toLowerCase().includes(q))
+        .filter((h) => h.label.toLowerCase().includes(q) || (h.note || '').toLowerCase().includes(q))
         .slice(0, 4)
         .map((h) => ({
           id: 'quality',
           label: h.label,
           category: `Safety · ${h.status}`,
           icon: ShieldAlert,
-          desc: `${h.site} · ${h.note}`,
+          desc: `${h.site}${h.note ? ` · ${h.note}` : ''}`,
         }))
     : [];
 

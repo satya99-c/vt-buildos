@@ -91,7 +91,7 @@ export function calculateKakinadaNorms(input: NormInputs): NormResult {
   const w = Math.max(0, Number(input.plotWidthFt) || 0);
   const l = Math.max(0, Number(input.plotLengthFt) || 0);
   const aboveG = Math.min(20, Math.max(0, Math.floor(Number(input.floorsAboveGround) || 0)));
-  const roadM = Math.max(0, Number(input.roadWidthM) || 9);
+  const roadM = Number.isFinite(Number(input.roadWidthM)) ? Math.max(0, Number(input.roadWidthM)) : 9;
   const type = input.buildingType;
   const hasStilt = Boolean(input.hasStilt);
 
@@ -101,7 +101,7 @@ export function calculateKakinadaNorms(input: NormInputs): NormResult {
 
   // Habitable floors: G+N = N+1 floors when no stilt; with stilt, parking is on ground + N+1 residential floors capped at G+3 structure profile
   const habitableFloors = hasStilt ? Math.max(1, aboveG) : aboveG + 1;
-  const buildingHeightM = round2(habitableFloors * FLOOR_HEIGHT_M);
+  const buildingHeightM = round2((habitableFloors + (hasStilt ? 1 : 0)) * FLOOR_HEIGHT_M);
   const commonAreaPct = BUILDING_TYPE_META[type].commonAreaPct;
 
   // Front setback (Building Line) driven by abutting road width + building class
@@ -201,7 +201,9 @@ export function calculateKakinadaNorms(input: NormInputs): NormResult {
   if (type === 'apartment' && plotAreaSqM > 0 && plotAreaSqM < 150) {
     warnings.push('Apartment blocks normally need a larger plot (>150 sq.m) and stilt parking in KMC / KUDA.');
   }
-  if (type === 'apartment' && roadM < 9) {
+  if (roadM === 0) {
+    warnings.push('Abutting road width is 0m; enter the actual road width to verify building-line setbacks.');
+  } else if (type === 'apartment' && roadM < 9) {
     warnings.push('Abutting road below 9m may require road-widening dedication before setbacks.');
   }
   if (aboveG >= 3 && plotAreaSqM > 0 && plotAreaSqM < 100) {

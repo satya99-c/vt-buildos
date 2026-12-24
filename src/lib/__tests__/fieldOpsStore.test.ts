@@ -105,4 +105,28 @@ describe('fieldOpsStore', () => {
     expect(stats.completed).toBe(1);
     expect(stats.pct).toBe(75);
   });
+
+  it('clamps stepMaterial closingStock to 0 without throwing and assigns unique IDs in batch addTeamMember', () => {
+    const initial = readPersisted();
+    const mat = initial.materials[0];
+    expect(() => fieldOpsActions.stepMaterial(mat.id, -(mat.closingStock + 999), 'Supervisor')).not.toThrow();
+    const afterStep = readPersisted();
+    expect(afterStep.materials.find((m) => m.id === mat.id)?.closingStock).toBe(0);
+
+    const beforeIds = new Set(afterStep.team.map((t) => t.id));
+    for (let i = 0; i < 5; i += 1) {
+      fieldOpsActions.addTeamMember({
+        name: `Batch Member ${i}`,
+        role: 'Supervisor',
+        site: 'Alpha Site',
+        lang: 'en',
+        easyMode: true,
+        contact: `+91 900000000${i}`,
+      });
+    }
+    const afterBatch = readPersisted();
+    const addedIds = afterBatch.team.filter((t) => !beforeIds.has(t.id)).map((t) => t.id);
+    expect(addedIds).toHaveLength(5);
+    expect(new Set(addedIds).size).toBe(5);
+  });
 });

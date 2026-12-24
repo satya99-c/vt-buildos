@@ -417,17 +417,13 @@ export const AdminAccessPanel: React.FC = () => {
                               type="button"
                               onClick={() => toggleProjectForRequest(req.id, proj)}
                               className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs cursor-pointer transition-colors"
-                              style={
-                                checked
-                                  ? {
-                                      backgroundColor: 'var(--vt-accent)',
-                                      color: 'var(--vt-accent-ink)',
-                                    }
-                                  : { color: 'var(--vt-ink)' }
-                              }
+                              style={{
+                                backgroundColor: 'transparent',
+                                color: 'var(--vt-ink)',
+                              }}
                             >
-                              <span className="truncate">{proj}</span>
-                              {checked && <Check className="w-3.5 h-3.5 shrink-0" />}
+                              <span className={`truncate ${checked ? 'font-semibold' : 'font-normal'}`}>{proj}</span>
+                              {checked && <Check className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--vt-ok)' }} />}
                             </button>
                           );
                         })}

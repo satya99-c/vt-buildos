@@ -15,6 +15,14 @@ declare const process: any;
 const processedMessageIds = new Set<string>();
 const MAX_DEDUPE_CACHE = 500;
 
+const accessNotifyCooldown = new Map<string, number>();
+const ACCESS_NOTIFY_COOLDOWN_MS = 5 * 60 * 1000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function resetAccessNotifyCooldownForTests(): void {
+  accessNotifyCooldown.clear();
+}
+
 function trackMessageId(id: string): boolean {
   if (!id) return true;
   if (processedMessageIds.has(id)) return true;
@@ -108,7 +116,11 @@ function applyCors(req: any, res: any) {
 
 async function querySupabase(path: string): Promise<any[] | null> {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
-  const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+  const supabaseKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    '';
   if (!supabaseUrl || !supabaseKey) return null;
   try {
     const resp = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
@@ -740,9 +752,34 @@ export default async function handler(req: any, res: any) {
 
       // 2A-0b. Admin WhatsApp notification for pending access requests & approvals
       if (body.action === 'access_notify') {
+        const eventType = String(body.event || '');
+        const targetId = String(body.id || '').trim();
+        if ((eventType !== 'pending' && eventType !== 'approved') || !UUID_RE.test(targetId)) {
+          return res.status(400).json({ error: 'Invalid access_notify event or account id' });
+        }
+
+        const cooldownKey = `${eventType}:${targetId.toLowerCase()}`;
+        const now = Date.now();
+        const lastSentAt = accessNotifyCooldown.get(cooldownKey);
+        if (lastSentAt !== undefined && now - lastSentAt < ACCESS_NOTIFY_COOLDOWN_MS) {
+          return res.status(200).json({ status: 'already_notified' });
+        }
+
+        const matchedAccounts = await querySupabase(
+          `user_accounts?select=id,name,email,phone,role,status,site&id=eq.${encodeURIComponent(targetId)}&limit=1`
+        );
+        if (!matchedAccounts || matchedAccounts.length === 0) {
+          return res.status(404).json({ error: 'Account not found' });
+        }
+        const account = matchedAccounts[0];
+        if (String(account.status || '').toLowerCase() !== eventType) {
+          return res.status(409).json({ error: 'Account status mismatch' });
+        }
+
         if (!ACCESS_TOKEN || !PHONE_NUMBER_ID) {
           return res.status(200).json({ status: 'whatsapp_unconfigured' });
         }
+
         const admins = await querySupabase(
           'user_accounts?select=phone&role=eq.Owner&status=eq.approved&limit=5'
         );
@@ -756,21 +793,26 @@ export default async function handler(req: any, res: any) {
               .filter((p) => p.length >= 10)
           )
         );
-        const eventType = String(body.event || 'pending');
-        const userName = String(body.name || '').trim().slice(0, 120);
-        const userRole = String(body.role || '').trim().slice(0, 60);
-        const userEmail = String(body.email || '').trim().slice(0, 160);
-        const userPhone = String(body.phone || '').trim().slice(0, 30);
-        const assignedSite = String(body.site || 'Unassigned').trim().slice(0, 200);
-        const approvedBy = String(body.approvedBy || 'Admin').trim().slice(0, 80);
 
-        const targetId = String(body.id || '').trim();
-        const isPendingInteractive = eventType === 'pending' && Boolean(targetId);
+        const userName = String(account.name || '').trim().slice(0, 120);
+        const userRole = String(account.role || '').trim().slice(0, 60);
+        const userEmail = String(account.email || '').trim().slice(0, 160);
+        const userPhone = String(account.phone || '').trim().slice(0, 30);
+        const assignedSite = String(account.site || 'Unassigned').trim().slice(0, 200);
+        const approvedBy = String(body.approvedBy || 'Admin').trim().slice(0, 80) || 'Admin';
+
+        const isPendingInteractive = eventType === 'pending';
 
         const messageBody =
           eventType === 'approved'
             ? `VT BuildOS · Access Approved\n• User: ${userName || userEmail}\n• Role: ${userRole}\n• Projects: ${assignedSite}\n• By: ${approvedBy}`
             : `VT BuildOS · New Access Request\n• Name: ${userName}\n• Role: ${userRole}\n• Email: ${userEmail}${userPhone ? `\n• Phone: ${userPhone}` : ''}`;
+
+        if (accessNotifyCooldown.size >= MAX_DEDUPE_CACHE) {
+          const oldest = accessNotifyCooldown.keys().next().value;
+          if (oldest) accessNotifyCooldown.delete(oldest);
+        }
+        accessNotifyCooldown.set(cooldownKey, now);
 
         const results = await Promise.all(
           adminPhones.map(async (to) => {
@@ -795,14 +837,14 @@ export default async function handler(req: any, res: any) {
                 },
                 body: JSON.stringify(payload),
               });
-              const txt = await r.text();
-              return { to, ok: r.ok, status: r.status, response: txt.slice(0, 300) };
-            } catch (err: any) {
-              return { to, ok: false, error: err?.message || 'network_error' };
+              return { ok: r.ok };
+            } catch {
+              return { ok: false };
             }
           })
         );
-        return res.status(200).json({ status: 'notified', recipients: adminPhones.length, results });
+        const delivered = results.filter((r) => r.ok).length;
+        return res.status(200).json({ status: 'notified', recipients: adminPhones.length, delivered });
       }
 
       // 2A-0. Public "Book a Demo" Lead Notification (strictly to configured admin WhatsApp)

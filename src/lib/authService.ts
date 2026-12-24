@@ -666,6 +666,7 @@ export async function updateUserAccountStatus(
       body: JSON.stringify({
         action: 'access_notify',
         event: 'approved',
+        id,
         name: updated?.name || '',
         email: updated?.email || '',
         role: updated?.role || approvedRole || '',

@@ -1,6 +1,33 @@
+import crypto from 'node:crypto';
+
+function safeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 export default async function handler(req: any, res: any) {
+  if (req.method !== 'GET') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  const CRON_SECRET = process.env.CRON_SECRET || '';
+  if (!CRON_SECRET) {
+    return res.status(503).json({ error: 'CRON_SECRET is not configured' });
+  }
+
+  const authHeader = String(req?.headers?.authorization || '');
+  if (!safeEqual(authHeader, `Bearer ${CRON_SECRET}`)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
   const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '';
-  const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+  const SUPABASE_KEY =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    '';
   const ACCESS_TOKEN = process.env.WHATSAPP_ACCESS_TOKEN || '';
   const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID || '';
   const ADMIN_TO = String(process.env.WHATSAPP_ADMIN_PHONE || '918074842779').replace(/[^0-9]/g, '');

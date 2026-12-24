@@ -102,17 +102,17 @@ async function buildStockReply(): Promise<string> {
 
 function categorizePayment(text: string): string {
   const t = text.toLowerCase();
-  if (/(fuel|diesel|petrol|gas)/.test(t)) return 'Fuel Expenses';
-  if (/(watchman|security|guard)/.test(t)) return 'Watchman / Security';
-  if (/(mason|mastry|mestri|మేస్త్రి|helper|worker|labor|labour|salary|wage|plumber|electrician|carpenter|painter|barbender)/.test(t)) return 'Labor & Wages';
-  if (/(cement|steel|sand|brick|aggregate|material|hardware|pipe|paint|wood|tile)/.test(t)) return 'Materials';
-  if (/(transport|freight|lorry|truck|auto|tractor|rent|jcb|crane)/.test(t)) return 'Transport & Machinery';
+  if (/(fuel|diesel|petrol|gas|bike|car)/.test(t)) return 'Fuel Expenses';
+  if (/(watchman|security|guard|gurd)/.test(t)) return 'Watchman / Security';
+  if (/(mason|mastry|mestri|maistry|మేస్త్రి|helper|coolie|kuli|worker|labor|labour|pani|salary|jeetham|wage|plumber|electrician|carpenter|painter|barbender|bending|centering|tile|granite|advance)/.test(t)) return 'Labor & Wages';
+  if (/(cement|basta|isuka|ituka|kankara|steel|iron|rod|sand|brick|aggregate|material|hardware|pipe|wire|paint|wood|tile|tanker)/.test(t)) return 'Materials';
+  if (/(transport|freight|lorry|truck|auto|tractor|rent|jcb|crane|tipper)/.test(t)) return 'Transport & Machinery';
   return 'Site Expense';
 }
 
 function extractPaymentFilter(text: string): string {
   const t = text.toLowerCase();
-  const keywords = ['watchman', 'security', 'guard', 'fuel', 'diesel', 'petrol', 'mason', 'plumber', 'electrician', 'carpenter', 'painter', 'cement', 'steel', 'sand', 'brick', 'labor', 'labour', 'salary', 'wage', 'transport', 'lorry', 'jcb', 'crane', 'material'];
+  const keywords = ['watchman', 'security', 'guard', 'fuel', 'diesel', 'petrol', 'mestri', 'mastry', 'maistry', 'mason', 'helper', 'coolie', 'plumber', 'electrician', 'carpenter', 'painter', 'barbender', 'centering', 'cement', 'steel', 'sand', 'isuka', 'brick', 'ituka', 'kankara', 'tanker', 'labor', 'labour', 'salary', 'jeetham', 'wage', 'advance', 'transport', 'lorry', 'tractor', 'jcb', 'crane', 'material'];
   for (const kw of keywords) {
     if (t.includes(kw)) return kw;
   }
@@ -279,7 +279,7 @@ async function transcribeWhatsAppAudio(mediaId: string, accessToken: string): Pr
     form.append('model', 'whisper-large-v3');
     form.append(
       'prompt',
-      'Construction site update in Telugu, Tenglish, Hindi, or English: mestri, mason, cement, steel, sand, bricks, paid, pay chesam, icham, watchman, fuel, diesel, workers, present, absent, rupees.'
+      'Tenglish, Telugu, Hindi, English construction site voice note: mestri, mastry, maistry, helper, coolie, watchman, plumber, electrician, carpenter, painter, barbender, centering, cement bastalu, steel rods, isuka sand, itukalu bricks, kankara, tanker, diesel, petrol, fuel, pay chesam, icham, kattam, advance, bill, kharchu, dabbulu, salary, jeetham, vachayi, techaru, vadam, entha mandi pani chestunnaru, present, absent, half day, rupees.'
     );
 
     const sttRes = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
@@ -958,7 +958,7 @@ export default async function handler(req: any, res: any) {
         }
       }
       // Natural-language payment logging (EN / Tenglish / Telugu: e.g. "paid to mason 70000", "mastry ki 50000 pay chesam")
-      else if (/\b(paid|pay|spent|given|expense|chesam|chesanu|icham|ichanu|kattam)\b/i.test(textBody) && /\d{2,}/.test(textBody.replace(/,/g, ''))) {
+      else if (/\b(paid|pay|spent|given|expense|chesam|chesanu|chesamu|icham|ichanu|ichamu|kattam|kattanu|kharchu|karchu|advance)\b/i.test(textBody) && /\d{2,}/.test(textBody.replace(/,/g, ''))) {
         const cleanText = textBody.replace(/,/g, '');
         const amtMatch = cleanText.match(/\d+(?:\.\d+)?/);
         const amount = amtMatch ? Number(amtMatch[0]) : 0;
@@ -1081,6 +1081,10 @@ export default async function handler(req: any, res: any) {
         lower.includes('working') ||
         lower.includes('how many') ||
         lower.includes('headcount') ||
+        lower.includes('entha mandi') ||
+        lower.includes('pani') ||
+        lower.includes('vacharu') ||
+        lower.includes('ochcharu') ||
         lower.includes('labor') ||
         lower.includes('labour') ||
         lower.includes('present') ||

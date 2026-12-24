@@ -232,7 +232,11 @@ async function buildPaymentReply(filterKeyword = ''): Promise<string> {
 
 async function postSupabase(path: string, payload: Record<string, unknown>): Promise<boolean> {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
-  const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+  const supabaseKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    '';
   if (!supabaseUrl || !supabaseKey) return false;
   try {
     const resp = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
@@ -251,9 +255,13 @@ async function postSupabase(path: string, payload: Record<string, unknown>): Pro
   }
 }
 
-async function patchSupabase(path: string, payload: Record<string, unknown>): Promise<boolean> {
+export async function patchSupabase(path: string, payload: Record<string, unknown>): Promise<boolean> {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
-  const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+  const supabaseKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    '';
   if (!supabaseUrl || !supabaseKey) return false;
   try {
     const resp = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
@@ -262,11 +270,13 @@ async function patchSupabase(path: string, payload: Record<string, unknown>): Pr
         apikey: supabaseKey,
         Authorization: `Bearer ${supabaseKey}`,
         'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
+        Prefer: 'return=representation',
       },
       body: JSON.stringify(payload),
     });
-    return resp.ok;
+    if (!resp.ok) return false;
+    const rows = await resp.json();
+    return Array.isArray(rows) && rows.length > 0;
   } catch {
     return false;
   }
@@ -315,9 +325,12 @@ async function buildTeamReply(): Promise<string> {
 }
 
 async function buildLeadsReply(): Promise<string> {
-  const rows = await querySupabase('crm_leads?select=name,phone,status,budget&order=created_at.desc&limit=10');
+  let rows = await querySupabase('leads?select=name,phone,stage,budget&order=created_at.desc&limit=10');
+  if (!rows || rows.length === 0) {
+    rows = await querySupabase('crm_leads?select=name,phone,stage,estimated_value&limit=10');
+  }
   if (!rows || rows.length === 0) return 'No CRM leads found in Supabase yet.';
-  const lines = rows.map((l) => `• ${l.name || 'Lead'} (${l.status || 'New'})${l.phone ? ` · ${l.phone}` : ''}`);
+  const lines = rows.map((l) => `• ${l.name || 'Lead'} (${l.stage || l.status || 'New'})${l.phone ? ` · ${l.phone}` : ''}`);
   return `VT BuildOS · CRM Leads (${rows.length})\n${lines.join('\n')}`;
 }
 
@@ -635,7 +648,8 @@ async function buildStatusReply(): Promise<string> {
   return parts.join('\n');
 }
 
-function replyButtons(to: string, bodyText: string, buttons: Array<{ id: string; title: string }>) {
+export function replyButtons(to: string, bodyText: string, buttons: Array<{ id: string; title: string }>) {
+  const safeBody = bodyText.length > 1020 ? `${bodyText.slice(0, 1017)}...` : bodyText;
   return {
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
@@ -643,7 +657,7 @@ function replyButtons(to: string, bodyText: string, buttons: Array<{ id: string;
     type: 'interactive',
     interactive: {
       type: 'button',
-      body: { text: bodyText },
+      body: { text: safeBody },
       action: {
         buttons: buttons.slice(0, 3).map((b) => ({
           type: 'reply',
@@ -1004,11 +1018,15 @@ export default async function handler(req: any, res: any) {
       const last10 = fromNumber.slice(-10);
       console.log('[WA inbound]', { type: firstMsg.type, from: last10, hasAudioId: Boolean(firstMsg.audio?.id) });
 
+      if (last10.length !== 10) {
+        return res.status(200).json({ status: 'ignored_unregistered_number' });
+      }
+
       // Only reply to phone numbers registered & approved in the Admin list (public.user_accounts)
       const registeredUsers = await querySupabase(
-        `user_accounts?select=id,name,role,phone,status&status=eq.approved&phone=ilike.*${last10}*&limit=1`
+        `user_accounts?select=id,name,role,phone,status,site&status=eq.approved&phone=ilike.*${last10}*&limit=1`
       );
-      if (!last10 || !registeredUsers || registeredUsers.length === 0) {
+      if (!registeredUsers || registeredUsers.length === 0) {
         return res.status(200).json({ status: 'ignored_unregistered_number' });
       }
 
@@ -1247,6 +1265,19 @@ export default async function handler(req: any, res: any) {
           type: 'text',
           text: { preview_url: false, body: pendingText },
         };
+      } else if (isAdminSender && /^approve\s+po\s+/i.test(textBody)) {
+        const poNum = textBody.replace(/^approve\s+po\s+/i, '').trim().toUpperCase();
+        const ok = await patchSupabase(`purchase_orders?po_number=eq.${encodeURIComponent(poNum)}`, {
+          status: 'Approved',
+        });
+        replyPayload = replyButtons(
+          fromNumber,
+          ok ? `PO Approved: *${poNum}*` : `Could not approve PO "${poNum}". Check the PO number.`,
+          [
+            { id: 'menu_payment', title: 'Payments' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]
+        );
       } else if (isAdminSender && lower.startsWith('approve ')) {
         const rest = textBody.trim().slice(8).trim();
         const firstSpace = rest.indexOf(' ');
@@ -1444,6 +1475,71 @@ export default async function handler(req: any, res: any) {
           ]);
         }
       }
+      // Explicit write commands must run before generic payment/stock/keyword routes
+      else if (/^(po|order)\s*[:\-]?\s+/i.test(textBody) && /\d/.test(textBody)) {
+        const cleaned = textBody.replace(/^(po|order)\s*[:\-]?\s+/i, '').trim();
+        const amtMatch = cleaned.match(/(\d[\d,]*)\s*$/);
+        const amount = amtMatch ? Number(amtMatch[1].replace(/,/g, '')) : 0;
+        const supplier = (amtMatch ? cleaned.slice(0, amtMatch.index) : cleaned).trim() || 'General Supplier';
+        const poNumber = `PO-${Date.now().toString().slice(-5)}`;
+        const ok = await postSupabase('purchase_orders', {
+          po_number: poNumber,
+          supplier,
+          item: supplier,
+          amount,
+          status: 'Pending',
+        });
+        replyPayload = replyButtons(
+          fromNumber,
+          ok
+            ? `PO Created: *${poNumber}*\n• Supplier/Item: ${supplier}\n• Amount: ₹${amount.toLocaleString('en-IN')}\n• Status: Pending\n\nAdmin can reply "approve po ${poNumber}".`
+            : 'Could not create PO. Please try again.',
+          [
+            { id: 'menu_payment', title: 'Payments' },
+            { id: 'menu_stock', title: 'Stock Check' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]
+        );
+      } else if (/^(snag|issue|defect)\s*[:\-]?\s+/i.test(textBody)) {
+        const desc = textBody.replace(/^(snag|issue|defect)\s*[:\-]?\s+/i, '').trim().slice(0, 150);
+        const siteName = registeredUser.site || 'General Site';
+        const ok = await postSupabase('site_tasks', {
+          site: siteName,
+          title: `[SNAG] ${desc}`,
+          status: 'open',
+          created_by: registeredUser.name || 'WhatsApp',
+        });
+        replyPayload = replyButtons(
+          fromNumber,
+          ok ? `Snag Logged (${siteName}):\n• ${desc}\n\nReply "done <keyword>" once resolved.` : 'Could not log snag. Please try again.',
+          [
+            { id: 'menu_task', title: 'Open Tasks' },
+            { id: 'menu_status', title: 'Site Status' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]
+        );
+      } else if (/progress\s*(?:is|to|=|:)?\s*(\d{1,3})\s*%?/i.test(textBody)) {
+        const pct = Math.min(100, Math.max(0, Number(textBody.match(/progress\s*(?:is|to|=|:)?\s*(\d{1,3})\s*%?/i)?.[1] || 0)));
+        const projRows = await querySupabase('projects?select=id,name&limit=1');
+        const target = projRows && projRows[0];
+        if (target?.id) {
+          const ok = await patchSupabase(`projects?id=eq.${encodeURIComponent(target.id)}`, {
+            progress: pct,
+          });
+          replyPayload = replyButtons(
+            fromNumber,
+            ok ? `Progress Updated:\n• *${target.name}* is now *${pct}%* complete.` : 'Could not update progress.',
+            [
+              { id: 'menu_status', title: 'Site Status' },
+              { id: 'open_menu', title: 'Main Menu' },
+            ]
+          );
+        } else {
+          replyPayload = replyButtons(fromNumber, 'No project found to update progress.', [
+            { id: 'open_menu', title: 'Main Menu' },
+          ]);
+        }
+      }
       // Natural-language payment logging (EN / Tenglish / Telugu: e.g. "paid to mason 70000", "mastry ki 50000 pay chesam")
       else if (/\b(paid|pay|payment|cleared|settled|released|spent|given|expense|chesam|chesanu|chesamu|icham|ichanu|ichamu|kattam|kattanu|kharchu|karchu|advance)\b/i.test(textBody) && /\d{2,}/.test(textBody.replace(/,/g, ''))) {
         const cleanText = textBody.replace(/,/g, '');
@@ -1475,6 +1571,42 @@ export default async function handler(req: any, res: any) {
         } else {
           replyPayload = replyListMenu(fromNumber, registeredUser?.name);
         }
+      } else if (
+        /\d/.test(textBody) &&
+        (lower.includes('came') ||
+          lower.includes('present') ||
+          lower.includes('vacharu') ||
+          lower.includes('ochcharu') ||
+          lower.includes('వచ్చారు') ||
+          lower.includes('లోచ్చారు') ||
+          lower.includes('mason') ||
+          lower.includes('coolie') ||
+          lower.includes('కూలీ') ||
+          lower.includes('మేస్త్రి') ||
+          lower.includes('మేస్తురు'))
+      ) {
+        const siteName = registeredUser.site || 'General Site';
+        const today = new Date().toISOString().slice(0, 10);
+        const ok = await postSupabase('journal_entries', {
+          entry_date: today,
+          reference: `WA-ATT-${Date.now().toString().slice(-6)}`,
+          account: 'Attendance Log',
+          description: `${siteName}: ${textBody.slice(0, 180)}`,
+          debit: 0,
+          credit: 0,
+          project: siteName,
+        });
+        replyPayload = replyButtons(
+          fromNumber,
+          ok
+            ? `Attendance Logged (${siteName} · ${today}):\n• ${textBody.slice(0, 180)}`
+            : 'Could not save attendance. Please try again.',
+          [
+            { id: 'menu_attendance', title: 'Crew Roll' },
+            { id: 'menu_status', title: 'Site Status' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]
+        );
       }
       // Direct button / list reply routing
       else if (interactiveId === 'menu_attendance' || lower.includes('attendance') || lower.includes('crew')) {
@@ -1532,7 +1664,7 @@ export default async function handler(req: any, res: any) {
         lower.includes('money') ||
         lower.includes('ledger') ||
         lower.includes('balance') ||
-        lower.includes('po')
+        /\bpo\b/.test(lower)
       ) {
         const filterKw = interactiveId === 'menu_payment' ? '' : extractPaymentFilter(textBody);
         const paymentText = await buildPaymentReply(filterKw);
@@ -1562,115 +1694,6 @@ export default async function handler(req: any, res: any) {
           [
             { id: 'menu_status', title: 'Site Status' },
             { id: 'menu_attendance', title: 'Crew Roll' },
-            { id: 'open_menu', title: 'Main Menu' },
-          ]
-        );
-      } else if (/^(po|order)\s*[:\-]?\s+/i.test(textBody) && /\d/.test(textBody)) {
-        const cleaned = textBody.replace(/^(po|order)\s*[:\-]?\s+/i, '').trim();
-        const amtMatch = cleaned.match(/(\d[\d,]*)\s*$/);
-        const amount = amtMatch ? Number(amtMatch[1].replace(/,/g, '')) : 0;
-        const supplier = (amtMatch ? cleaned.slice(0, amtMatch.index) : cleaned).trim() || 'General Supplier';
-        const poNumber = `PO-${Date.now().toString().slice(-5)}`;
-        const ok = await postSupabase('purchase_orders', {
-          po_number: poNumber,
-          supplier,
-          amount,
-          status: 'Pending',
-        });
-        replyPayload = replyButtons(
-          fromNumber,
-          ok
-            ? `PO Created: *${poNumber}*\n• Supplier/Item: ${supplier}\n• Amount: ₹${amount.toLocaleString('en-IN')}\n• Status: Pending\n\nAdmin can reply "approve po ${poNumber}".`
-            : 'Could not create PO. Please try again.',
-          [
-            { id: 'menu_payment', title: 'Payments' },
-            { id: 'menu_stock', title: 'Stock Check' },
-            { id: 'open_menu', title: 'Main Menu' },
-          ]
-        );
-      } else if (isAdminSender && /^approve\s+po\s+/i.test(textBody)) {
-        const poNum = textBody.replace(/^approve\s+po\s+/i, '').trim().toUpperCase();
-        const ok = await patchSupabase(`purchase_orders?po_number=eq.${encodeURIComponent(poNum)}`, {
-          status: 'Approved',
-        });
-        replyPayload = replyButtons(
-          fromNumber,
-          ok ? `PO Approved: *${poNum}*` : `Could not approve PO "${poNum}". Check the PO number.`,
-          [
-            { id: 'menu_payment', title: 'Payments' },
-            { id: 'open_menu', title: 'Main Menu' },
-          ]
-        );
-      } else if (/^(snag|issue|defect)\s*[:\-]?\s+/i.test(textBody)) {
-        const desc = textBody.replace(/^(snag|issue|defect)\s*[:\-]?\s+/i, '').trim().slice(0, 150);
-        const siteName = registeredUser.site || 'General Site';
-        const ok = await postSupabase('site_tasks', {
-          site: siteName,
-          title: `[SNAG] ${desc}`,
-          status: 'open',
-          created_by: registeredUser.name || 'WhatsApp',
-        });
-        replyPayload = replyButtons(
-          fromNumber,
-          ok ? `Snag Logged (${siteName}):\n• ${desc}\n\nReply "done <keyword>" once resolved.` : 'Could not log snag. Please try again.',
-          [
-            { id: 'menu_task', title: 'Open Tasks' },
-            { id: 'menu_status', title: 'Site Status' },
-            { id: 'open_menu', title: 'Main Menu' },
-          ]
-        );
-      } else if (/progress\s*(?:is|to|=|:)?\s*(\d{1,3})\s*%?/i.test(textBody)) {
-        const pct = Math.min(100, Math.max(0, Number(textBody.match(/progress\s*(?:is|to|=|:)?\s*(\d{1,3})\s*%?/i)?.[1] || 0)));
-        const projRows = await querySupabase('projects?select=id,name&limit=1');
-        const target = projRows && projRows[0];
-        if (target?.id) {
-          const ok = await patchSupabase(`projects?id=eq.${encodeURIComponent(target.id)}`, {
-            progress: pct,
-          });
-          replyPayload = replyButtons(
-            fromNumber,
-            ok ? `Progress Updated:\n• *${target.name}* is now *${pct}%* complete.` : 'Could not update progress.',
-            [
-              { id: 'menu_status', title: 'Site Status' },
-              { id: 'open_menu', title: 'Main Menu' },
-            ]
-          );
-        } else {
-          replyPayload = replyButtons(fromNumber, 'No project found to update progress.', [
-            { id: 'open_menu', title: 'Main Menu' },
-          ]);
-        }
-      } else if (
-        /\d/.test(textBody) &&
-        (lower.includes('came') ||
-          lower.includes('present') ||
-          lower.includes('vacharu') ||
-          lower.includes('ochcharu') ||
-          lower.includes('వచ్చారు') ||
-          lower.includes('లోచ్చారు') ||
-          lower.includes('mason') ||
-          lower.includes('coolie') ||
-          lower.includes('కూలీ') ||
-          lower.includes('మేస్త్రి') ||
-          lower.includes('మేస్తురు'))
-      ) {
-        const siteName = registeredUser.site || 'General Site';
-        const today = new Date().toISOString().slice(0, 10);
-        const ok = await postSupabase('journal_entries', {
-          entry_date: today,
-          account: 'Attendance Log',
-          description: `${siteName}: ${textBody.slice(0, 180)}`,
-          debit: 0,
-          credit: 0,
-        });
-        replyPayload = replyButtons(
-          fromNumber,
-          ok
-            ? `Attendance Logged (${siteName} · ${today}):\n• ${textBody.slice(0, 180)}`
-            : 'Could not save attendance. Please try again.',
-          [
-            { id: 'menu_attendance', title: 'Crew Roll' },
-            { id: 'menu_status', title: 'Site Status' },
             { id: 'open_menu', title: 'Main Menu' },
           ]
         );
@@ -1830,6 +1853,7 @@ export default async function handler(req: any, res: any) {
           const desc = (routed.description || textBody).slice(0, 180);
           const ok = await postSupabase('journal_entries', {
             entry_date: today,
+            reference: `WA-ATT-${Date.now().toString().slice(-6)}`,
             account: 'Attendance Log',
             description: `${siteName}: ${desc}`,
             debit: 0,
@@ -1849,6 +1873,7 @@ export default async function handler(req: any, res: any) {
           const ok = await postSupabase('purchase_orders', {
             po_number: poNumber,
             supplier: routed.supplier || 'General Supplier',
+            item: routed.item || routed.description || routed.supplier || 'Site Material',
             amount: Number(routed.amount),
             status: 'Pending',
           });

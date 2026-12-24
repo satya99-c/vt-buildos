@@ -305,25 +305,31 @@ export default async function handler(req: any, res: any) {
             ? `VT BuildOS · Access Approved\n• User: ${userName || userEmail}\n• Role: ${userRole}\n• Projects: ${assignedSite}\n• By: ${approvedBy}`
             : `VT BuildOS · New Access Request\n• Name: ${userName}\n• Role: ${userRole}\n• Email: ${userEmail}${userPhone ? `\n• Phone: ${userPhone}` : ''}\n\nReply:\napprove ${userEmail} <project1, project2>`;
 
-        await Promise.all(
-          adminPhones.map((to) =>
-            fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${ACCESS_TOKEN}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                messaging_product: 'whatsapp',
-                recipient_type: 'individual',
-                to,
-                type: 'text',
-                text: { preview_url: false, body: messageBody },
-              }),
-            }).catch(() => undefined)
-          )
+        const results = await Promise.all(
+          adminPhones.map(async (to) => {
+            try {
+              const r = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${ACCESS_TOKEN}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  messaging_product: 'whatsapp',
+                  recipient_type: 'individual',
+                  to,
+                  type: 'text',
+                  text: { preview_url: false, body: messageBody },
+                }),
+              });
+              const txt = await r.text();
+              return { to, ok: r.ok, status: r.status, response: txt.slice(0, 300) };
+            } catch (err: any) {
+              return { to, ok: false, error: err?.message || 'network_error' };
+            }
+          })
         );
-        return res.status(200).json({ status: 'notified', recipients: adminPhones.length });
+        return res.status(200).json({ status: 'notified', recipients: adminPhones.length, results });
       }
 
       // 2A-0. Public "Book a Demo" Lead Notification (strictly to configured admin WhatsApp)

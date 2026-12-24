@@ -1058,6 +1058,26 @@ export default async function handler(req: any, res: any) {
             { id: 'open_menu', title: 'Main Menu' },
           ]
         );
+      } else if (interactiveId === 'photo_stock') {
+        replyPayload = replyButtons(
+          fromNumber,
+          'Delivery / Bill photo tagged for review.\nSend stock details anytime (e.g. "add 50 cement").',
+          [
+            { id: 'menu_stock', title: 'Stock Check' },
+            { id: 'menu_payment', title: 'Payments' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]
+        );
+      } else if (interactiveId === 'photo_progress') {
+        replyPayload = replyButtons(
+          fromNumber,
+          'Site Progress photo saved to journal.\nNeed anything else?',
+          [
+            { id: 'menu_status', title: 'Site Status' },
+            { id: 'menu_attendance', title: 'Crew Roll' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]
+        );
       } else if (interactiveId === 'menu_safety' || interactiveId === 'photo_safety' || interactiveId === 'confirm_voice_safety' || lower.includes('danger') || lower.includes('hazard')) {
         replyPayload = {
           messaging_product: 'whatsapp',

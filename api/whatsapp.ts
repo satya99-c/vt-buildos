@@ -791,7 +791,16 @@ export default async function handler(req: any, res: any) {
           { id: 'menu_payment', title: 'Payments' },
           { id: 'open_menu', title: 'Main Menu' },
         ]);
-      } else if (lower.includes('worker') || lower.includes('labor') || lower.includes('labour') || lower.includes('present') || lower.includes('absent')) {
+      } else if (
+        lower.includes('worker') ||
+        lower.includes('working') ||
+        lower.includes('how many') ||
+        lower.includes('headcount') ||
+        lower.includes('labor') ||
+        lower.includes('labour') ||
+        lower.includes('present') ||
+        lower.includes('absent')
+      ) {
         const workersText = await buildWorkersReply();
         replyPayload = replyButtons(fromNumber, workersText, [
           { id: 'menu_attendance', title: 'Crew Roll' },

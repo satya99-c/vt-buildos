@@ -220,19 +220,21 @@ function replyListMenu(to: string) {
         button: 'Open Menu',
         sections: [
           {
-            title: 'Field Updates',
+            title: 'Site Updates',
             rows: [
               { id: 'menu_attendance', title: 'Crew Attendance', description: 'Same as yesterday or voice roll' },
-              { id: 'menu_stock', title: 'Material Stock', description: 'Add deliveries or mark used' },
-              { id: 'menu_safety', title: 'Report Hazard', description: 'Alert supervisor immediately' },
-              { id: 'menu_task', title: 'Mark Work Done', description: 'Update homeowner timeline' },
+              { id: 'menu_stock', title: 'Material Stock', description: 'Live stock quantities & LOW alerts' },
+              { id: 'menu_safety', title: 'Report Hazard', description: 'Alert owner & supervisor immediately' },
+              { id: 'menu_task', title: 'Mark Work Done', description: 'Update project progress timeline' },
             ],
           },
           {
-            title: 'Owner & Client',
+            title: 'Owner & Admin',
             rows: [
-              { id: 'menu_status', title: 'Site Status', description: 'Live brief & pending items' },
-              { id: 'menu_gate', title: 'Open Field Studio', description: 'Zero-login web shortcut' },
+              { id: 'menu_payment', title: 'Payment Summary', description: 'Recent POs & ledger totals' },
+              { id: 'menu_pending', title: 'Pending Approvals', description: 'Approve users & assign projects' },
+              { id: 'menu_status', title: 'Site Status', description: 'Live brief, progress & crew count' },
+              { id: 'menu_gate', title: 'Open Field Studio', description: 'Open VT BuildOS web shortcut' },
             ],
           },
         ],
@@ -626,7 +628,7 @@ export default async function handler(req: any, res: any) {
         };
       }
       // Admin-only WhatsApp approval & multi-project assignment
-      else if (isAdminSender && (lower === 'pending' || lower === 'requests' || lower.includes('pending request'))) {
+      else if (isAdminSender && (interactiveId === 'menu_pending' || lower === 'pending' || lower === 'requests' || lower.includes('pending request'))) {
         const pendingText = await buildPendingReply();
         replyPayload = {
           messaging_product: 'whatsapp',

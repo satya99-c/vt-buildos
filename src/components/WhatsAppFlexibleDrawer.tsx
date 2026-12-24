@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
 import { parseVoiceCommand } from '../lib/voiceRollParser';
 import { stampProofPhoto } from '../lib/proofStamper';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface WhatsAppFlexibleDrawerProps {
   isOpen: boolean;
@@ -55,14 +56,7 @@ export const WhatsAppFlexibleDrawer: React.FC<WhatsAppFlexibleDrawerProps> = ({
     );
   }, [ops.siteName]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  const dialogRef = useDialogA11y(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -219,7 +213,12 @@ export const WhatsAppFlexibleDrawer: React.FC<WhatsAppFlexibleDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end" onClick={onClose}>
-      <aside
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label="WhatsApp Bridge"
         className="vt-surface vt-reveal w-full max-w-md h-full flex flex-col border-l"
         style={{ borderColor: 'var(--vt-border)' }}
         onClick={(e) => e.stopPropagation()}
@@ -366,7 +365,7 @@ export const WhatsAppFlexibleDrawer: React.FC<WhatsAppFlexibleDrawerProps> = ({
             </button>
           </form>
         </div>
-      </aside>
+      </div>
     </div>
   );
 };

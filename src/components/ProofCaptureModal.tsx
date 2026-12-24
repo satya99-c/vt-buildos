@@ -1,4 +1,5 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { stampProofPhoto } from '../lib/proofStamper';
 import { fieldOpsActions } from '../lib/fieldOpsStore';
 
@@ -21,14 +22,7 @@ export const ProofCaptureModal: React.FC<ProofCaptureModalProps> = ({
   const [caption, setCaption] = useState('Block B progress elevation');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, busy, onClose]);
+  const dialogRef = useDialogA11y(isOpen, () => { if (!busy) onClose(); });
 
   if (!isOpen) return null;
 
@@ -132,6 +126,11 @@ export const ProofCaptureModal: React.FC<ProofCaptureModalProps> = ({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Capture Proof Photo"
         className="vt-surface vt-reveal max-w-lg w-full rounded-3xl p-6 sm:p-8 space-y-5"
         onClick={(e) => e.stopPropagation()}
       >

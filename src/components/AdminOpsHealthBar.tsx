@@ -10,6 +10,7 @@ import {
   QueuedMutation,
 } from '../lib/offlineQueue';
 import { fieldOpsActions, useFieldOps } from '../lib/fieldOpsStore';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 function triggerDownload(filename: string, content: string, mime: string) {
   const blob = new Blob([content], { type: mime });
@@ -68,17 +69,8 @@ export const AdminOpsHealthBar: React.FC = () => {
     };
   }, []);
 
-  useEffect(() => {
-    if (!confirmReset && !showOutbox) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setConfirmReset(false);
-        setShowOutbox(false);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [confirmReset, showOutbox]);
+  const outboxDialogRef = useDialogA11y(showOutbox, () => setShowOutbox(false));
+  const resetDialogRef = useDialogA11y(confirmReset, () => setConfirmReset(false));
 
   const handleBackupJson = () => {
     const stamp = new Date().toISOString().slice(0, 10);
@@ -218,6 +210,8 @@ export const AdminOpsHealthBar: React.FC = () => {
         createPortal(
           <div
             className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+            ref={outboxDialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="outbox-drawer-title"
@@ -312,6 +306,8 @@ export const AdminOpsHealthBar: React.FC = () => {
         createPortal(
           <div
             className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+            ref={resetDialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="reset-demo-title"

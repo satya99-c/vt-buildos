@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -22,14 +23,7 @@ export const QuickCreateModal: React.FC<QuickCreateModalProps> = ({
   onClose,
   onSelectAction,
 }) => {
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  const dialogRef = useDialogA11y(isOpen, onClose);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
@@ -45,6 +39,8 @@ export const QuickCreateModal: React.FC<QuickCreateModalProps> = ({
 
   return createPortal(
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-create-title"

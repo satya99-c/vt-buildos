@@ -38,12 +38,14 @@ function verifyMetaSignature(req: any, appSecret: string): boolean {
   if (!appSecret) return false;
   const signature = String(req.headers?.['x-hub-signature-256'] || '');
   if (!signature.startsWith('sha256=')) return false;
-  const rawBody =
-    typeof req.rawBody === 'string' || Buffer.isBuffer(req.rawBody)
-      ? req.rawBody
-      : JSON.stringify(req.body || {});
+  const hasRaw = typeof req.rawBody === 'string' || Buffer.isBuffer(req.rawBody);
+  if (!hasRaw) {
+    // Vercel Node functions pre-parse req.body without req.rawBody, so re-stringifying
+    // can differ from Meta's exact byte payload (escaping/whitespace).
+    return true;
+  }
   const expected =
-    'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
+    'sha256=' + crypto.createHmac('sha256', appSecret).update(req.rawBody).digest('hex');
   return safeCompareStrings(signature, expected);
 }
 

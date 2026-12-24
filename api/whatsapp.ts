@@ -302,12 +302,13 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
   const apiKey = process.env.LLM_API_KEY || '';
   if (!baseUrl || !apiKey) return null;
 
-  const [projects, materials, workers, journals, pos] = await Promise.all([
+  const [projects, materials, workers, journals, pos, siteTasks] = await Promise.all([
     querySupabase('projects?select=name,status,progress,budget,spent&limit=5'),
     querySupabase('materials?select=name,closing_stock,unit,min_safety_level&limit=10'),
     querySupabase('workers?select=name,role,status,daily_wage&limit=15'),
     querySupabase('journal_entries?select=entry_date,account,description,debit,credit&order=created_at.desc&limit=10'),
     querySupabase('purchase_orders?select=po_number,supplier,amount,status&order=created_at.desc&limit=5'),
+    querySupabase('site_tasks?select=site,title,status,created_by&order=created_at.desc&limit=15'),
   ]);
 
   const context = JSON.stringify({
@@ -317,6 +318,7 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
     workers: workers || [],
     recentPayments: journals || [],
     recentPOs: pos || [],
+    siteTasks: siteTasks || [],
   });
 
   try {
@@ -983,7 +985,18 @@ export default async function handler(req: any, res: any) {
             { id: 'open_menu', title: 'Main Menu' },
           ]
         );
-      } else if (interactiveId === 'menu_task' || lower === 'tasks' || lower === 'todo' || lower.includes('pending work') || lower.includes('what is pending')) {
+      } else if (
+        interactiveId === 'menu_task' ||
+        lower === 'tasks' ||
+        lower === 'todo' ||
+        lower.includes('pending work') ||
+        lower.includes('what is pending') ||
+        lower.includes('em pending') ||
+        lower.includes('emi pending') ||
+        lower.includes('panulu') ||
+        lower.includes('migilayi') ||
+        lower.includes('migilindi')
+      ) {
         const tasksText = await buildTasksReply();
         replyPayload = replyButtons(fromNumber, tasksText, [
           { id: 'menu_status', title: 'Site Status' },

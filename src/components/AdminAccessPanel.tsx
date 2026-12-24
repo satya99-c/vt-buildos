@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2, ChevronDown, Check } from 'lucide-react';
 import { UserRole } from '../types';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
+import { dbFetchProjects } from '../lib/supabase';
 import { AtelierSelect } from './AtelierSelect';
 import {
   useAuthStatus,
@@ -37,12 +38,26 @@ export const AdminAccessPanel: React.FC = () => {
   const [requests, setRequests] = useState<UserAccountRecord[]>([]);
   const [loadingRequests, setLoadingRequests] = useState(false);
   const [requestMsg, setRequestMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
-  const [assignSites, setAssignSites] = useState<Record<string, string>>({});
+  const [assignProjects, setAssignProjects] = useState<Record<string, string[]>>({});
+  const [openProjectPickerId, setOpenProjectPickerId] = useState<string | null>(null);
+  const [availableProjects, setAvailableProjects] = useState<string[]>([]);
 
   const loadRequests = async () => {
     setLoadingRequests(true);
-    const list = await fetchUserAccounts();
+    const [list, projRows] = await Promise.all([
+      fetchUserAccounts(),
+      dbFetchProjects().catch(() => null),
+    ]);
     setRequests(list);
+    const names = Array.from(
+      new Set(
+        [
+          ...(projRows || []).map((p) => p.name.trim()).filter(Boolean),
+          ops.siteName,
+        ].filter(Boolean)
+      )
+    );
+    setAvailableProjects(names);
     setLoadingRequests(false);
   };
 
@@ -50,10 +65,21 @@ export const AdminAccessPanel: React.FC = () => {
     void loadRequests();
   }, []);
 
+  const toggleProjectForRequest = (reqId: string, projectName: string) => {
+    setAssignProjects((prev) => {
+      const current = prev[reqId] || [];
+      const next = current.includes(projectName)
+        ? current.filter((p) => p !== projectName)
+        : [...current, projectName];
+      return { ...prev, [reqId]: next };
+    });
+  };
+
   const handleApproveRequest = async (req: UserAccountRecord) => {
     setRequestMsg(null);
     const roleTyped = (ALL_ROLES.includes(req.role as UserRole) ? req.role : 'Supervisor') as UserRole;
-    const assignedSite = (assignSites[req.id] ?? req.site ?? '').trim() || 'Unassigned';
+    const picked = assignProjects[req.id] || [];
+    const assignedSite = picked.length > 0 ? picked.join(', ') : (req.site || '').trim() || 'Unassigned';
     const res = await updateUserAccountStatus(req.id, 'approved', roleTyped, assignedSite);
     if (!res.ok) {
       setRequestMsg({ tone: 'err', text: res.error || 'Could not approve user.' });
@@ -67,6 +93,7 @@ export const AdminAccessPanel: React.FC = () => {
       easyMode: roleTyped !== 'Owner',
       contact: req.phone || req.email,
     });
+    setOpenProjectPickerId(null);
     setRequestMsg({ tone: 'ok', text: `${req.name} approved (${assignedSite}) and added to the team.` });
     await loadRequests();
   };
@@ -348,15 +375,65 @@ export const AdminAccessPanel: React.FC = () => {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <input
-                    type="text"
-                    value={assignSites[req.id] ?? req.site ?? ''}
-                    onChange={(e) => setAssignSites((prev) => ({ ...prev, [req.id]: e.target.value }))}
-                    placeholder="Assign site / project"
-                    aria-label={`Assign site for ${req.name}`}
-                    className="min-h-[36px] w-44 rounded-xl px-2.5 text-xs border focus:outline-none"
-                    style={{ backgroundColor: 'var(--vt-surface)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
-                  />
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenProjectPickerId((prev) => (prev === req.id ? null : req.id))
+                      }
+                      className="min-h-[36px] min-w-[180px] max-w-[240px] rounded-xl px-3 text-xs border flex items-center justify-between gap-2 cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--vt-surface)',
+                        borderColor:
+                          openProjectPickerId === req.id
+                            ? 'var(--vt-brass)'
+                            : 'var(--vt-border-strong)',
+                        color: 'var(--vt-ink)',
+                      }}
+                    >
+                      <span className="truncate">
+                        {(assignProjects[req.id] || []).length > 0
+                          ? (assignProjects[req.id] || []).join(', ')
+                          : 'Select projects'}
+                      </span>
+                      <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                    </button>
+
+                    {openProjectPickerId === req.id && (
+                      <div
+                        className="absolute left-0 right-0 top-full mt-1 z-[110] rounded-xl border p-1 max-h-52 overflow-y-auto"
+                        style={{
+                          backgroundColor: 'var(--vt-surface)',
+                          borderColor: 'var(--vt-border-strong)',
+                          boxShadow: '0 8px 24px -8px rgba(0, 0, 0, 0.35)',
+                          backdropFilter: 'blur(12px)',
+                        }}
+                      >
+                        {availableProjects.map((proj) => {
+                          const checked = (assignProjects[req.id] || []).includes(proj);
+                          return (
+                            <button
+                              key={proj}
+                              type="button"
+                              onClick={() => toggleProjectForRequest(req.id, proj)}
+                              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs cursor-pointer transition-colors"
+                              style={
+                                checked
+                                  ? {
+                                      backgroundColor: 'var(--vt-accent)',
+                                      color: 'var(--vt-accent-ink)',
+                                    }
+                                  : { color: 'var(--vt-ink)' }
+                              }
+                            >
+                              <span className="truncate">{proj}</span>
+                              {checked && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => void handleApproveRequest(req)}

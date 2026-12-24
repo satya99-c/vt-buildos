@@ -126,6 +126,45 @@ async function buildPaymentReply(): Promise<string> {
   return parts.join('\n');
 }
 
+async function patchSupabase(path: string, payload: Record<string, unknown>): Promise<boolean> {
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+  const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+  if (!supabaseUrl || !supabaseKey) return false;
+  try {
+    const resp = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+      method: 'PATCH',
+      headers: {
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify(payload),
+    });
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function buildPendingReply(): Promise<string> {
+  const [pending, projects] = await Promise.all([
+    querySupabase('user_accounts?select=name,email,role,phone&status=eq.pending&order=created_at.desc&limit=10'),
+    querySupabase('projects?select=name&order=created_at.desc&limit=10'),
+  ]);
+  if (!pending || pending.length === 0) {
+    return 'No pending access requests right now.';
+  }
+  const lines = pending.map((u, i) => `${i + 1}. ${u.name} (${u.role}) · ${u.email}`);
+  const projNames = (projects || []).map((p) => p.name).filter(Boolean);
+  const parts = ['VT BuildOS · Pending Requests', ...lines];
+  if (projNames.length > 0) {
+    parts.push(`\nProjects: ${projNames.join(', ')}`);
+  }
+  parts.push('\nReply:\n• approve <email> <project1, project2>\n• reject <email>');
+  return parts.join('\n');
+}
+
 async function buildStatusReply(): Promise<string> {
   const [projects, workers] = await Promise.all([
     querySupabase('projects?select=name,progress,budget,spent,status&order=created_at.desc&limit=3'),
@@ -386,6 +425,8 @@ export default async function handler(req: any, res: any) {
         return res.status(200).json({ status: 'ignored_unregistered_number' });
       }
 
+      const registeredUser = registeredUsers[0];
+      const isAdminSender = String(registeredUser.role || '').toLowerCase() === 'owner';
       const msgType = String(firstMsg.type || '');
       const interactiveId = String(
         firstMsg.interactive?.button_reply?.id || firstMsg.interactive?.list_reply?.id || ''
@@ -435,6 +476,57 @@ export default async function handler(req: any, res: any) {
             { id: 'open_menu', title: 'All Options' },
           ]
         );
+      }
+      // Admin-only WhatsApp approval & multi-project assignment
+      else if (isAdminSender && (lower === 'pending' || lower === 'requests' || lower.includes('pending request'))) {
+        const pendingText = await buildPendingReply();
+        replyPayload = {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: fromNumber,
+          type: 'text',
+          text: { preview_url: false, body: pendingText },
+        };
+      } else if (isAdminSender && lower.startsWith('approve ')) {
+        const rest = textBody.trim().slice(8).trim();
+        const firstSpace = rest.indexOf(' ');
+        const targetEmail = (firstSpace === -1 ? rest : rest.slice(0, firstSpace)).trim().toLowerCase();
+        const assignedSite = (firstSpace === -1 ? 'Unassigned' : rest.slice(firstSpace + 1).trim()) || 'Unassigned';
+        const ok = await patchSupabase(`user_accounts?email=eq.${encodeURIComponent(targetEmail)}`, {
+          status: 'approved',
+          site: assignedSite,
+          approved_at: new Date().toISOString(),
+          approved_by: `${registeredUser.name || 'Admin'} (WhatsApp)`,
+        });
+        replyPayload = {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: fromNumber,
+          type: 'text',
+          text: {
+            preview_url: false,
+            body: ok
+              ? `Approved ${targetEmail} and assigned: ${assignedSite}`
+              : `Could not approve ${targetEmail}. Check the email and try again.`,
+          },
+        };
+      } else if (isAdminSender && lower.startsWith('reject ')) {
+        const targetEmail = textBody.trim().slice(7).trim().toLowerCase();
+        const ok = await patchSupabase(`user_accounts?email=eq.${encodeURIComponent(targetEmail)}`, {
+          status: 'rejected',
+          approved_at: new Date().toISOString(),
+          approved_by: `${registeredUser.name || 'Admin'} (WhatsApp)`,
+        });
+        replyPayload = {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: fromNumber,
+          type: 'text',
+          text: {
+            preview_url: false,
+            body: ok ? `Rejected ${targetEmail}.` : `Could not reject ${targetEmail}.`,
+          },
+        };
       }
       // Direct button / list reply routing
       else if (interactiveId === 'menu_attendance' || lower.includes('attendance') || lower.includes('crew')) {

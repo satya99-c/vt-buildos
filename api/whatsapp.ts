@@ -251,6 +251,58 @@ async function buildLeadsReply(): Promise<string> {
   return `VT BuildOS · CRM Leads (${rows.length})\n${lines.join('\n')}`;
 }
 
+async function askBuildOSAgent(userText: string, user: any): Promise<string | null> {
+  const baseUrl = (process.env.LLM_BASE_URL || '').replace(/\/$/, '');
+  const apiKey = process.env.LLM_API_KEY || '';
+  if (!baseUrl || !apiKey) return null;
+
+  const [projects, materials, workers, journals, pos] = await Promise.all([
+    querySupabase('projects?select=name,status,progress,budget,spent&limit=5'),
+    querySupabase('materials?select=name,closing_stock,unit,min_safety_level&limit=10'),
+    querySupabase('workers?select=name,role,status,daily_wage&limit=15'),
+    querySupabase('journal_entries?select=entry_date,account,description,debit,credit&order=created_at.desc&limit=10'),
+    querySupabase('purchase_orders?select=po_number,supplier,amount,status&order=created_at.desc&limit=5'),
+  ]);
+
+  const context = JSON.stringify({
+    sender: { name: user?.name, role: user?.role, assignedSite: user?.site },
+    projects: projects || [],
+    materials: materials || [],
+    workers: workers || [],
+    recentPayments: journals || [],
+    recentPOs: pos || [],
+  });
+
+  try {
+    const resp = await fetch(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: process.env.LLM_MODEL || 'claude-haiku-5.5',
+        max_tokens: 350,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are VT BuildOS AI on WhatsApp for VT Developers. Answer concisely using ONLY the live Supabase data below. Reply in the same language as the user (English, Telugu, Tenglish, or Hindi). Do not invent numbers. Live data: ' +
+              context,
+          },
+          { role: 'user', content: userText },
+        ],
+      }),
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const answer = data?.choices?.[0]?.message?.content;
+    return typeof answer === 'string' && answer.trim() ? answer.trim().slice(0, 1200) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function buildStatusReply(): Promise<string> {
   const [projects, workers] = await Promise.all([
     querySupabase('projects?select=name,progress,budget,spent,status&order=created_at.desc&limit=3'),
@@ -1020,8 +1072,25 @@ export default async function handler(req: any, res: any) {
             body: 'Zero-login Field Studio (Telugu default):\nhttps://vt-buildos.vercel.app/?mode=user&role=Supervisor&lang=te',
           },
         };
-      } else {
+      } else if (
+        interactiveId === 'open_menu' ||
+        lower === 'hi' ||
+        lower === 'hello' ||
+        lower === 'menu' ||
+        lower === 'help'
+      ) {
         replyPayload = replyListMenu(fromNumber);
+      } else {
+        const aiAnswer = textBody ? await askBuildOSAgent(textBody, registeredUser) : null;
+        if (aiAnswer) {
+          replyPayload = replyButtons(fromNumber, aiAnswer, [
+            { id: 'menu_stock', title: 'Stock Check' },
+            { id: 'menu_payment', title: 'Payments' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]);
+        } else {
+          replyPayload = replyListMenu(fromNumber);
+        }
       }
 
       const replyRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {

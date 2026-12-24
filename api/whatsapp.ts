@@ -664,6 +664,7 @@ export default async function handler(req: any, res: any) {
 
       const fromNumber = String(firstMsg.from || '').replace(/[^0-9]/g, '');
       const last10 = fromNumber.slice(-10);
+      console.log('[WA inbound]', { type: firstMsg.type, from: last10, hasAudioId: Boolean(firstMsg.audio?.id) });
 
       // Only reply to phone numbers registered & approved in the Admin list (public.user_accounts)
       const registeredUsers = await querySupabase(

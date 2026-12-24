@@ -265,6 +265,7 @@ async function transcribeWhatsAppAudio(mediaId: string, accessToken: string): Pr
 
     const audioRes = await fetch(downloadUrl, {
       headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(6000),
     });
     if (!audioRes.ok) return null;
     const audioBuffer = await audioRes.arrayBuffer();
@@ -279,6 +280,7 @@ async function transcribeWhatsAppAudio(mediaId: string, accessToken: string): Pr
       method: 'POST',
       headers: { Authorization: `Bearer ${groqKey}` },
       body: form,
+      signal: AbortSignal.timeout(6000),
     });
     if (!sttRes.ok) return null;
     const sttData = await sttRes.json();
@@ -335,7 +337,7 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
     if (!resp.ok) return null;
     const data = await resp.json();
     const answer = data?.choices?.[0]?.message?.content;
-    return typeof answer === 'string' && answer.trim() ? answer.trim().slice(0, 1200) : null;
+    return typeof answer === 'string' && answer.trim() ? answer.trim().slice(0, 950) : null;
   } catch {
     return null;
   }

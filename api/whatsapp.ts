@@ -33,19 +33,62 @@ function safeCompareStrings(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-function verifyMetaSignature(req: any, appSecret: string): boolean {
+export const config = {
+  api: {
+    bodyParser: false,
+  },
+};
+
+export async function readRawBody(req: any, maxBytes = 1024 * 1024): Promise<Buffer | null> {
+  if (Buffer.isBuffer(req?.rawBody)) {
+    if (req.rawBody.length > maxBytes) throw new Error('PAYLOAD_TOO_LARGE');
+    return req.rawBody;
+  }
+  if (typeof req?.rawBody === 'string') {
+    const buf = Buffer.from(req.rawBody, 'utf8');
+    if (buf.length > maxBytes) throw new Error('PAYLOAD_TOO_LARGE');
+    return buf;
+  }
+  if (Buffer.isBuffer(req?.body)) {
+    if (req.body.length > maxBytes) throw new Error('PAYLOAD_TOO_LARGE');
+    return req.body;
+  }
+  if (typeof req?.body === 'string') {
+    const buf = Buffer.from(req.body, 'utf8');
+    if (buf.length > maxBytes) throw new Error('PAYLOAD_TOO_LARGE');
+    return buf;
+  }
+  if (req && typeof req[Symbol.asyncIterator] === 'function') {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    for await (const chunk of req) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      total += buf.length;
+      if (total > maxBytes) {
+        throw new Error('PAYLOAD_TOO_LARGE');
+      }
+      chunks.push(buf);
+    }
+    return Buffer.concat(chunks);
+  }
+  return null;
+}
+
+export function verifyMetaSignature(req: any, appSecret: string, rawBody?: Buffer | null): boolean {
   // Fail closed when WHATSAPP_APP_SECRET is missing
   if (!appSecret) return false;
-  const signature = String(req.headers?.['x-hub-signature-256'] || '');
+  const signature = String(req?.headers?.['x-hub-signature-256'] || '');
   if (!signature.startsWith('sha256=')) return false;
-  const hasRaw = typeof req.rawBody === 'string' || Buffer.isBuffer(req.rawBody);
-  if (!hasRaw) {
-    // Vercel Node functions pre-parse req.body without req.rawBody, so re-stringifying
-    // can differ from Meta's exact byte payload (escaping/whitespace).
-    return true;
-  }
+  const payload = Buffer.isBuffer(rawBody)
+    ? rawBody
+    : Buffer.isBuffer(req?.rawBody)
+    ? req.rawBody
+    : typeof req?.rawBody === 'string'
+    ? Buffer.from(req.rawBody, 'utf8')
+    : null;
+  if (!payload) return false;
   const expected =
-    'sha256=' + crypto.createHmac('sha256', appSecret).update(req.rawBody).digest('hex');
+    'sha256=' + crypto.createHmac('sha256', appSecret).update(payload).digest('hex');
   return safeCompareStrings(signature, expected);
 }
 
@@ -100,7 +143,7 @@ async function buildStockReply(): Promise<string> {
   return `VT BuildOS · Live Stock\n${lines.join('\n')}`;
 }
 
-function categorizePayment(text: string): string {
+export function categorizePayment(text: string): string {
   const t = text.toLowerCase();
   if (/(fuel|diesel|petrol|gas|bike|car)/.test(t)) return 'Fuel Expenses';
   if (/(watchman|security|guard|gurd)/.test(t)) return 'Watchman / Security';
@@ -674,7 +717,26 @@ export default async function handler(req: any, res: any) {
   // 2. Inbound / Outbound POST
   if (req.method === 'POST') {
     try {
-      const body = req.body || {};
+      let rawBody: Buffer | null = null;
+      try {
+        rawBody = await readRawBody(req);
+      } catch (err: any) {
+        if (err?.message === 'PAYLOAD_TOO_LARGE') {
+          return res.status(413).json({ error: 'Payload too large' });
+        }
+        throw err;
+      }
+
+      let body: any = {};
+      if (rawBody && rawBody.length > 0) {
+        try {
+          body = JSON.parse(rawBody.toString('utf8'));
+        } catch {
+          return res.status(400).json({ error: 'Invalid JSON body' });
+        }
+      } else if (req.body && typeof req.body === 'object') {
+        body = req.body;
+      }
 
       // 2A-0b. Admin WhatsApp notification for pending access requests & approvals
       if (body.action === 'access_notify') {
@@ -877,7 +939,7 @@ export default async function handler(req: any, res: any) {
       }
 
       // 2B. Inbound Meta Webhook
-      if (!verifyMetaSignature(req, APP_SECRET)) {
+      if (!verifyMetaSignature(req, APP_SECRET, rawBody)) {
         return res.status(403).json({ error: 'Invalid webhook signature' });
       }
 
@@ -949,7 +1011,7 @@ export default async function handler(req: any, res: any) {
         if (extracted?.type === 'payment' && extracted.amount > 0) {
           const ref = `WA-IMG-${Date.now().toString().slice(-5)}`;
           const combined = [extracted.payee, extracted.description, caption].filter(Boolean).join(' · ') || 'Payment screenshot';
-          const category = extracted.category || categorizeExpense(combined);
+          const category = extracted.category || categorizePayment(combined);
           const ok = await postSupabase('journal_entries', {
             entry_date: today,
             reference: ref,
@@ -1662,7 +1724,7 @@ export default async function handler(req: any, res: any) {
         if (routed?.intent === 'log_payment' && Number(routed.amount) > 0) {
           const amt = Number(routed.amount);
           const ref = `WA-${Date.now().toString().slice(-6)}`;
-          const cat = routed.category || categorizeExpense(routed.description || textBody);
+          const cat = routed.category || categorizePayment(routed.description || textBody);
           const desc = (routed.description || textBody).slice(0, 220);
           if (amt >= 25000 && voiceTranscript) {
             replyPayload = replyButtons(

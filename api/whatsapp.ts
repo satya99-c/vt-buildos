@@ -104,7 +104,7 @@ function categorizePayment(text: string): string {
   const t = text.toLowerCase();
   if (/(fuel|diesel|petrol|gas)/.test(t)) return 'Fuel Expenses';
   if (/(watchman|security|guard)/.test(t)) return 'Watchman / Security';
-  if (/(mason|helper|worker|labor|labour|salary|wage|plumber|electrician|carpenter|painter|barbender)/.test(t)) return 'Labor & Wages';
+  if (/(mason|mastry|mestri|మేస్త్రి|helper|worker|labor|labour|salary|wage|plumber|electrician|carpenter|painter|barbender)/.test(t)) return 'Labor & Wages';
   if (/(cement|steel|sand|brick|aggregate|material|hardware|pipe|paint|wood|tile)/.test(t)) return 'Materials';
   if (/(transport|freight|lorry|truck|auto|tractor|rent|jcb|crane)/.test(t)) return 'Transport & Machinery';
   return 'Site Expense';
@@ -276,7 +276,11 @@ async function transcribeWhatsAppAudio(mediaId: string, accessToken: string): Pr
 
     const form = new FormData();
     form.append('file', new Blob([audioBuffer], { type: mimeType }), `voice.${ext}`);
-    form.append('model', 'whisper-large-v3-turbo');
+    form.append('model', 'whisper-large-v3');
+    form.append(
+      'prompt',
+      'Construction site update in Telugu, Tenglish, Hindi, or English: mestri, mason, cement, steel, sand, bricks, paid, pay chesam, icham, watchman, fuel, diesel, workers, present, absent, rupees.'
+    );
 
     const sttRes = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
       method: 'POST',
@@ -953,8 +957,8 @@ export default async function handler(req: any, res: any) {
           ]);
         }
       }
-      // Natural-language payment logging (e.g. "paid to mason 70000", "spent 12000 on steel")
-      else if (/\b(paid|spent|given|expense)\b/i.test(textBody) && /\d{2,}/.test(textBody.replace(/,/g, ''))) {
+      // Natural-language payment logging (EN / Tenglish / Telugu: e.g. "paid to mason 70000", "mastry ki 50000 pay chesam")
+      else if (/\b(paid|pay|spent|given|expense|chesam|chesanu|icham|ichanu|kattam)\b/i.test(textBody) && /\d{2,}/.test(textBody.replace(/,/g, ''))) {
         const cleanText = textBody.replace(/,/g, '');
         const amtMatch = cleanText.match(/\d+(?:\.\d+)?/);
         const amount = amtMatch ? Number(amtMatch[0]) : 0;

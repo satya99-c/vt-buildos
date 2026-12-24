@@ -547,16 +547,22 @@ export default async function handler(req: any, res: any) {
       // Admin-only interactive tap-to-approve flow (zero copying/typing)
       else if (isAdminSender && interactiveId.startsWith('wa_pickproj:')) {
         const targetId = interactiveId.slice('wa_pickproj:'.length).trim();
-        const projects = await querySupabase('projects?select=name&order=created_at.desc&limit=9');
-        const rows = (projects || [])
+        const projects = await querySupabase('projects?select=name&order=created_at.desc&limit=8');
+        const projectNames = (projects || [])
           .map((p) => String(p.name || '').trim())
-          .filter(Boolean)
-          .map((name) => ({
-            id: `wa_assign:${targetId}:${name}`.slice(0, 200),
-            title: name.slice(0, 24),
-            description: 'Tap to approve & assign',
-          }));
-        if (rows.length === 0) {
+          .filter(Boolean);
+        const rows = projectNames.map((name) => ({
+          id: `wa_assign:${targetId}:${name}`.slice(0, 200),
+          title: name.slice(0, 24),
+          description: 'Tap to approve & assign',
+        }));
+        if (projectNames.length > 0) {
+          rows.unshift({
+            id: `wa_assign:${targetId}:${projectNames.join(', ')}`.slice(0, 200),
+            title: 'All Projects',
+            description: `Assign all (${projectNames.length})`,
+          });
+        } else {
           rows.push({
             id: `wa_assign:${targetId}:Unassigned`,
             title: 'Approve (Unassigned)',

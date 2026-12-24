@@ -677,3 +677,17 @@ export async function updateUserAccountStatus(
 
   return { ok: true };
 }
+
+export async function deleteUserAccountByContact(contact: string): Promise<{ ok: boolean; error?: string }> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: 'Database is not connected.' };
+  const clean = contact.trim();
+  if (!clean || clean === '+91 —') return { ok: true };
+  const lower = clean.toLowerCase();
+  const { error } = await supabase
+    .from('user_accounts')
+    .delete()
+    .or(`email.eq.${lower},phone.eq.${clean}`);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}

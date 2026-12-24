@@ -11,6 +11,7 @@ import {
   lockOwnerSession,
   fetchUserAccounts,
   updateUserAccountStatus,
+  deleteUserAccountByContact,
   UserAccountRecord,
 } from '../lib/authService';
 
@@ -634,7 +635,10 @@ export const AdminAccessPanel: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => fieldOpsActions.removeTeamMember(m.id)}
+                onClick={() => {
+                  fieldOpsActions.removeTeamMember(m.id);
+                  void deleteUserAccountByContact(m.contact);
+                }}
                 aria-label={`Delete ${m.name}`}
                 title={`Delete ${m.name}`}
                 className="vt-tactile min-h-[36px] w-9 rounded-full flex items-center justify-center cursor-pointer border"

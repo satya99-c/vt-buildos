@@ -45,7 +45,7 @@ Before launch:
 
 ## 4. Live WhatsApp Integration (Meta Cloud API)
 
-The in-app **WhatsApp** buttons open WhatsApp directly via `https://wa.me/15551802984` with the user's role and site prefilled.
+The in-app **WhatsApp** buttons open WhatsApp directly via `https://wa.me/917550372193` with the user's role and site prefilled.
 
 ### Setup Steps
 1. Add all 5 server-side env vars in Vercel:

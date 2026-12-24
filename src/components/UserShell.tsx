@@ -280,7 +280,7 @@ export const UserShell: React.FC<UserShellProps> = ({
   const [showWhatsApp, setShowWhatsApp] = useState(false);
   const openWhatsApp = () => {
     const msg = encodeURIComponent(`Hi VT BuildOS (${role} · ${ops.siteName})`);
-    window.open(`https://wa.me/15551802984?text=${msg}`, '_blank', 'noopener,noreferrer');
+    window.open(`https://wa.me/917550372193?text=${msg}`, '_blank', 'noopener,noreferrer');
   };
   const [fieldSection, setFieldSection] = useState<'overview' | 'crew' | 'materials' | 'deliveries' | 'tasks'>(() =>
     defaultViewForRole(role)

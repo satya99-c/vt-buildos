@@ -130,7 +130,7 @@ flowchart LR
         <li>Meta Cloud API interactive reply buttons &amp; list menu</li>
         <li>Voice notes, proof photos &amp; live location pin routing</li>
         <li><strong>1-Tap Supplier PO Draft</strong> (<code>WA PO</code>) on low-stock inventory rows</li>
-        <li>Direct <strong>WhatsApp</strong> buttons open <code>wa.me/15551802984</code> with role &amp; site prefilled</li>
+        <li>Direct <strong>WhatsApp</strong> buttons open <code>wa.me/917550372193</code> with role &amp; site prefilled</li>
         <li>Live Supabase replies via <code>api/whatsapp.ts</code> for <strong>stock</strong>, <strong>payments</strong> &amp; <strong>site status</strong></li>
         <li>Hardened webhook: fail-closed HMAC-SHA256 + <code>wamid</code> deduplication</li>
       </ul>

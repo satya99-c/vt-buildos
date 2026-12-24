@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Trash2, ChevronDown, Check } from 'lucide-react';
 import { UserRole } from '../types';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
-import { dbFetchProjects } from '../lib/supabase';
+import { dbFetchProjects, getSupabase } from '../lib/supabase';
 import { AtelierSelect } from './AtelierSelect';
 import {
   useAuthStatus,
@@ -63,6 +63,21 @@ export const AdminAccessPanel: React.FC = () => {
 
   useEffect(() => {
     void loadRequests();
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const channel = supabase
+      .channel('vt_user_accounts_changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_accounts' },
+        () => {
+          void loadRequests();
+        }
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
   }, []);
 
   const toggleProjectForRequest = (reqId: string, projectName: string) => {

@@ -251,6 +251,44 @@ async function buildLeadsReply(): Promise<string> {
   return `VT BuildOS · CRM Leads (${rows.length})\n${lines.join('\n')}`;
 }
 
+async function transcribeWhatsAppAudio(mediaId: string, accessToken: string): Promise<string | null> {
+  const groqKey = process.env.GROQ_API_KEY || '';
+  if (!groqKey || !mediaId || !accessToken) return null;
+  try {
+    const metaRes = await fetch(`https://graph.facebook.com/v21.0/${mediaId}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!metaRes.ok) return null;
+    const metaData = await metaRes.json();
+    const downloadUrl = metaData?.url;
+    if (!downloadUrl) return null;
+
+    const audioRes = await fetch(downloadUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!audioRes.ok) return null;
+    const audioBuffer = await audioRes.arrayBuffer();
+    const mimeType = metaData?.mime_type || 'audio/ogg';
+    const ext = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('mpeg') ? 'mp3' : 'ogg';
+
+    const form = new FormData();
+    form.append('file', new Blob([audioBuffer], { type: mimeType }), `voice.${ext}`);
+    form.append('model', 'whisper-large-v3-turbo');
+
+    const sttRes = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${groqKey}` },
+      body: form,
+    });
+    if (!sttRes.ok) return null;
+    const sttData = await sttRes.json();
+    const text = String(sttData?.text || '').trim();
+    return text || null;
+  } catch {
+    return null;
+  }
+}
+
 async function askBuildOSAgent(userText: string, user: any): Promise<string | null> {
   const baseUrl = (process.env.LLM_BASE_URL || '').replace(/\/$/, '');
   const apiKey = process.env.LLM_API_KEY || '';
@@ -639,13 +677,20 @@ export default async function handler(req: any, res: any) {
         firstMsg.interactive?.button_reply?.id || firstMsg.interactive?.list_reply?.id || ''
       );
       const caption = String(firstMsg.image?.caption || '');
-      const textBody = String(firstMsg.text?.body || caption || '');
+      let textBody = String(firstMsg.text?.body || caption || '');
+      let voiceTranscript: string | null = null;
+      if (msgType === 'audio' && firstMsg.audio?.id) {
+        voiceTranscript = await transcribeWhatsAppAudio(String(firstMsg.audio.id), ACCESS_TOKEN);
+        if (voiceTranscript) {
+          textBody = voiceTranscript;
+        }
+      }
       const lower = (textBody || interactiveId).toLowerCase();
 
       let replyPayload: Record<string, unknown>;
 
-      // Voice note handling (ready for Bhashini / Sarvam AI transcription pipeline)
-      if (msgType === 'audio') {
+      // Voice note fallback when transcription is unavailable
+      if (msgType === 'audio' && !voiceTranscript) {
         replyPayload = replyButtons(
           fromNumber,
           'Voice note received. How should we log it?',

@@ -552,12 +552,25 @@ export default async function handler(req: any, res: any) {
           return res.status(400).json({ success: false, error: 'Please provide valid name, phone, and email.' });
         }
 
-        const adminTo = String(process.env.WHATSAPP_ADMIN_PHONE || '').replace(/[^0-9]/g, '');
+        const adminTo = String(process.env.WHATSAPP_ADMIN_PHONE || '918074842779').replace(/[^0-9]/g, '');
+
+        // Persist to Supabase so Admin sees demo requests from any device
+        await postSupabase('leads', {
+          name: cleanName,
+          phone: cleanPhone,
+          email: cleanEmail,
+          location: 'Inbound Web Enquiry',
+          building_type: 'VT BuildOS Demo',
+          budget: 0,
+          stage: '1. New Enquiries',
+          source: 'Book a Demo',
+        });
+
         if (!ACCESS_TOKEN || !PHONE_NUMBER_ID || !adminTo) {
           return res.status(200).json({
             success: true,
             queued: false,
-            message: 'Demo request accepted (server Cloud API not configured; client WhatsApp link handles dispatch).',
+            message: 'Demo request saved to database (server Cloud API not configured).',
           });
         }
 

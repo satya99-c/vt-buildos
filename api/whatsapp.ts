@@ -341,13 +341,17 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
           { role: 'user', content: userText },
         ],
       }),
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(8000),
     });
-    if (!resp.ok) return null;
+    if (!resp.ok) {
+      console.error('[WA LLM] non-ok status:', resp.status);
+      return null;
+    }
     const data = await resp.json();
     const answer = data?.choices?.[0]?.message?.content;
     return typeof answer === 'string' && answer.trim() ? answer.trim().slice(0, 950) : null;
-  } catch {
+  } catch (err) {
+    console.error('[WA LLM] error:', err instanceof Error ? err.message : String(err));
     return null;
   }
 }

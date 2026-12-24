@@ -764,6 +764,92 @@ export default async function handler(req: any, res: any) {
           },
         };
       }
+      // End-to-end Action 1: Share Estimate / BOQ to Customer via WhatsApp
+      // e.g. "send estimate to 9876543210" or "share boq 9876543210"
+      else if (/\b(send|share)\b/i.test(textBody) && /\b(estimate|boq|quote|quotation)\b/i.test(textBody)) {
+        const phoneMatch = textBody.replace(/[^0-9]/g, '').slice(-10);
+        if (phoneMatch.length === 10) {
+          const customerTo = `91${phoneMatch}`;
+          const estimateMsg =
+            `Hello! Here is your construction estimate link from *VT Developers*:\n\n` +
+            `• Project: ${registeredUser.site || 'VT BuildOS'}\n` +
+            `• View / Download BOQ: https://vt-buildos.vercel.app/?mode=admin&tab=boq\n\n` +
+            `Reply here anytime for questions or site updates.`;
+          const sendRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${ACCESS_TOKEN}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              messaging_product: 'whatsapp',
+              recipient_type: 'individual',
+              to: customerTo,
+              type: 'text',
+              text: { preview_url: false, body: estimateMsg },
+            }),
+          });
+          replyPayload = replyButtons(
+            fromNumber,
+            sendRes.ok
+              ? `Estimate sent to +91 ${phoneMatch} on WhatsApp.`
+              : `Could not send estimate to +91 ${phoneMatch} (Meta status ${sendRes.status}).`,
+            [
+              { id: 'menu_status', title: 'Site Status' },
+              { id: 'open_menu', title: 'Main Menu' },
+            ]
+          );
+        } else {
+          replyPayload = {
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to: fromNumber,
+            type: 'text',
+            text: {
+              preview_url: false,
+              body: 'Include a 10-digit customer phone number.\nExample: send estimate to 9876543210',
+            },
+          };
+        }
+      }
+      // End-to-end Action 2: Add / Use Stock directly in Supabase
+      // e.g. "add 50 cement", "received 20 steel", "used 10 cement"
+      else if (/\b(add|received|came|used|out)\b/i.test(textBody) && /\d+/.test(textBody) && /\b(cement|steel|sand|brick|bricks|aggregate)\b/i.test(textBody)) {
+        const qtyMatch = textBody.match(/\d+(?:\.\d+)?/);
+        const qty = qtyMatch ? Number(qtyMatch[0]) : 0;
+        const matMatch = textBody.toLowerCase().match(/(cement|steel|sand|brick|aggregate)/);
+        const matKw = matMatch ? matMatch[1] : '';
+        const isOut = /\b(used|out)\b/i.test(textBody);
+        const rows = matKw
+          ? await querySupabase(`materials?select=id,name,purchased,issued,closing_stock,unit&name=ilike.*${encodeURIComponent(matKw)}*&limit=1`)
+          : null;
+        if (rows && rows.length > 0 && qty > 0) {
+          const item = rows[0];
+          const patch = isOut
+            ? { issued: Number(item.issued || 0) + qty }
+            : { purchased: Number(item.purchased || 0) + qty };
+          const ok = await patchSupabase(`materials?id=eq.${encodeURIComponent(item.id)}`, patch);
+          const nextClosing = isOut
+            ? Number(item.closing_stock || 0) - qty
+            : Number(item.closing_stock || 0) + qty;
+          replyPayload = replyButtons(
+            fromNumber,
+            ok
+              ? `Stock Updated: ${item.name}\n• ${isOut ? 'Used' : 'Added'}: ${qty} ${item.unit || ''}\n• New Balance: ${nextClosing} ${item.unit || ''}`
+              : `Could not update ${item.name} stock. Please try again.`,
+            [
+              { id: 'menu_stock', title: 'All Stock' },
+              { id: 'menu_status', title: 'Site Status' },
+              { id: 'open_menu', title: 'Main Menu' },
+            ]
+          );
+        } else {
+          replyPayload = replyButtons(fromNumber, `No matching material found for "${matKw}".`, [
+            { id: 'menu_stock', title: 'All Stock' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]);
+        }
+      }
       // Natural-language payment logging (e.g. "paid to mason 70000", "spent 12000 on steel")
       else if (/\b(paid|spent|given|expense)\b/i.test(textBody) && /\d{2,}/.test(textBody.replace(/,/g, ''))) {
         const cleanText = textBody.replace(/,/g, '');

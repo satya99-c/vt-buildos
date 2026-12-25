@@ -1064,7 +1064,7 @@ export default async function handler(req: any, res: any) {
           postSupabase('site_tasks', {
             site: 'DEMO_SESSION',
             title: JSON.stringify(state),
-            status: 'session',
+            status: 'done',
             created_by: stateKey,
           });
         const loadState = async (): Promise<{ step?: string; name?: string; phone?: string }> => {
@@ -1173,7 +1173,7 @@ export default async function handler(req: any, res: any) {
               image: { link: 'https://www.vtbuildos.in/vt-buildos-share.png' },
             },
             body: {
-              text: 'Hello 😊 Welcome to *VT BuildOS*!\nBuild smarter — track sites, payments, stock & crews right on WhatsApp.\n\nWant a *free live demo*?',
+              text: 'Hello 😊 Welcome to *VT BuildOS*!\nBuild smarter — track sites, payments, stock & crews right on WhatsApp.\n\nWant a *free demo*?',
             },
             action: {
               buttons: [

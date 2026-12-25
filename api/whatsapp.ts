@@ -1851,8 +1851,8 @@ export default async function handler(req: any, res: any) {
         const refMatch = textBody.trim().match(/^delete\s+([A-Za-z0-9_-]{3,40})$/i);
         const refToDelete = refMatch ? refMatch[1].trim() : '';
         const senderRole = String(registeredUser.role || '').toLowerCase();
-        if (senderRole !== 'owner' && senderRole !== 'administrator' && senderRole !== 'admin') {
-          replyPayload = replyButtons(fromNumber, 'Only an Owner/Admin can delete ledger entries.', [
+        if (senderRole !== 'administrator' && senderRole !== 'admin') {
+          replyPayload = replyButtons(fromNumber, 'Only an Admin can delete ledger entries.', [
             { id: 'open_menu', title: 'Main Menu' },
           ]);
         } else {

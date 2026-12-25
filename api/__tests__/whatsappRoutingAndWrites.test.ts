@@ -400,7 +400,7 @@ describe('api/whatsapp routing, truncation, and DB write fixes', () => {
       (c) => c.url.includes('graph.facebook.com') && c.body?.includes('"to":"919876543210"')
     );
     expect(estSend).toBeDefined();
-    expect(estSend!.body).toContain('https://vt-buildos.vercel.app/?mode=user&role=Customer');
+    expect(estSend!.body).toContain('https://www.vtbuildos.in/?mode=user&role=Customer');
     expect(estSend!.body).not.toContain('mode=admin');
 
     const stockRes = makeMockRes();

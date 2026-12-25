@@ -6,6 +6,7 @@ import {
   signUpWithEmail,
   sendEmailMagicLink,
 } from '../lib/authService';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface AuthGateModalProps {
   isOpen: boolean;
@@ -97,13 +98,11 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
     [busy, cooldownSec, submitPin]
   );
 
+  const dialogRef = useDialogA11y(isOpen, onClose);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-        return;
-      }
       if (!needsSupabase && needsPin) {
         if (/^\d$/.test(e.key)) {
           appendDigit(e.key);
@@ -116,7 +115,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, needsSupabase, needsPin, appendDigit, onClose]);
+  }, [isOpen, needsSupabase, needsPin, appendDigit]);
 
   const handleSupabaseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,6 +157,8 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-gate-title"

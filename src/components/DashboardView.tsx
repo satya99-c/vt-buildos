@@ -19,14 +19,25 @@ import {
   Plus,
   X,
   FileSpreadsheet,
+  Camera,
+  PhoneCall,
+  Boxes,
+  MapPin,
 } from 'lucide-react';
 import { Project } from '../types';
+import { SpeakButton } from './SpeakButton';
+import { useLanguage } from '../i18n';
+import { useFieldOps } from '../lib/fieldOpsStore';
+import { getPlainProgressLabel } from '../lib/visualUiHelpers';
 
 interface DashboardViewProps {
+  easyMode?: boolean;
   projects: Project[];
   onNavigateToProjects: () => void;
   onNavigateToWorkforce: () => void;
   onNavigateToInventory: () => void;
+  onNavigateToPhotos?: () => void;
+  onNavigateToHelp?: () => void;
   onNavigateToBoq: () => void;
   onNavigateToFinance?: () => void;
   onNavigateToScheduling?: () => void;
@@ -36,10 +47,13 @@ interface DashboardViewProps {
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
+  easyMode = false,
   projects,
   onNavigateToProjects,
   onNavigateToWorkforce,
   onNavigateToInventory,
+  onNavigateToPhotos,
+  onNavigateToHelp,
   onNavigateToBoq,
   onNavigateToFinance,
   onNavigateToScheduling,
@@ -47,6 +61,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onResetData,
   onAddProject,
 }) => {
+  const { lang, t } = useLanguage();
+  const ops = useFieldOps();
+  const presentWorkers = ops.workers.filter((w) => w.status === 'P').length;
+  const halfDayWorkers = ops.workers.filter((w) => w.status === 'H').length;
+  const lowStockItems = ops.materials.filter((m) => m.closingStock <= m.minSafetyLevel);
   // Interactive state
   const [timeframe, setTimeframe] = useState<'today' | '7d' | 'month' | 'fy' | 'all'>('all');
   const [activeChartMetric, setActiveChartMetric] = useState<'progress' | 'spend' | 'manhours'>('progress');
@@ -199,6 +218,245 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {easyMode ? (
+        <div className="space-y-6" data-testid="easy-home-dashboard">
+          {/* Calm Greeting Header */}
+          <div className="rounded-3xl bg-[#0E1424] border border-white/10 p-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#141C2E] border border-emerald-500/30 text-xs font-semibold text-emerald-500">
+                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{ops.siteName}</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                {lang !== 'en' ? `${t.dashboard.welcomePrefix}, ` : 'Welcome, '}
+                <span className="text-cyan-400">VT Developers</span>!
+              </h1>
+              <p className="text-sm text-slate-400">
+                Choose what you want to do today.
+              </p>
+            </div>
+            <SpeakButton
+              text={`Welcome. ${presentWorkers} workers present today. ${
+                lowStockItems.length > 0
+                  ? `${lowStockItems.length} materials are low.`
+                  : 'All materials look good.'
+              }`}
+              label={t.dashboard.readSummaryLabel}
+              size="md"
+            />
+          </div>
+
+          {/* 4 Giant Icon Action Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <button
+              type="button"
+              data-easy-card="workers"
+              onClick={onNavigateToWorkforce}
+              className="text-left min-h-[168px] p-6 rounded-3xl bg-[#0E1424] border border-white/10 hover:border-amber-400/50 transition cursor-pointer flex flex-col justify-between gap-4 group"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-500 flex items-center justify-center shrink-0">
+                  <HardHat className="w-7 h-7" />
+                </div>
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 text-xs font-bold whitespace-nowrap">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>{presentWorkers} Present</span>
+                </span>
+              </div>
+              <div className="flex items-end justify-between gap-2">
+                <div>
+                  <div className="text-xl font-extrabold text-white">Today's Workers</div>
+                  <div className="text-xs text-slate-400 mt-1">
+                    {halfDayWorkers > 0
+                      ? `${halfDayWorkers} half day · ${ops.workers.length} total workers`
+                      : `Tap to mark attendance (${ops.workers.length} workers)`}
+                  </div>
+                </div>
+                <ChevronRight className="w-6 h-6 text-slate-400 group-hover:text-cyan-400 shrink-0 transition" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-easy-card="materials"
+              onClick={onNavigateToInventory}
+              className="text-left min-h-[168px] p-6 rounded-3xl bg-[#0E1424] border border-white/10 hover:border-emerald-400/50 transition cursor-pointer flex flex-col justify-between gap-4 group"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div
+                  className={`w-14 h-14 rounded-2xl border flex items-center justify-center shrink-0 ${
+                    lowStockItems.length > 0
+                      ? 'bg-rose-500/15 border-rose-500/30 text-rose-500'
+                      : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-500'
+                  }`}
+                >
+                  <Boxes className="w-7 h-7" />
+                </div>
+                {lowStockItems.length > 0 ? (
+                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-500 text-xs font-bold whitespace-nowrap">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>Low Stock ({lowStockItems.length})</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 text-xs font-bold whitespace-nowrap">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>All Stock OK</span>
+                  </span>
+                )}
+              </div>
+              <div className="flex items-end justify-between gap-2">
+                <div>
+                  <div className="text-xl font-extrabold text-white">Materials Left</div>
+                  <div className="text-xs text-slate-400 mt-1">
+                    {lowStockItems.length > 0
+                      ? `${lowStockItems[0].name} needs reorder`
+                      : `${ops.materials.length} site materials ready`}
+                  </div>
+                </div>
+                <ChevronRight className="w-6 h-6 text-slate-400 group-hover:text-cyan-400 shrink-0 transition" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-easy-card="photos"
+              onClick={() => (onNavigateToPhotos ? onNavigateToPhotos() : onNavigateToProjects())}
+              className="text-left min-h-[168px] p-6 rounded-3xl bg-[#0E1424] border border-white/10 hover:border-cyan-400/50 transition cursor-pointer flex flex-col justify-between gap-4 group"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="w-14 h-14 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-500 flex items-center justify-center shrink-0">
+                  <Camera className="w-7 h-7" />
+                </div>
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#141C2E] border border-white/10 text-slate-300 text-xs font-bold whitespace-nowrap">
+                  Open Camera
+                </span>
+              </div>
+              <div className="flex items-end justify-between gap-2">
+                <div>
+                  <div className="text-xl font-extrabold text-white">Take Site Photo</div>
+                  <div className="text-xs text-slate-400 mt-1">
+                    Snap &amp; save today's site progress photo
+                  </div>
+                </div>
+                <ChevronRight className="w-6 h-6 text-slate-400 group-hover:text-cyan-400 shrink-0 transition" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-easy-card="help"
+              onClick={() => (onNavigateToHelp ? onNavigateToHelp() : onNavigateToBoq())}
+              className="text-left min-h-[168px] p-6 rounded-3xl bg-[#0E1424] border border-white/10 hover:border-indigo-400/50 transition cursor-pointer flex flex-col justify-between gap-4 group"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-500 flex items-center justify-center shrink-0">
+                  <PhoneCall className="w-7 h-7" />
+                </div>
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#141C2E] border border-white/10 text-slate-300 text-xs font-bold whitespace-nowrap">
+                  Get Help
+                </span>
+              </div>
+              <div className="flex items-end justify-between gap-2">
+                <div>
+                  <div className="text-xl font-extrabold text-white">Call / Get Help</div>
+                  <div className="text-xs text-slate-400 mt-1">
+                    WhatsApp voice help &amp; quick support
+                  </div>
+                </div>
+                <ChevronRight className="w-6 h-6 text-slate-400 group-hover:text-cyan-400 shrink-0 transition" />
+              </div>
+            </button>
+          </div>
+
+          {/* Active Sites Preview Strip */}
+          {projects.length > 0 ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <h2 className="text-lg font-extrabold text-white">Your Sites</h2>
+                <button
+                  type="button"
+                  onClick={onNavigateToProjects}
+                  className="text-xs font-bold text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span>See All Sites</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {projects.slice(0, 3).map((p) => {
+                  const pct = Math.max(0, Math.min(100, Math.round(p.progress)));
+                  const plainLabel = getPlainProgressLabel(pct);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={onNavigateToProjects}
+                      className="text-left rounded-3xl bg-[#0E1424] border border-white/10 hover:border-cyan-400/40 p-4 flex flex-col gap-3 transition cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-11 h-11 rounded-2xl bg-[#141C2E] border border-white/10 flex items-center justify-center shrink-0 text-cyan-400">
+                          <Building className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-extrabold text-white truncate">{p.name}</div>
+                          <div className="text-xs text-slate-400 flex items-center gap-1 truncate">
+                            <MapPin className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{p.location}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span className="text-slate-300">{plainLabel}</span>
+                          <span className="text-emerald-500 font-mono-numbers">{pct}%</span>
+                        </div>
+                        <div className="w-full h-2.5 rounded-full bg-[#141C2E] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-emerald-600 transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-3xl bg-[#0E1424] border border-white/10 p-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-[#141C2E] border border-white/10 flex items-center justify-center text-cyan-400 shrink-0">
+                  <Building className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-white">No Sites Added Yet</div>
+                  <div className="text-xs text-slate-400">Add your construction site to see progress here.</div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {onLoadDemoData && (
+                  <button
+                    type="button"
+                    onClick={onLoadDemoData}
+                    className="min-h-[44px] px-4 rounded-2xl bg-[#141C2E] border border-white/10 hover:border-cyan-400/40 text-xs font-bold text-slate-200 transition cursor-pointer"
+                  >
+                    Show Sample Sites
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowQuickAddModal(true)}
+                  className="min-h-[44px] px-4 rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <span>Add My Site</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+      <>
       {/* Interactive Controls & Live Simulation Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#090D16] border border-cyan-500/20 shadow-md">
         <div className="flex items-center gap-2">
@@ -269,13 +527,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </span>
               <span className="text-xs text-slate-400 font-medium">Executive Multi-Site Cockpit</span>
             </div>
-            <h1 className="text-2xl lg:text-3xl font-extrabold text-white tracking-tight">
-              Welcome, <span className="text-cyan-400">VT Developers</span>!
-            </h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="text-2xl lg:text-3xl font-extrabold text-white tracking-tight">
+                {lang !== 'en' ? `${t.dashboard.welcomePrefix}, ` : 'Welcome, '}
+                <span className="text-cyan-400">VT Developers</span>!
+              </h1>
+              <SpeakButton
+                text={t.dashboard.summarySpeech(
+                  'VT Developers',
+                  projects.length > 0 ? projects.length * 4 : 0,
+                  projects.length > 0 ? 106 : 0
+                )}
+                label={t.dashboard.readSummaryLabel}
+                size="md"
+              />
+            </div>
             <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-xl leading-relaxed">
-              {projects.length > 0
-                ? 'Portfolio monitoring active across all site wings. Dynamic earned value tracking (CPI/SPI), material consumption, and labour wages updating in real-time.'
-                : 'Clean operational state active. Click "⚡ Load Interactive Demo Data" above to simulate a live multi-story portfolio, or click "+ Quick Project" to add your actual site.'}
+              {lang !== 'en'
+                ? projects.length > 0
+                  ? t.dashboard.subtitleActive
+                  : t.dashboard.subtitleEmpty
+                : projects.length > 0
+                  ? 'Portfolio monitoring active across all site wings. Dynamic earned value tracking (CPI/SPI), material consumption, and labour wages updating in real-time.'
+                  : 'Clean operational state active. Click "⚡ Load Interactive Demo Data" above to simulate a live multi-story portfolio, or click "+ Quick Project" to add your actual site.'}
             </p>
           </div>
 
@@ -284,12 +558,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={onNavigateToProjects}
               className="bg-[#12192B] hover:bg-[#162035] p-3.5 rounded-2xl border border-slate-800 transition cursor-pointer group"
             >
-              <div className="text-[11px] text-slate-400 font-medium group-hover:text-cyan-300">Ongoing Activities</div>
-              <div className="text-lg font-bold text-white font-mono-numbers">
-                {projects.length > 0 ? `${projects.length * 4} Tasks` : '0 Tasks'}
+              <div className="text-[11px] text-slate-400 font-medium group-hover:text-cyan-300">
+                {lang !== 'en' ? t.dashboard.ongoingWork : 'Ongoing Activities'}
+              </div>
+              <div className="text-lg font-bold text-white font-mono-numbers mt-0.5">
+                {projects.length > 0
+                  ? `${projects.length * 4} ${lang !== 'en' ? t.dashboard.tasksUnit : 'Tasks'}`
+                  : `0 ${lang !== 'en' ? t.dashboard.tasksUnit : 'Tasks'}`}
               </div>
               <div className="text-[10px] text-slate-500">
-                {projects.length > 0 ? 'WBS Level 1-4 active' : 'Awaiting site logs'}
+                {lang !== 'en'
+                  ? t.dashboard.awaitingLogs
+                  : projects.length > 0
+                    ? 'WBS Level 1-4 active'
+                    : 'Awaiting site logs'}
               </div>
             </div>
 
@@ -297,12 +579,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={onNavigateToWorkforce}
               className="bg-[#12192B] hover:bg-[#162035] p-3.5 rounded-2xl border border-slate-800 transition cursor-pointer group"
             >
-              <div className="text-[11px] text-slate-400 font-medium group-hover:text-cyan-300">Labour Attendance</div>
-              <div className="text-lg font-bold text-white font-mono-numbers">
-                {projects.length > 0 ? '106 Active' : '0 Active'}
+              <div className="text-[11px] text-slate-400 font-medium group-hover:text-cyan-300">
+                {lang !== 'en' ? t.dashboard.workersToday : 'Labour Attendance'}
+              </div>
+              <div className="text-lg font-bold text-white font-mono-numbers mt-0.5">
+                {projects.length > 0
+                  ? `106 ${lang !== 'en' ? t.dashboard.activeUnit : 'Active'}`
+                  : `0 ${lang !== 'en' ? t.dashboard.activeUnit : 'Active'}`}
               </div>
               <div className="text-[10px] text-emerald-400">
-                {projects.length > 0 ? '94.2% Attendance' : 'Muster roll ready'}
+                {lang !== 'en'
+                  ? t.dashboard.musterReady
+                  : projects.length > 0
+                    ? '94.2% Attendance'
+                    : 'Muster roll ready'}
               </div>
             </div>
 
@@ -310,19 +600,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={onNavigateToInventory}
               className="bg-[#12192B] hover:bg-[#162035] p-3.5 rounded-2xl border border-slate-800 transition cursor-pointer group"
             >
-              <div className="text-[11px] text-slate-400 font-medium group-hover:text-cyan-300">Stock Requisitions</div>
-              <div className="text-lg font-bold text-white font-mono-numbers">
-                {projects.length > 0 ? '3 In Transit' : '0 Items'}
+              <div className="text-[11px] text-slate-400 font-medium group-hover:text-cyan-300">
+                {lang !== 'en' ? t.dashboard.materialsNeeded : 'Stock Requisitions'}
+              </div>
+              <div className="text-lg font-bold text-white font-mono-numbers mt-0.5">
+                {projects.length > 0
+                  ? lang !== 'en'
+                    ? `3 ${t.dashboard.itemsUnit}`
+                    : '3 In Transit'
+                  : `0 ${lang !== 'en' ? t.dashboard.itemsUnit : 'Items'}`}
               </div>
               <div className="text-[10px] text-amber-400">
-                {projects.length > 0 ? 'Cement & Rebar orders' : 'Clean PO queue'}
+                {lang !== 'en'
+                  ? t.dashboard.cleanPo
+                  : projects.length > 0
+                    ? 'Cement & Rebar orders'
+                    : 'Clean PO queue'}
               </div>
             </div>
 
             <div className="bg-[#12192B] p-3.5 rounded-2xl border border-slate-800">
-              <div className="text-[11px] text-slate-400 font-medium">Safety Compliance</div>
-              <div className="text-lg font-bold text-cyan-400 font-mono-numbers">100%</div>
-              <div className="text-[10px] text-emerald-400 font-medium">HSE Sign-offs Clean</div>
+              <div className="text-[11px] text-slate-400 font-medium">
+                {lang !== 'en' ? t.dashboard.safetyStatus : 'Safety Compliance'}
+              </div>
+              <div className="text-lg font-bold text-cyan-400 font-mono-numbers mt-0.5">100%</div>
+              <div className="text-[10px] text-emerald-400 font-medium">
+                {lang !== 'en' ? t.dashboard.safetyClean : 'HSE Sign-offs Clean'}
+              </div>
             </div>
           </div>
         </div>
@@ -753,6 +1057,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
       </div>
+      </>
+      )}
 
       {/* Quick Add Project In-Page Modal */}
       {showQuickAddModal && (

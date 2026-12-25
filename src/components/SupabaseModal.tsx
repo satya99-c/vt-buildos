@@ -18,6 +18,7 @@ import {
   clearSupabaseCredentials,
   testSupabaseConnection,
 } from '../lib/supabase';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface SupabaseModalProps {
   isOpen: boolean;
@@ -45,14 +46,7 @@ export const SupabaseModal: React.FC<SupabaseModalProps> = ({
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  const dialogRef = useDialogA11y(isOpen, onClose);
 
   const handleTestAndSave = async () => {
     if (!url.trim() || !key.trim()) {
@@ -179,6 +173,8 @@ CREATE POLICY "Authenticated access materials" ON public.materials FOR ALL TO au
 
   return createPortal(
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="Connect Supabase Database"

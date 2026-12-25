@@ -6,22 +6,62 @@ import {
   X,
   Calendar,
   UserPlus,
+  LayoutGrid,
+  Table2,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  IndianRupee,
+  HardHat,
+  Hammer,
+  Wrench,
+  Zap,
+  Paintbrush,
+  User,
 } from 'lucide-react';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
+import { getWorkerInitials } from '../lib/visualUiHelpers';
+import { SpeakButton } from './SpeakButton';
+import { useLanguage } from '../i18n';
 
 interface WorkforceViewProps {
+  easyMode?: boolean;
   autoOpenAddModal?: boolean;
   onModalConsumed?: () => void;
 }
 
+const ROLE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  mason: HardHat,
+  carpenter: Hammer,
+  'bar bender': Wrench,
+  plumber: Wrench,
+  electrician: Zap,
+  painter: Paintbrush,
+};
+
+function getRoleIcon(role: string): React.ComponentType<{ className?: string }> {
+  const key = role.trim().toLowerCase();
+  for (const [match, Icon] of Object.entries(ROLE_ICONS)) {
+    if (key.includes(match)) return Icon;
+  }
+  return User;
+}
+
 export const WorkforceView: React.FC<WorkforceViewProps> = ({
+  easyMode = false,
   autoOpenAddModal,
   onModalConsumed,
 }) => {
   const ops = useFieldOps();
+  const { t } = useLanguage();
   const workers = ops.workers;
   const [selectedSite] = useState<string>('All');
   const [searchTerm] = useState('');
+  const [viewMode, setViewMode] = useState<'visual' | 'table'>(easyMode ? 'visual' : 'table');
+
+  useEffect(() => {
+    setViewMode(easyMode ? 'visual' : 'table');
+  }, [easyMode]);
 
   // Date Range Selector
   const [dateRangePreset, setDateRangePreset] = useState<'today' | 'week' | 'month' | 'custom'>('month');
@@ -121,7 +161,7 @@ export const WorkforceView: React.FC<WorkforceViewProps> = ({
               <Users2 className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-xl font-extrabold text-white">Workforce & Site Labour Attendance</h1>
+              <h1 className="text-xl font-extrabold text-white">{t.workforce.heading === 'Workers & Wages' ? 'Workforce & Site Labour Attendance' : t.workforce.heading}</h1>
               <p className="text-xs text-slate-400">
                 Daily site allocation, muster roll, P/A/H attendance status, and automated wage settlement
               </p>
@@ -129,206 +169,387 @@ export const WorkforceView: React.FC<WorkforceViewProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold transition cursor-pointer self-start md:self-auto shadow-sm"
-        >
-          <Plus className="w-4 h-4 stroke-[3]" />
-          <span>Add Worker</span>
-        </button>
-      </div>
-
-      {/* Date Range Selector Toolbar (Issue Fixed) */}
-      <div className="p-4 rounded-3xl bg-[#0E1424] border border-white/5 flex flex-wrap items-center justify-between gap-4 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-slate-400 font-medium flex items-center gap-1.5">
-            <Calendar className="w-4 h-4 text-cyan-400" />
-            <span>Attendance Date Range:</span>
-          </span>
-
-          <div className="flex items-center gap-2 bg-[#090D16] p-1 rounded-2xl border border-white/10">
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          <div
+            role="group"
+            aria-label="Workforce view mode"
+            className="inline-flex items-center p-1 rounded-2xl bg-[#0E1424] border border-white/10"
+          >
             <button
-              onClick={() => handleApplyPreset('today')}
-              className={`px-3 py-1 rounded-xl font-semibold transition cursor-pointer ${
-                dateRangePreset === 'today' ? 'bg-cyan-400 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+              type="button"
+              onClick={() => setViewMode('visual')}
+              aria-pressed={viewMode === 'visual'}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                viewMode === 'visual'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
-              Today
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>Cards</span>
             </button>
             <button
-              onClick={() => handleApplyPreset('week')}
-              className={`px-3 py-1 rounded-xl font-semibold transition cursor-pointer ${
-                dateRangePreset === 'week' ? 'bg-cyan-400 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+              type="button"
+              onClick={() => setViewMode('table')}
+              aria-pressed={viewMode === 'table'}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                viewMode === 'table'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
-              Last 7 Days
-            </button>
-            <button
-              onClick={() => handleApplyPreset('month')}
-              className={`px-3 py-1 rounded-xl font-semibold transition cursor-pointer ${
-                dateRangePreset === 'month' ? 'bg-cyan-400 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Current Month
+              <Table2 className="w-3.5 h-3.5" />
+              <span>Table</span>
             </button>
           </div>
-        </div>
-
-        {/* Custom Start & End Date Inputs */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 bg-[#090D16] border border-white/10 hover:border-cyan-400/40 rounded-2xl px-3 py-1.5 transition">
-            <span className="text-slate-500 text-[10px] uppercase font-mono">From:</span>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
-                setDateRangePreset('custom');
-              }}
-              className="bg-transparent text-white font-mono focus:outline-none cursor-pointer [color-scheme:dark]"
-            />
-          </div>
-
-          <span className="text-slate-500 font-bold">→</span>
-
-          <div className="flex items-center gap-1.5 bg-[#090D16] border border-white/10 hover:border-cyan-400/40 rounded-2xl px-3 py-1.5 transition">
-            <span className="text-slate-500 text-[10px] uppercase font-mono">To:</span>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => {
-                setEndDate(e.target.value);
-                setDateRangePreset('custom');
-              }}
-              className="bg-transparent text-white font-mono focus:outline-none cursor-pointer [color-scheme:dark]"
-            />
-          </div>
-
-          <span className="text-[11px] font-mono text-cyan-300 bg-[#090D16] px-2.5 py-1.5 rounded-xl border border-cyan-400/30">
-            {diffDays} {diffDays === 1 ? 'Day' : 'Days'}
-          </span>
+          <SpeakButton
+            text={t.workforce.wagesSpeech(presentCount, halfdayCount, totalWagesToPayToday)}
+            label={t.workforce.readWagesLabel}
+            size="md"
+          />
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold transition cursor-pointer shadow-sm"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>Add Worker</span>
+          </button>
         </div>
       </div>
 
-      {/* Summary Stats */}
+      {/* Date Range Selector Toolbar (hidden in Easy Mode visual view to reduce clutter) */}
+      {!(easyMode && viewMode === 'visual') && (
+        <div className="p-4 rounded-3xl bg-[#0E1424] border border-white/5 flex flex-wrap items-center justify-between gap-4 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-slate-400 font-medium flex items-center gap-1.5">
+              <Calendar className="w-4 h-4 text-cyan-400" />
+              <span>Attendance Date Range:</span>
+            </span>
+
+            <div className="flex items-center gap-2 bg-[#090D16] p-1 rounded-2xl border border-white/10">
+              <button
+                onClick={() => handleApplyPreset('today')}
+                className={`px-3 py-1 rounded-xl font-semibold transition cursor-pointer ${
+                  dateRangePreset === 'today' ? 'bg-cyan-400 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Today
+              </button>
+              <button
+                onClick={() => handleApplyPreset('week')}
+                className={`px-3 py-1 rounded-xl font-semibold transition cursor-pointer ${
+                  dateRangePreset === 'week' ? 'bg-cyan-400 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Last 7 Days
+              </button>
+              <button
+                onClick={() => handleApplyPreset('month')}
+                className={`px-3 py-1 rounded-xl font-semibold transition cursor-pointer ${
+                  dateRangePreset === 'month' ? 'bg-cyan-400 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Current Month
+              </button>
+            </div>
+          </div>
+
+          {/* Custom Start & End Date Inputs */}
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 bg-[#090D16] border border-white/10 hover:border-cyan-400/40 rounded-2xl px-3 py-1.5 transition">
+              <span className="text-slate-500 text-[10px] uppercase font-mono">From:</span>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  setDateRangePreset('custom');
+                }}
+                className="bg-transparent text-white font-mono focus:outline-none cursor-pointer [color-scheme:dark]"
+              />
+            </div>
+
+            <span className="text-slate-500 font-bold">→</span>
+
+            <div className="flex items-center gap-1.5 bg-[#090D16] border border-white/10 hover:border-cyan-400/40 rounded-2xl px-3 py-1.5 transition">
+              <span className="text-slate-500 text-[10px] uppercase font-mono">To:</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => {
+                  setEndDate(e.target.value);
+                  setDateRangePreset('custom');
+                }}
+                className="bg-transparent text-white font-mono focus:outline-none cursor-pointer [color-scheme:dark]"
+              />
+            </div>
+
+            <span className="text-[11px] font-mono text-cyan-300 bg-[#090D16] px-2.5 py-1.5 rounded-xl border border-cyan-400/30">
+              {diffDays} {diffDays === 1 ? 'Day' : 'Days'}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Summary Stats with Icons + Large Numerals (never color alone) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-[#0E1424] p-5 rounded-3xl border border-white/5">
-          <div className="text-xs text-slate-400 font-medium">Present Workers (P)</div>
-          <div className="text-2xl font-bold text-emerald-400 mt-1 font-mono-numbers">{presentCount} Crew</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Full day muster credited</div>
+          <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
+            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span>Full Day</span>
+          </div>
+          <div className="text-3xl font-extrabold text-white mt-1.5 font-mono-numbers">{presentCount}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Full day wage credited</div>
         </div>
 
         <div className="bg-[#0E1424] p-5 rounded-3xl border border-white/5">
-          <div className="text-xs text-slate-400 font-medium">Half-Day Workers (H)</div>
-          <div className="text-2xl font-bold text-amber-400 mt-1 font-mono-numbers">{halfdayCount} Crew</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">50% wage pro-rated</div>
+          <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
+            <Clock className="w-4 h-4 text-amber-500 shrink-0" />
+            <span>Half Day</span>
+          </div>
+          <div className="text-3xl font-extrabold text-white mt-1.5 font-mono-numbers">{halfdayCount}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Half day (50%) wage</div>
         </div>
 
         <div className="bg-[#0E1424] p-5 rounded-3xl border border-white/5">
-          <div className="text-xs text-slate-400 font-medium">Absent Workers (A)</div>
-          <div className="text-2xl font-bold text-rose-400 mt-1 font-mono-numbers">{absentCount} Crew</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Zero payout applied</div>
+          <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
+            <XCircle className="w-4 h-4 text-rose-500 shrink-0" />
+            <span>Absent</span>
+          </div>
+          <div className="text-3xl font-extrabold text-white mt-1.5 font-mono-numbers">{absentCount}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">No wage applied</div>
         </div>
 
         <div className="bg-[#0E1424] p-5 rounded-3xl border border-cyan-400/30">
-          <div className="text-xs text-cyan-300 font-bold uppercase tracking-wider">
-            {diffDays === 1 ? 'Total Wage Payout Today' : `Payout in ${diffDays}-Day Range`}
+          <div className="flex items-center gap-1.5 text-xs text-cyan-300 font-bold uppercase tracking-wider">
+            <IndianRupee className="w-4 h-4 shrink-0" />
+            <span>
+              {easyMode && viewMode === 'visual'
+                ? 'Total Pay Today'
+                : diffDays === 1
+                  ? 'Total Wage Payout Today'
+                  : `Payout (${diffDays} Days)`}
+            </span>
           </div>
-          <div className="text-2xl font-extrabold text-white mt-1 font-mono-numbers">
-            ₹{(diffDays === 1 ? totalWagesToPayToday : totalEstimatedRangePayout).toLocaleString('en-IN')}
+          <div className="text-3xl font-extrabold text-white mt-1.5 font-mono-numbers">
+            ₹{(easyMode && viewMode === 'visual'
+              ? totalWagesToPayToday
+              : diffDays === 1
+                ? totalWagesToPayToday
+                : totalEstimatedRangePayout
+            ).toLocaleString('en-IN')}
           </div>
-          <div className="text-[10px] text-emerald-400 font-medium mt-0.5">
-            Auto-linked to Site Labor Ledger
+          <div className="text-[10px] text-emerald-500 font-medium mt-0.5">
+            Updates live on every tap
           </div>
         </div>
       </div>
 
-      {/* Attendance Table */}
-      <div className="bg-[#0E1424] rounded-3xl border border-white/5 overflow-hidden">
-        <div className="p-4 border-b border-white/5 bg-[#090D16] flex items-center justify-between">
-          <div className="text-xs text-slate-300">
-            Showing <strong className="text-white">{filteredWorkers.length}</strong> registered site workers on muster
-          </div>
-          <span className="text-xs text-slate-400 font-mono">
-            {startDate} to {endDate}
-          </span>
-        </div>
-
-        {filteredWorkers.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
+      {/* Visual Worker Cards OR Detailed Muster Table */}
+      {viewMode === 'visual' ? (
+        filteredWorkers.length === 0 ? (
+          <div className="bg-[#0E1424] rounded-3xl border border-white/5 p-12 text-center space-y-3">
             <Users2 className="w-10 h-10 text-slate-600 mx-auto" />
-            <div className="text-sm font-semibold text-slate-300">Muster Roll is Currently Empty</div>
+            <div className="text-sm font-semibold text-slate-300">No Workers Added Yet</div>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Ready to receive your workforce details. Click "+ Add Worker" above to add labour muster records.
+              Tap "+ Add Worker" above to add your team and mark Full Day, Half Day, or Absent with one tap.
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/5 bg-[#070B14] text-slate-400 font-semibold">
-                  <th className="p-4">Worker Name</th>
-                  <th className="p-4">Trade & Role</th>
-                  <th className="p-4">Assigned Site</th>
-                  <th className="p-4 text-right font-mono">Daily Wage (₹)</th>
-                  <th className="p-4 text-center">Muster Status</th>
-                  <th className="p-4 text-right font-mono text-cyan-300">Net Payable</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5 font-medium">
-                {filteredWorkers.map((w) => (
-                  <tr key={w.id} className="hover:bg-white/[0.02] transition">
-                    <td className="p-4 font-bold text-white">
-                      <div>{w.name}</div>
-                      <div className="text-[10px] text-slate-500 font-normal">{w.mobile}</div>
-                    </td>
-                    <td className="p-4 text-slate-300">{w.role}</td>
-                    <td className="p-4 text-slate-300">{w.assignedSite}</td>
-                    <td className="p-4 text-right font-mono text-slate-300">₹{w.dailyWage}</td>
-                    <td className="p-4 text-center">
-                      <div className="inline-flex items-center gap-1.5 p-1 rounded-2xl bg-[#090D16] border border-white/10">
-                        <button
-                          onClick={() => handleToggleStatus(w.id, 'P')}
-                          className={`w-7 h-7 rounded-xl font-bold font-mono transition cursor-pointer ${
-                            w.status === 'P'
-                              ? 'bg-emerald-500 text-slate-950 font-black'
-                              : 'text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          P
-                        </button>
-                        <button
-                          onClick={() => handleToggleStatus(w.id, 'H')}
-                          className={`w-7 h-7 rounded-xl font-bold font-mono transition cursor-pointer ${
-                            w.status === 'H'
-                              ? 'bg-amber-400 text-slate-950 font-black'
-                              : 'text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          H
-                        </button>
-                        <button
-                          onClick={() => handleToggleStatus(w.id, 'A')}
-                          className={`w-7 h-7 rounded-xl font-bold font-mono transition cursor-pointer ${
-                            w.status === 'A'
-                              ? 'bg-rose-500 text-white font-black'
-                              : 'text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          A
-                        </button>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" data-testid="workforce-visual-grid">
+            {filteredWorkers.map((w) => {
+              const RoleIcon = getRoleIcon(w.role);
+              const initials = getWorkerInitials(w.name);
+              const statusLabel =
+                w.status === 'P' ? 'Full Day' : w.status === 'H' ? 'Half Day' : 'Absent';
+              const StatusIcon =
+                w.status === 'P' ? CheckCircle2 : w.status === 'H' ? Clock : XCircle;
+              const statusPillClass =
+                w.status === 'P'
+                  ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                  : w.status === 'H'
+                    ? 'bg-amber-500/15 text-amber-600 border-amber-500/30'
+                    : 'bg-rose-500/15 text-rose-500 border-rose-500/30';
+
+              return (
+                <div
+                  key={w.id}
+                  data-worker-card={w.id}
+                  className="bg-[#0E1424] rounded-3xl border border-white/10 p-5 flex flex-col gap-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative w-12 h-12 rounded-2xl bg-[#141C2E] border border-cyan-400/30 flex items-center justify-center shrink-0">
+                        <span className="text-sm font-extrabold text-white">{initials}</span>
+                        <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-lg bg-[#090D16] border border-white/15 flex items-center justify-center text-cyan-400">
+                          <RoleIcon className="w-3 h-3" />
+                        </span>
                       </div>
-                    </td>
-                    <td className="p-4 text-right font-mono font-bold text-white">
-                      ₹{w.toPayToday.toLocaleString()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      <div className="min-w-0">
+                        <div className="text-base font-extrabold text-white truncate">{w.name}</div>
+                        <div className="text-xs text-slate-400 truncate">
+                          {w.role} · {w.assignedSite}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <div className="text-xl font-extrabold text-white font-mono-numbers">
+                        ₹{w.toPayToday.toLocaleString('en-IN')}
+                      </div>
+                      <div className="text-[11px] text-slate-400 font-mono-numbers">
+                        ₹{w.dailyWage}/day
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-bold ${statusPillClass}`}
+                    >
+                      <StatusIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{statusLabel}</span>
+                    </span>
+                    <SpeakButton
+                      text={`${w.name}, ${w.role}, ${statusLabel}, ${w.toPayToday} rupees`}
+                      label={t.audio.listenTo(w.name)}
+                      size="sm"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={w.status === 'P'}
+                      onClick={() => handleToggleStatus(w.id, 'P')}
+                      className={`min-h-[54px] rounded-2xl border text-xs font-bold flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
+                        w.status === 'P'
+                          ? 'bg-emerald-600 border-emerald-500 text-white shadow-sm'
+                          : 'bg-[#090D16] border-white/10 text-slate-300 hover:border-emerald-500/40'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Full Day</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={w.status === 'H'}
+                      onClick={() => handleToggleStatus(w.id, 'H')}
+                      className={`min-h-[54px] rounded-2xl border text-xs font-bold flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
+                        w.status === 'H'
+                          ? 'bg-amber-500 border-amber-400 text-slate-950 shadow-sm'
+                          : 'bg-[#090D16] border-white/10 text-slate-300 hover:border-amber-400/40'
+                      }`}
+                    >
+                      <Clock className="w-4 h-4 shrink-0" />
+                      <span>Half Day</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={w.status === 'A'}
+                      onClick={() => handleToggleStatus(w.id, 'A')}
+                      className={`min-h-[54px] rounded-2xl border text-xs font-bold flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
+                        w.status === 'A'
+                          ? 'bg-rose-600 border-rose-500 text-white shadow-sm'
+                          : 'bg-[#090D16] border-white/10 text-slate-300 hover:border-rose-500/40'
+                      }`}
+                    >
+                      <XCircle className="w-4 h-4 shrink-0" />
+                      <span>Absent</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        )}
-      </div>
+        )
+      ) : (
+        <div className="bg-[#0E1424] rounded-3xl border border-white/5 overflow-hidden">
+          <div className="p-4 border-b border-white/5 bg-[#090D16] flex items-center justify-between">
+            <div className="text-xs text-slate-300">
+              Showing <strong className="text-white">{filteredWorkers.length}</strong> registered site workers on muster
+            </div>
+            <span className="text-xs text-slate-400 font-mono">
+              {startDate} to {endDate}
+            </span>
+          </div>
+
+          {filteredWorkers.length === 0 ? (
+            <div className="p-12 text-center space-y-3">
+              <Users2 className="w-10 h-10 text-slate-600 mx-auto" />
+              <div className="text-sm font-semibold text-slate-300">Muster Roll is Currently Empty</div>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Ready to receive your workforce details. Click "+ Add Worker" above to add labour muster records.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/5 bg-[#070B14] text-slate-400 font-semibold">
+                    <th className="p-4">Worker Name</th>
+                    <th className="p-4">Trade & Role</th>
+                    <th className="p-4">Assigned Site</th>
+                    <th className="p-4 text-right font-mono">Daily Wage (₹)</th>
+                    <th className="p-4 text-center">Muster Status</th>
+                    <th className="p-4 text-right font-mono text-cyan-300">Net Payable</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5 font-medium">
+                  {filteredWorkers.map((w) => (
+                    <tr key={w.id} className="hover:bg-white/[0.02] transition">
+                      <td className="p-4 font-bold text-white">
+                        <div>{w.name}</div>
+                        <div className="text-[10px] text-slate-500 font-normal">{w.mobile}</div>
+                      </td>
+                      <td className="p-4 text-slate-300">{w.role}</td>
+                      <td className="p-4 text-slate-300">{w.assignedSite}</td>
+                      <td className="p-4 text-right font-mono text-slate-300">₹{w.dailyWage}</td>
+                      <td className="p-4 text-center">
+                        <div className="inline-flex items-center gap-1.5 p-1 rounded-2xl bg-[#090D16] border border-white/10">
+                          <button
+                            onClick={() => handleToggleStatus(w.id, 'P')}
+                            className={`w-7 h-7 rounded-xl font-bold font-mono transition cursor-pointer ${
+                              w.status === 'P'
+                                ? 'bg-emerald-500 text-slate-950 font-black'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            P
+                          </button>
+                          <button
+                            onClick={() => handleToggleStatus(w.id, 'H')}
+                            className={`w-7 h-7 rounded-xl font-bold font-mono transition cursor-pointer ${
+                              w.status === 'H'
+                                ? 'bg-amber-400 text-slate-950 font-black'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            H
+                          </button>
+                          <button
+                            onClick={() => handleToggleStatus(w.id, 'A')}
+                            className={`w-7 h-7 rounded-xl font-bold font-mono transition cursor-pointer ${
+                              w.status === 'A'
+                                ? 'bg-rose-500 text-white font-black'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            A
+                          </button>
+                        </div>
+                      </td>
+                      <td className="p-4 text-right font-mono font-bold text-white">
+                        ₹{w.toPayToday.toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Add Worker Modal (portaled above Sidebar stacking context) */}
       {showAddModal &&

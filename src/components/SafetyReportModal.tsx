@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { stampProofPhoto } from '../lib/proofStamper';
 import { fieldOpsActions } from '../lib/fieldOpsStore';
 import { FieldLang, speakInLanguage } from './VoiceAperture';
@@ -46,14 +47,7 @@ export const SafetyReportModal: React.FC<SafetyReportModalProps> = ({
   const [stamping, setStamping] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  const dialogRef = useDialogA11y(isOpen, () => { if (!stamping) onClose(); });
 
   if (!isOpen) return null;
 
@@ -106,8 +100,11 @@ export const SafetyReportModal: React.FC<SafetyReportModalProps> = ({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
+        aria-label="Safety Report"
         className="vt-surface vt-reveal max-w-2xl w-full rounded-3xl p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >

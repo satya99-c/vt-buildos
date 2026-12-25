@@ -1,9 +1,84 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Project, WorkerAttendance, InventoryItem, PurchaseOrder, JournalEntry } from '../types';
+import { Project, WorkerAttendance, InventoryItem } from '../types';
+
+export interface DbError {
+  code: string;
+  message: string;
+  hint?: string;
+  table?: string;
+}
+
+export type DbResult<T> =
+  | { ok: true; data: T; error: null }
+  | { ok: false; data: null; error: DbError };
 
 let cachedClient: SupabaseClient | null = null;
 let currentUrl: string = '';
 let currentKey: string = '';
+let lastDbError: DbError | null = null;
+
+export function getLastSupabaseError(): DbError | null {
+  return lastDbError;
+}
+
+export function clearLastSupabaseError(): void {
+  lastDbError = null;
+}
+
+export function recordSupabaseError(error: DbError | null): void {
+  lastDbError = error;
+}
+
+export function formatSupabaseError(err: unknown, table?: string): DbError {
+  const target = table ? `"${table}"` : 'the requested table';
+
+  if (err && typeof err === 'object') {
+    const obj = err as Record<string, unknown>;
+    const code = typeof obj.code === 'string' && obj.code ? obj.code : 'UNKNOWN';
+    const message =
+      typeof obj.message === 'string' && obj.message
+        ? obj.message
+        : err instanceof Error
+          ? err.message
+          : 'Unexpected Supabase error.';
+    let hint = typeof obj.hint === 'string' && obj.hint ? obj.hint : undefined;
+
+    if (!hint) {
+      if (code === '42P01' || code === 'PGRST205') {
+        hint = `Table ${target} not found. Run the SQL migrations in Supabase SQL Editor.`;
+      } else if (code === '42501') {
+        hint = `Permission denied by Row-Level Security (RLS) on ${target}. Sign in with an authorized account.`;
+      } else if (code === '23505') {
+        hint = `Duplicate record violates a unique constraint on ${target}.`;
+      } else if (code === '23514') {
+        hint = `Data check constraint failed on ${target}.`;
+      }
+    }
+
+    return {
+      code,
+      message,
+      ...(hint ? { hint } : {}),
+      ...(table ? { table } : {}),
+    };
+  }
+
+  return {
+    code: 'UNKNOWN',
+    message: typeof err === 'string' && err ? err : 'Unexpected Supabase error.',
+    ...(table ? { table } : {}),
+  };
+}
+
+export function notConfiguredResult<T>(table?: string): DbResult<T> {
+  const error: DbError = {
+    code: 'NOT_CONFIGURED',
+    message: 'Supabase is not configured. Open Cloud Settings to connect.',
+    ...(table ? { table } : {}),
+  };
+  recordSupabaseError(error);
+  return { ok: false, data: null, error };
+}
 
 export function getSupabaseCredentials() {
   const envUrl = (import.meta as any).env?.VITE_SUPABASE_URL || '';
@@ -63,7 +138,10 @@ export function clearSupabaseCredentials() {
 // Projects
 export async function dbFetchProjects(): Promise<Project[] | null> {
   const supabase = getSupabase();
-  if (!supabase) return null;
+  if (!supabase) {
+    notConfiguredResult('projects');
+    return null;
+  }
 
   const { data, error } = await supabase
     .from('projects')
@@ -71,10 +149,12 @@ export async function dbFetchProjects(): Promise<Project[] | null> {
     .order('created_at', { ascending: false });
 
   if (error) {
+    recordSupabaseError(formatSupabaseError(error, 'projects'));
     console.error('Error fetching projects:', error);
     return null;
   }
 
+  recordSupabaseError(null);
   return (data || []).map((row: any) => ({
     id: row.id,
     code: row.code,
@@ -102,7 +182,10 @@ export async function dbFetchProjects(): Promise<Project[] | null> {
 
 export async function dbInsertProject(p: Omit<Project, 'id'>): Promise<Project | null> {
   const supabase = getSupabase();
-  if (!supabase) return null;
+  if (!supabase) {
+    notConfiguredResult('projects');
+    return null;
+  }
 
   const { data, error } = await supabase
     .from('projects')
@@ -134,10 +217,12 @@ export async function dbInsertProject(p: Omit<Project, 'id'>): Promise<Project |
     .single();
 
   if (error) {
+    recordSupabaseError(formatSupabaseError(error, 'projects'));
     console.error('Error inserting project into Supabase:', error);
     return null;
   }
 
+  recordSupabaseError(null);
   return {
     ...p,
     id: data.id,
@@ -147,7 +232,10 @@ export async function dbInsertProject(p: Omit<Project, 'id'>): Promise<Project |
 // Workers
 export async function dbFetchWorkers(): Promise<WorkerAttendance[] | null> {
   const supabase = getSupabase();
-  if (!supabase) return null;
+  if (!supabase) {
+    notConfiguredResult('workers');
+    return null;
+  }
 
   const { data, error } = await supabase
     .from('workers')
@@ -155,10 +243,12 @@ export async function dbFetchWorkers(): Promise<WorkerAttendance[] | null> {
     .order('created_at', { ascending: false });
 
   if (error) {
+    recordSupabaseError(formatSupabaseError(error, 'workers'));
     console.error('Error fetching workers:', error);
     return null;
   }
 
+  recordSupabaseError(null);
   return (data || []).map((row: any) => ({
     id: row.id,
     name: row.name,
@@ -174,7 +264,10 @@ export async function dbFetchWorkers(): Promise<WorkerAttendance[] | null> {
 
 export async function dbInsertWorker(w: Omit<WorkerAttendance, 'id'>): Promise<WorkerAttendance | null> {
   const supabase = getSupabase();
-  if (!supabase) return null;
+  if (!supabase) {
+    notConfiguredResult('workers');
+    return null;
+  }
 
   const { data, error } = await supabase
     .from('workers')
@@ -194,10 +287,12 @@ export async function dbInsertWorker(w: Omit<WorkerAttendance, 'id'>): Promise<W
     .single();
 
   if (error) {
+    recordSupabaseError(formatSupabaseError(error, 'workers'));
     console.error('Error inserting worker:', error);
     return null;
   }
 
+  recordSupabaseError(null);
   return {
     ...w,
     id: data.id,
@@ -206,7 +301,10 @@ export async function dbInsertWorker(w: Omit<WorkerAttendance, 'id'>): Promise<W
 
 export async function dbUpdateWorkerAttendance(id: string, status: string, toPayToday: number) {
   const supabase = getSupabase();
-  if (!supabase) return false;
+  if (!supabase) {
+    notConfiguredResult('workers');
+    return false;
+  }
 
   const { error } = await supabase
     .from('workers')
@@ -214,16 +312,21 @@ export async function dbUpdateWorkerAttendance(id: string, status: string, toPay
     .eq('id', id);
 
   if (error) {
+    recordSupabaseError(formatSupabaseError(error, 'workers'));
     console.error('Error updating worker attendance:', error);
     return false;
   }
+  recordSupabaseError(null);
   return true;
 }
 
 // Materials
 export async function dbFetchMaterials(): Promise<InventoryItem[] | null> {
   const supabase = getSupabase();
-  if (!supabase) return null;
+  if (!supabase) {
+    notConfiguredResult('materials');
+    return null;
+  }
 
   const { data, error } = await supabase
     .from('materials')
@@ -231,10 +334,12 @@ export async function dbFetchMaterials(): Promise<InventoryItem[] | null> {
     .order('created_at', { ascending: false });
 
   if (error) {
+    recordSupabaseError(formatSupabaseError(error, 'materials'));
     console.error('Error fetching materials:', error);
     return null;
   }
 
+  recordSupabaseError(null);
   return (data || []).map((row: any) => ({
     id: row.id,
     name: row.name,
@@ -252,7 +357,10 @@ export async function dbFetchMaterials(): Promise<InventoryItem[] | null> {
 
 export async function dbInsertMaterial(m: Omit<InventoryItem, 'id' | 'closingStock'>): Promise<InventoryItem | null> {
   const supabase = getSupabase();
-  if (!supabase) return null;
+  if (!supabase) {
+    notConfiguredResult('materials');
+    return null;
+  }
 
   const { data, error } = await supabase
     .from('materials')
@@ -272,16 +380,72 @@ export async function dbInsertMaterial(m: Omit<InventoryItem, 'id' | 'closingSto
     .single();
 
   if (error) {
+    recordSupabaseError(formatSupabaseError(error, 'materials'));
     console.error('Error inserting material:', error);
     return null;
   }
 
+  recordSupabaseError(null);
   return {
     ...m,
     id: data.id,
     closingStock: Number(data.closing_stock ?? m.openingStock),
     lastUpdated: 'Just now',
   };
+}
+
+export async function dbUpdateMaterialStock(
+  id: string,
+  purchased: number,
+  issued: number
+): Promise<DbResult<InventoryItem>> {
+  const table = 'materials';
+  const supabase = getSupabase();
+  if (!supabase) return notConfiguredResult(table);
+
+  try {
+    // Never send closing_stock — it is a GENERATED ALWAYS stored column in PostgreSQL.
+    const { data, error } = await supabase
+      .from(table)
+      .update({
+        purchased,
+        issued,
+        last_updated: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) {
+      const dbErr = formatSupabaseError(error, table);
+      recordSupabaseError(dbErr);
+      return { ok: false, data: null, error: dbErr };
+    }
+
+    const row = data as Record<string, unknown>;
+    recordSupabaseError(null);
+    return {
+      ok: true,
+      error: null,
+      data: {
+        id: String(row.id ?? id),
+        name: String(row.name ?? ''),
+        category: (row.category as InventoryItem['category']) ?? 'Cement',
+        unit: String(row.unit ?? ''),
+        openingStock: Number(row.opening_stock ?? 0),
+        purchased: Number(row.purchased ?? purchased),
+        issued: Number(row.issued ?? issued),
+        closingStock: Number(row.closing_stock ?? Number(row.opening_stock ?? 0) + purchased - issued),
+        minSafetyLevel: Number(row.min_safety_level ?? 0),
+        unitRate: Number(row.unit_rate ?? 0),
+        lastUpdated: row.last_updated ? new Date(String(row.last_updated)).toLocaleTimeString() : 'Just now',
+      },
+    };
+  } catch (err) {
+    const dbErr = formatSupabaseError(err, table);
+    recordSupabaseError(dbErr);
+    return { ok: false, data: null, error: dbErr };
+  }
 }
 
 // Test Connection
@@ -307,3 +471,5 @@ export async function testSupabaseConnection(url: string, key: string): Promise<
     return { success: false, message: err?.message || 'Failed to connect.' };
   }
 }
+
+export * from './supabaseCrud';

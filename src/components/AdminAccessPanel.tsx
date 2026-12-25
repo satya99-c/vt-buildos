@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Trash2, ChevronDown, Check } from 'lucide-react';
 import { UserRole } from '../types';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
@@ -42,6 +42,30 @@ export const AdminAccessPanel: React.FC = () => {
   const [assignProjects, setAssignProjects] = useState<Record<string, string[]>>({});
   const [openProjectPickerId, setOpenProjectPickerId] = useState<string | null>(null);
   const [availableProjects, setAvailableProjects] = useState<string[]>([]);
+  const teamRef = useRef(ops.team);
+  teamRef.current = ops.team;
+  const projectPickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openProjectPickerId) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (projectPickerRef.current && !projectPickerRef.current.contains(e.target as Node)) {
+        setOpenProjectPickerId(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpenProjectPickerId(null);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [openProjectPickerId]);
 
   const loadRequests = async () => {
     setLoadingRequests(true);
@@ -52,7 +76,7 @@ export const AdminAccessPanel: React.FC = () => {
     setRequests(list);
     // Sync approved Supabase accounts into local team directory (for WhatsApp approvals)
     const existingContacts = new Set(
-      ops.team.map((m) => String(m.contact || '').trim().toLowerCase())
+      teamRef.current.map((m) => String(m.contact || '').trim().toLowerCase())
     );
     list
       .filter((u) => u.status === 'approved')
@@ -421,7 +445,10 @@ export const AdminAccessPanel: React.FC = () => {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <div className="relative">
+                  <div
+                    ref={openProjectPickerId === req.id ? projectPickerRef : undefined}
+                    className="relative"
+                  >
                     <button
                       type="button"
                       onClick={() =>
@@ -636,8 +663,16 @@ export const AdminAccessPanel: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  fieldOpsActions.removeTeamMember(m.id);
-                  void deleteUserAccountByContact(m.contact);
+                  void (async () => {
+                    setRequestMsg(null);
+                    const res = await deleteUserAccountByContact(m.contact);
+                    if (!res.ok) {
+                      setRequestMsg({ tone: 'err', text: res.error || `Could not delete ${m.name}.` });
+                      return;
+                    }
+                    fieldOpsActions.removeTeamMember(m.id);
+                    setRequestMsg({ tone: 'ok', text: `${m.name} removed.` });
+                  })();
                 }}
                 aria-label={`Delete ${m.name}`}
                 title={`Delete ${m.name}`}

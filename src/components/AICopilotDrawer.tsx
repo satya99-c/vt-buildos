@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { X, Sparkles, Send, Bot } from 'lucide-react';
 import { useFieldOps } from '../lib/fieldOpsStore';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface AICopilotDrawerProps {
   isOpen: boolean;
@@ -14,6 +15,7 @@ export const AICopilotDrawer: React.FC<AICopilotDrawerProps> = ({
   onNavigateToBoq,
 }) => {
   const ops = useFieldOps();
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const [messages, setMessages] = useState<{ sender: 'ai' | 'user'; text: string; time: string }[]>([
     {
       sender: 'ai',
@@ -22,15 +24,6 @@ export const AICopilotDrawer: React.FC<AICopilotDrawerProps> = ({
     },
   ]);
   const [input, setInput] = useState('');
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
 
   const quickPrompts = [
     "What's urgent today?",
@@ -101,7 +94,10 @@ export const AICopilotDrawer: React.FC<AICopilotDrawerProps> = ({
   return (
     <div
       className="fixed inset-y-0 right-0 z-50 w-full sm:w-[420px] bg-[#0A0E1A] border-l border-slate-800 shadow-2xl flex flex-col justify-between"
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
+      aria-modal="true"
       aria-label="BuildOS AI Assistant"
     >
       {/* Header */}

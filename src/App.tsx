@@ -2,7 +2,13 @@ import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { SimpleLoginView } from './components/SimpleLoginView';
 import { AmbientCanvas } from './components/AmbientCanvas';
 import { FieldLang } from './components/VoiceAperture';
+import { LanguageProvider } from './i18n';
 import { fieldOpsActions } from './lib/fieldOpsStore';
+import {
+  startFieldOpsRealtime,
+  stopFieldOpsRealtime,
+  syncFromSupabase,
+} from './lib/fieldOpsSync';
 import {
   useAuthStatus,
   getAuthSnapshot,
@@ -73,6 +79,26 @@ export const App: React.FC = () => {
     }
   });
 
+  const [easyMode, setEasyMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('vt_easy_mode_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleEasyMode = () => {
+    setEasyMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('vt_easy_mode_v1', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
   const auth = useAuthStatus();
   const [siteGateLocked, setSiteGateLocked] = useState<boolean>(() => isSiteGateUrl());
   const [pendingAuthTarget, setPendingAuthTarget] = useState<{ mode: 'command' | 'admin'; role?: UserRole } | null>(null);
@@ -119,11 +145,15 @@ export const App: React.FC = () => {
   ) => {
     try {
       const url = new URL(window.location.href);
+      const existingSite = url.searchParams.get('site');
       url.search = '';
       if (nextMode === 'user') {
         url.searchParams.set('mode', 'user');
         url.searchParams.set('role', nextRole);
         url.searchParams.set('lang', nextLang);
+        if (existingSite) {
+          url.searchParams.set('site', existingSite);
+        }
       } else if (nextMode === 'command') {
         url.searchParams.set('mode', 'command');
       } else if (nextMode === 'admin') {
@@ -143,11 +173,19 @@ export const App: React.FC = () => {
   };
 
   const VALID_ROLES: UserRole[] = [
-    'Owner', 'Administrator', 'Finance Manager', 'Project Manager',
-    'Site Engineer', 'Supervisor', 'Storekeeper', 'Customer', 'Supplier',
+    'Owner', 'Site Engineer', 'Supervisor', 'Customer', 'Supplier',
   ];
-  const parseValidRole = (raw: string | null): UserRole | null =>
-    raw && VALID_ROLES.includes(raw as UserRole) ? (raw as UserRole) : null;
+  const LEGACY_ROLE_MAP: Record<string, UserRole> = {
+    Administrator: 'Owner',
+    'Finance Manager': 'Owner',
+    'Project Manager': 'Owner',
+    Storekeeper: 'Supervisor',
+  };
+  const parseValidRole = (raw: string | null): UserRole | null => {
+    if (!raw) return null;
+    if (VALID_ROLES.includes(raw as UserRole)) return raw as UserRole;
+    return LEGACY_ROLE_MAP[raw] ?? null;
+  };
 
   // Sync browser Back / Forward buttons cleanly across workspaces
   useEffect(() => {
@@ -181,7 +219,7 @@ export const App: React.FC = () => {
         if (urlRole) setCurrentRole(urlRole);
         if (urlLang === 'en' || urlLang === 'te' || urlLang === 'hi') setFieldLang(urlLang);
         setActiveTab(urlTab || 'dashboard');
-        if (urlSite) fieldOpsActions.setSiteName(urlSite);
+        if (urlSite) fieldOpsActions.selectSite(urlSite);
       } catch {
         // ignore
       }
@@ -197,7 +235,7 @@ export const App: React.FC = () => {
       const urlSite = params.get('site');
       const urlRole = parseValidRole(params.get('role'));
       const urlTab = params.get('tab');
-      if (urlSite) fieldOpsActions.setSiteName(urlSite);
+      if (urlSite) fieldOpsActions.selectSite(urlSite);
       if (urlRole) setCurrentRole(urlRole);
       if (urlTab) setActiveTab(urlTab);
       const urlMode = params.get('mode');
@@ -319,7 +357,12 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    refreshProjectsFromDb();
+    void refreshProjectsFromDb();
+    void syncFromSupabase();
+    startFieldOpsRealtime();
+    return () => {
+      stopFieldOpsRealtime();
+    };
   }, []);
 
   const currentOrg = organizations.find((o) => o.id === currentOrgId) || organizations[0];
@@ -377,6 +420,7 @@ export const App: React.FC = () => {
 
   const privateGateBlocked = auth.privateMode && !auth.approvedUser;
 
+  const renderWorkspace = () => {
   if (workspaceMode === 'landing' || privateGateBlocked) {
     return (
       <>
@@ -476,6 +520,8 @@ export const App: React.FC = () => {
           onSelectTab={handleSelectErpTab}
           theme={theme}
           onToggleTheme={handleToggleTheme}
+          easyMode={easyMode}
+          onToggleEasyMode={handleToggleEasyMode}
           projectsCount={projects.length}
           isOpenMobile={isMobileSidebarOpen}
           onCloseMobile={() => setIsMobileSidebarOpen(false)}
@@ -492,6 +538,8 @@ export const App: React.FC = () => {
             projects={projects}
             theme={theme}
             onToggleTheme={handleToggleTheme}
+            easyMode={easyMode}
+            onToggleEasyMode={handleToggleEasyMode}
             onOpenQuickCreate={() => setIsQuickCreateOpen(true)}
             onOpenAiAssistant={() => setIsAiOpen(true)}
             onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
@@ -502,14 +550,17 @@ export const App: React.FC = () => {
 
         {/* View Content (Scrollable) */}
         <main className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 vt-arch-grid relative">
-          <div className="max-w-7xl mx-auto pb-28 sm:pb-20">
+          <div className="max-w-7xl mx-auto pb-6">
             <Suspense fallback={<RouteFallback />}>
             {activeTab === 'dashboard' && (
               <DashboardView
+                easyMode={easyMode}
                 projects={projects}
                 onNavigateToProjects={() => handleSelectErpTab('projects')}
                 onNavigateToWorkforce={() => handleSelectErpTab('workforce')}
                 onNavigateToInventory={() => handleSelectErpTab('inventory')}
+                onNavigateToPhotos={() => handleSelectErpTab('siteops')}
+                onNavigateToHelp={() => handleSelectErpTab('whatsapp-sync')}
                 onNavigateToBoq={() => handleSelectErpTab('boq')}
                 onNavigateToFinance={() => handleSelectErpTab('finance')}
                 onNavigateToScheduling={() => handleSelectErpTab('scheduling')}
@@ -521,6 +572,7 @@ export const App: React.FC = () => {
 
             {activeTab === 'projects' && (
               <ProjectsView
+                easyMode={easyMode}
                 projects={projects}
                 onProjectsChange={(updated) => setProjects(updated)}
                 onSelectProjectForCustomerView={() => handleSelectErpTab('customer-portal')}
@@ -531,6 +583,7 @@ export const App: React.FC = () => {
 
             {activeTab === 'workforce' && (
               <WorkforceView
+                easyMode={easyMode}
                 autoOpenAddModal={activeActionModal === 'workforce'}
                 onModalConsumed={() => setActiveActionModal(null)}
               />
@@ -538,6 +591,7 @@ export const App: React.FC = () => {
 
             {activeTab === 'inventory' && (
               <InventoryView
+                easyMode={easyMode}
                 autoOpenAddModal={activeActionModal === 'inventory'}
                 onModalConsumed={() => setActiveActionModal(null)}
               />
@@ -626,6 +680,60 @@ export const App: React.FC = () => {
             </Suspense>
           </div>
         </main>
+
+        {/* Docked Workspace Switchers back to Command Inbox / Field Studio */}
+        <footer
+          className="shrink-0 border-t px-3 sm:px-6 py-2 flex items-center justify-end gap-1.5 sm:gap-2"
+          style={{
+            backgroundColor: 'var(--vt-surface)',
+            borderColor: 'var(--vt-border)',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => handleSetWorkspaceMode('command')}
+            className="vt-tactile px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-semibold tracking-wide cursor-pointer flex items-center gap-1.5 border"
+            style={{
+              backgroundColor: 'var(--vt-bg)',
+              color: 'var(--vt-ink)',
+              borderColor: 'var(--vt-border-strong)',
+            }}
+          >
+            <span className="sm:hidden">Command</span>
+            <span className="hidden sm:inline">Command Brief</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSetWorkspaceMode('user', 'Supervisor')}
+            className="vt-tactile vt-accent-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-semibold tracking-wide cursor-pointer flex items-center gap-1.5 border"
+            style={{
+              backgroundColor: 'var(--vt-accent)',
+              color: 'var(--vt-accent-ink)',
+              borderColor: 'var(--vt-border-strong)',
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M5 20a7 7 0 0 1 14 0" />
+            </svg>
+            <span className="sm:hidden">Field</span>
+            <span className="hidden sm:inline">Field Studio</span>
+          </button>
+          {(auth.lockEnabled || auth.supabaseSignedIn) && (
+            <button
+              type="button"
+              onClick={() => void handleLockAndSignOut()}
+              className="vt-tactile px-3.5 py-1.5 sm:py-2 rounded-full text-xs font-semibold tracking-wide cursor-pointer flex items-center gap-1.5 border"
+              style={{
+                backgroundColor: 'var(--vt-bg)',
+                color: 'var(--vt-ink)',
+                borderColor: 'var(--vt-border-strong)',
+              }}
+            >
+              <span>{auth.supabaseSignedIn ? 'Sign Out' : 'Lock'}</span>
+            </button>
+          )}
+        </footer>
       </div>
 
       {/* Supabase Live Settings & Schema Modal */}
@@ -635,7 +743,10 @@ export const App: React.FC = () => {
           onClose={() => setIsSupabaseModalOpen(false)}
           onConnectionChange={() => {
             syncSupabaseAuthListener();
+            stopFieldOpsRealtime();
+            startFieldOpsRealtime();
             void refreshProjectsFromDb();
+            void syncFromSupabase();
           }}
         />
       </Suspense>
@@ -661,55 +772,15 @@ export const App: React.FC = () => {
         />
       </Suspense>
 
-      {/* Discrete Atelier Workspace Switchers back to Command Inbox / Field Studio */}
-      <div className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-30 flex items-center gap-1.5 sm:gap-2">
-        <button
-          type="button"
-          onClick={() => handleSetWorkspaceMode('command')}
-          className="vt-tactile px-3 sm:px-4 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-1.5 border"
-          style={{
-            backgroundColor: 'var(--vt-surface)',
-            color: 'var(--vt-ink)',
-            borderColor: 'var(--vt-border-strong)',
-          }}
-        >
-          <span className="sm:hidden">Command</span>
-          <span className="hidden sm:inline">Command Brief</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => handleSetWorkspaceMode('user', 'Supervisor')}
-          className="vt-tactile vt-accent-btn px-3 sm:px-4 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-1.5 border"
-          style={{
-            backgroundColor: 'var(--vt-accent)',
-            color: 'var(--vt-accent-ink)',
-            borderColor: 'var(--vt-border-strong)',
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <circle cx="12" cy="8" r="4" />
-            <path d="M5 20a7 7 0 0 1 14 0" />
-          </svg>
-          <span className="sm:hidden">Field</span>
-          <span className="hidden sm:inline">Field Studio</span>
-        </button>
-        {(auth.lockEnabled || auth.supabaseSignedIn) && (
-          <button
-            type="button"
-            onClick={() => void handleLockAndSignOut()}
-            className="vt-tactile px-3.5 py-2.5 rounded-full text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-1.5 border"
-            style={{
-              backgroundColor: 'var(--vt-surface)',
-              color: 'var(--vt-ink)',
-              borderColor: 'var(--vt-border-strong)',
-            }}
-          >
-            <span>{auth.supabaseSignedIn ? 'Sign Out' : 'Lock'}</span>
-          </button>
-        )}
-      </div>
       {authModal}
     </div>
+  );
+  };
+
+  return (
+    <LanguageProvider lang={fieldLang} onChangeLang={handleSelectFieldLang}>
+      {renderWorkspace()}
+    </LanguageProvider>
   );
 };
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, ArrowRight, CheckCircle2, MessageCircle } from 'lucide-react';
 import { FieldLang } from './VoiceAperture';
 import { fieldOpsActions } from '../lib/fieldOpsStore';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 // Uses optional env var VITE_ADMIN_WHATSAPP (digits only with country code), defaults to VT Developers admin WhatsApp
 const ADMIN_WHATSAPP_NUMBER = (
@@ -110,14 +111,11 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ lang, onClose }) =
   const [serverNotice, setServerNotice] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
+  const dialogRef = useDialogA11y(true, onClose);
+
   useEffect(() => {
     nameRef.current?.focus();
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -196,6 +194,8 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ lang, onClose }) =
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={t.title}

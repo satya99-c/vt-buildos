@@ -18,10 +18,12 @@ import {
   Sun,
   Moon,
   Menu,
+  Eye,
 } from 'lucide-react';
 import { Organization, UserProfile, Project } from '../types';
 import { getSupabaseCredentials } from '../lib/supabase';
 import { useFieldOps } from '../lib/fieldOpsStore';
+import { LANGUAGE_OPTIONS, useLanguage } from '../i18n';
 
 interface HeaderProps {
   currentOrg: Organization;
@@ -29,6 +31,8 @@ interface HeaderProps {
   projects?: Project[];
   theme?: 'dark' | 'light';
   onToggleTheme?: () => void;
+  easyMode?: boolean;
+  onToggleEasyMode?: () => void;
   onOpenQuickCreate: () => void;
   onOpenAiAssistant: () => void;
   onOpenSupabaseModal: () => void;
@@ -42,6 +46,8 @@ export const Header: React.FC<HeaderProps> = ({
   projects = [],
   theme = 'dark',
   onToggleTheme,
+  easyMode = false,
+  onToggleEasyMode,
   onOpenQuickCreate,
   onOpenAiAssistant,
   onOpenSupabaseModal,
@@ -51,6 +57,7 @@ export const Header: React.FC<HeaderProps> = ({
   const { url, key } = getSupabaseCredentials();
   const isConnected = Boolean(url && key);
   const ops = useFieldOps();
+  const { lang, setLang, t } = useLanguage();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -178,14 +185,14 @@ export const Header: React.FC<HeaderProps> = ({
 
   const filteredHazards = q
     ? ops.hazards
-        .filter((h) => h.label.toLowerCase().includes(q) || h.note.toLowerCase().includes(q))
+        .filter((h) => h.label.toLowerCase().includes(q) || (h.note || '').toLowerCase().includes(q))
         .slice(0, 4)
         .map((h) => ({
           id: 'quality',
           label: h.label,
           category: `Safety · ${h.status}`,
           icon: ShieldAlert,
-          desc: `${h.site} · ${h.note}`,
+          desc: `${h.site}${h.note ? ` · ${h.note}` : ''}`,
         }))
     : [];
 
@@ -234,8 +241,14 @@ export const Header: React.FC<HeaderProps> = ({
               setSearchQuery(e.target.value);
               setIsOpen(true);
             }}
-            placeholder="Search projects, materials, workers…"
-            className="w-full bg-[#0E1424] border border-white/10 rounded-2xl pl-9 pr-9 2xl:pr-14 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition-all truncate"
+            placeholder={
+              easyMode || lang !== 'en'
+                ? t.header.searchSimplePlaceholder
+                : 'Search projects, materials, workers…'
+            }
+            className={`w-full bg-[#0E1424] border border-white/10 rounded-2xl pl-9 ${
+              easyMode ? 'pr-9 py-2.5 text-sm' : 'pr-9 2xl:pr-14 py-2 text-xs'
+            } text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition-all truncate`}
           />
           {searchQuery ? (
             <button
@@ -249,9 +262,11 @@ export const Header: React.FC<HeaderProps> = ({
               <X className="w-3.5 h-3.5" />
             </button>
           ) : (
-            <kbd className="hidden 2xl:inline-block absolute right-3 top-1/2 -translate-y-1/2 text-[10px] bg-[#070B14] text-slate-400 border border-white/10 px-2 py-0.5 rounded-lg font-mono">
-              ⌘K
-            </kbd>
+            !easyMode && (
+              <kbd className="hidden 2xl:inline-block absolute right-3 top-1/2 -translate-y-1/2 text-[10px] bg-[#070B14] text-slate-400 border border-white/10 px-2 py-0.5 rounded-lg font-mono">
+                ⌘K
+              </kbd>
+            )
           )}
         </div>
 
@@ -309,28 +324,83 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Right Tools & Status */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         {/* Weather & Site Live Status */}
-        <div className="hidden 2xl:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#0E1424] border border-white/10 text-xs text-slate-300">
-          <CloudSun className="w-4 h-4 text-amber-400" />
-          <span className="font-semibold text-white">29°C</span>
-          <span className="text-slate-400">Kakinada</span>
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 ml-1"></span>
-          <span className="text-[11px] text-emerald-400 font-medium">Sites Active</span>
-        </div>
+        {!easyMode && (
+          <div className="hidden 2xl:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#0E1424] border border-white/10 text-xs text-slate-300">
+            <CloudSun className="w-4 h-4 text-amber-400" />
+            <span className="font-semibold text-white">29°C</span>
+            <span className="text-slate-400">Kakinada</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 ml-1"></span>
+            <span className="text-[11px] text-emerald-400 font-medium">Sites Active</span>
+          </div>
+        )}
 
         {/* Supabase Connection Button / Badge */}
-        <button
-          onClick={onOpenSupabaseModal}
-          aria-label={isConnected ? 'Database Live' : 'Connect Database'}
-          className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-2xl border text-xs font-semibold transition cursor-pointer ${
-            isConnected
-              ? 'bg-[#102422] border-emerald-500/40 text-emerald-300 hover:bg-[#14302d]'
-              : 'bg-[#261E14] border-amber-500/40 text-amber-300 hover:bg-[#332819]'
-          }`}
+        {!easyMode && (
+          <button
+            onClick={onOpenSupabaseModal}
+            aria-label={isConnected ? 'Database Live' : 'Connect Database'}
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-2xl border text-xs font-semibold transition cursor-pointer ${
+              isConnected
+                ? 'bg-[#102422] border-emerald-500/40 text-emerald-300 hover:bg-[#14302d]'
+                : 'bg-[#261E14] border-amber-500/40 text-amber-300 hover:bg-[#332819]'
+            }`}
+          >
+            <Database className={`w-3.5 h-3.5 ${isConnected ? 'text-emerald-400' : 'text-amber-400'}`} />
+            <span className="w-1.5 h-1.5 rounded-full bg-current hidden sm:inline-block"></span>
+            <span className="hidden sm:inline">{isConnected ? 'Database Live' : 'Connect DB'}</span>
+          </button>
+        )}
+
+        {/* Native-script Language Switcher */}
+        <div
+          role="group"
+          aria-label={t.header.languageSwitcherLabel}
+          className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-xl sm:rounded-2xl bg-[#0E1424] border border-white/10 shrink-0"
         >
-          <Database className={`w-3.5 h-3.5 ${isConnected ? 'text-emerald-400' : 'text-amber-400'}`} />
-          <span className="w-1.5 h-1.5 rounded-full bg-current hidden sm:inline-block"></span>
-          <span className="hidden sm:inline">{isConnected ? 'Database Live' : 'Connect DB'}</span>
-        </button>
+          {LANGUAGE_OPTIONS.map((opt) => {
+            const active = lang === opt.code;
+            return (
+              <button
+                key={opt.code}
+                type="button"
+                data-lang={opt.code}
+                aria-pressed={active}
+                onClick={() => setLang(opt.code)}
+                className={`px-2 py-1.5 rounded-lg sm:rounded-xl text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                  easyMode ? 'min-h-[38px] px-2.5' : ''
+                } ${
+                  active
+                    ? 'bg-emerald-600 text-white font-bold shadow-xs'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+                title={opt.nativeLabel}
+              >
+                {opt.shortLabel}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Easy Mode Toggle */}
+        {onToggleEasyMode && (
+          <button
+            type="button"
+            onClick={onToggleEasyMode}
+            aria-pressed={easyMode}
+            aria-label="Toggle Easy Mode"
+            title={easyMode ? 'Switch back to Full ERP view' : 'Switch to simple Easy Mode navigation'}
+            className={`flex items-center gap-1.5 ${
+              easyMode
+                ? 'min-h-[44px] px-3.5 bg-emerald-600 border-emerald-500 text-white'
+                : 'px-2.5 sm:px-3 py-2 sm:py-1.5 bg-[#0E1424] border-white/10 text-slate-300 hover:border-cyan-500/40'
+            } rounded-xl sm:rounded-2xl border text-xs font-semibold transition cursor-pointer whitespace-nowrap`}
+          >
+            <Eye className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden md:inline">
+              {easyMode ? t.header.easyModeOn : t.header.easyModeOff}
+            </span>
+          </button>
+        )}
 
         {/* Theme Mode Toggle (Dark / Light) */}
         {onToggleTheme && (
@@ -338,40 +408,52 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onToggleTheme}
             title={theme === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme'}
             aria-label="Toggle Theme"
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-2xl bg-[#0E1424] border border-white/10 text-xs font-semibold text-slate-300 hover:text-cyan-400 hover:border-cyan-500/40 transition cursor-pointer"
+            className={`flex items-center gap-1.5 ${
+              easyMode ? 'min-h-[44px] px-3.5' : 'px-2.5 sm:px-3 py-2 sm:py-1.5'
+            } rounded-xl sm:rounded-2xl bg-[#0E1424] border border-white/10 text-xs font-semibold text-slate-300 hover:text-cyan-400 hover:border-cyan-500/40 transition cursor-pointer whitespace-nowrap`}
           >
             {theme === 'light' ? (
               <>
                 <Moon className="w-3.5 h-3.5 text-cyan-600" />
-                <span className="hidden md:inline text-[11px] font-mono">Dark</span>
+                <span className={`hidden md:inline text-[11px] ${lang !== 'en' ? 'font-sans' : 'font-mono'}`}>
+                  {easyMode || lang !== 'en' ? t.header.dark : 'Dark'}
+                </span>
               </>
             ) : (
               <>
                 <Sun className="w-3.5 h-3.5 text-amber-400" />
-                <span className="hidden md:inline text-[11px] font-mono">Light</span>
+                <span className={`hidden md:inline text-[11px] ${lang !== 'en' ? 'font-sans' : 'font-mono'}`}>
+                  {easyMode || lang !== 'en' ? t.header.light : 'Light'}
+                </span>
               </>
             )}
           </button>
         )}
 
         {/* AI Copilot Button */}
-        <button
-          onClick={onOpenAiAssistant}
-          aria-label="Open BuildOS AI Assistant"
-          className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-2xl bg-[#0E1424] border border-cyan-400/30 text-cyan-300 text-xs font-semibold hover:border-cyan-400 hover:bg-[#141C30] transition cursor-pointer"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-          <span className="hidden sm:inline">BuildOS AI</span>
-        </button>
+        {!easyMode && (
+          <button
+            onClick={onOpenAiAssistant}
+            aria-label="Open BuildOS AI Assistant"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-2xl bg-[#0E1424] border border-cyan-400/30 text-cyan-300 text-xs font-semibold hover:border-cyan-400 hover:bg-[#141C30] transition cursor-pointer whitespace-nowrap"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+            <span className="hidden sm:inline">BuildOS AI</span>
+          </button>
+        )}
 
         {/* Quick Action Button */}
         <button
           onClick={onOpenQuickCreate}
           aria-label="Quick Action"
-          className="flex items-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-xl sm:rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs shadow-sm transition cursor-pointer"
+          className={`flex items-center gap-1.5 ${
+            easyMode ? 'min-h-[48px] px-4 text-sm' : 'px-2.5 sm:px-4 py-2 text-xs'
+          } rounded-xl sm:rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold shadow-sm transition cursor-pointer whitespace-nowrap`}
         >
           <Plus className="w-4 h-4 stroke-[3]" />
-          <span className="hidden sm:inline">Quick Action</span>
+          <span className="hidden sm:inline">
+            {easyMode || lang !== 'en' ? t.header.quickAction : 'Quick Action'}
+          </span>
         </button>
       </div>
     </header>

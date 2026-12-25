@@ -15,8 +15,16 @@ declare const process: any;
 const processedMessageIds = new Set<string>();
 const MAX_DEDUPE_CACHE = 500;
 
-function trackMessageId(id: string): boolean {
-  if (!id) return true;
+const accessNotifyCooldown = new Map<string, number>();
+const ACCESS_NOTIFY_COOLDOWN_MS = 5 * 60 * 1000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function resetAccessNotifyCooldownForTests(): void {
+  accessNotifyCooldown.clear();
+}
+
+export function trackMessageId(id: string): boolean {
+  if (!id) return false;
   if (processedMessageIds.has(id)) return true;
   if (processedMessageIds.size >= MAX_DEDUPE_CACHE) {
     const oldest = processedMessageIds.values().next().value;
@@ -26,6 +34,22 @@ function trackMessageId(id: string): boolean {
   return false;
 }
 
+export function normalizeLast10(phone: unknown): string {
+  return String(phone || '').replace(/[^0-9]/g, '').slice(-10);
+}
+
+export function extractIndianPhone10(text: string): string | null {
+  const match = text.match(/(?:^|[^\d])(?:\+?91[\s-]?)?([6-9]\d{4}[\s-]?\d{5})(?!\d)/);
+  if (!match) return null;
+  return match[1].replace(/\D/g, '');
+}
+
+export function extractStockQuantity(text: string): number {
+  const cleaned = text.replace(/\b(?:site|block|floor|tower|flat|phase|plot)\s*#?\s*\d+\b/gi, ' ');
+  const qtyMatch = cleaned.match(/\d+(?:\.\d+)?/);
+  return qtyMatch ? Number(qtyMatch[0]) : 0;
+}
+
 function safeCompareStrings(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
   const bufB = Buffer.from(b);
@@ -33,19 +57,62 @@ function safeCompareStrings(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-function verifyMetaSignature(req: any, appSecret: string): boolean {
+export const config = {
+  api: {
+    bodyParser: false,
+  },
+};
+
+export async function readRawBody(req: any, maxBytes = 1024 * 1024): Promise<Buffer | null> {
+  if (Buffer.isBuffer(req?.rawBody)) {
+    if (req.rawBody.length > maxBytes) throw new Error('PAYLOAD_TOO_LARGE');
+    return req.rawBody;
+  }
+  if (typeof req?.rawBody === 'string') {
+    const buf = Buffer.from(req.rawBody, 'utf8');
+    if (buf.length > maxBytes) throw new Error('PAYLOAD_TOO_LARGE');
+    return buf;
+  }
+  if (Buffer.isBuffer(req?.body)) {
+    if (req.body.length > maxBytes) throw new Error('PAYLOAD_TOO_LARGE');
+    return req.body;
+  }
+  if (typeof req?.body === 'string') {
+    const buf = Buffer.from(req.body, 'utf8');
+    if (buf.length > maxBytes) throw new Error('PAYLOAD_TOO_LARGE');
+    return buf;
+  }
+  if (req && typeof req[Symbol.asyncIterator] === 'function') {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    for await (const chunk of req) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      total += buf.length;
+      if (total > maxBytes) {
+        throw new Error('PAYLOAD_TOO_LARGE');
+      }
+      chunks.push(buf);
+    }
+    return Buffer.concat(chunks);
+  }
+  return null;
+}
+
+export function verifyMetaSignature(req: any, appSecret: string, rawBody?: Buffer | null): boolean {
   // Fail closed when WHATSAPP_APP_SECRET is missing
   if (!appSecret) return false;
-  const signature = String(req.headers?.['x-hub-signature-256'] || '');
+  const signature = String(req?.headers?.['x-hub-signature-256'] || '');
   if (!signature.startsWith('sha256=')) return false;
-  const hasRaw = typeof req.rawBody === 'string' || Buffer.isBuffer(req.rawBody);
-  if (!hasRaw) {
-    // Vercel Node functions pre-parse req.body without req.rawBody, so re-stringifying
-    // can differ from Meta's exact byte payload (escaping/whitespace).
-    return true;
-  }
+  const payload = Buffer.isBuffer(rawBody)
+    ? rawBody
+    : Buffer.isBuffer(req?.rawBody)
+    ? req.rawBody
+    : typeof req?.rawBody === 'string'
+    ? Buffer.from(req.rawBody, 'utf8')
+    : null;
+  if (!payload) return false;
   const expected =
-    'sha256=' + crypto.createHmac('sha256', appSecret).update(req.rawBody).digest('hex');
+    'sha256=' + crypto.createHmac('sha256', appSecret).update(payload).digest('hex');
   return safeCompareStrings(signature, expected);
 }
 
@@ -65,7 +132,11 @@ function applyCors(req: any, res: any) {
 
 async function querySupabase(path: string): Promise<any[] | null> {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
-  const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+  const supabaseKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    '';
   if (!supabaseUrl || !supabaseKey) return null;
   try {
     const resp = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
@@ -100,7 +171,7 @@ async function buildStockReply(): Promise<string> {
   return `VT BuildOS · Live Stock\n${lines.join('\n')}`;
 }
 
-function categorizePayment(text: string): string {
+export function categorizePayment(text: string): string {
   const t = text.toLowerCase();
   if (/(fuel|diesel|petrol|gas|bike|car)/.test(t)) return 'Fuel Expenses';
   if (/(watchman|security|guard|gurd)/.test(t)) return 'Watchman / Security';
@@ -177,7 +248,11 @@ async function buildPaymentReply(filterKeyword = ''): Promise<string> {
 
 async function postSupabase(path: string, payload: Record<string, unknown>): Promise<boolean> {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
-  const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+  const supabaseKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    '';
   if (!supabaseUrl || !supabaseKey) return false;
   try {
     const resp = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
@@ -196,9 +271,13 @@ async function postSupabase(path: string, payload: Record<string, unknown>): Pro
   }
 }
 
-async function patchSupabase(path: string, payload: Record<string, unknown>): Promise<boolean> {
+export async function patchSupabase(path: string, payload: Record<string, unknown>): Promise<boolean> {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
-  const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+  const supabaseKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    '';
   if (!supabaseUrl || !supabaseKey) return false;
   try {
     const resp = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
@@ -207,11 +286,13 @@ async function patchSupabase(path: string, payload: Record<string, unknown>): Pr
         apikey: supabaseKey,
         Authorization: `Bearer ${supabaseKey}`,
         'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
+        Prefer: 'return=representation',
       },
       body: JSON.stringify(payload),
     });
-    return resp.ok;
+    if (!resp.ok) return false;
+    const rows = await resp.json();
+    return Array.isArray(rows) && rows.length > 0;
   } catch {
     return false;
   }
@@ -260,9 +341,12 @@ async function buildTeamReply(): Promise<string> {
 }
 
 async function buildLeadsReply(): Promise<string> {
-  const rows = await querySupabase('crm_leads?select=name,phone,status,budget&order=created_at.desc&limit=10');
+  let rows = await querySupabase('leads?select=name,phone,stage,budget&order=created_at.desc&limit=10');
+  if (!rows || rows.length === 0) {
+    rows = await querySupabase('crm_leads?select=name,phone,stage,estimated_value&limit=10');
+  }
   if (!rows || rows.length === 0) return 'No CRM leads found in Supabase yet.';
-  const lines = rows.map((l) => `• ${l.name || 'Lead'} (${l.status || 'New'})${l.phone ? ` · ${l.phone}` : ''}`);
+  const lines = rows.map((l) => `• ${l.name || 'Lead'} (${l.stage || l.status || 'New'})${l.phone ? ` · ${l.phone}` : ''}`);
   return `VT BuildOS · CRM Leads (${rows.length})\n${lines.join('\n')}`;
 }
 
@@ -395,6 +479,7 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
   const apiKey = process.env.LLM_API_KEY || '';
   if (!baseUrl || !apiKey) return null;
 
+  const memoryPhone10 = normalizeLast10(user?.phone);
   const [projects, materials, workers, journals, pos, siteTasks, recentTurns] = await Promise.all([
     querySupabase('projects?select=name,status,progress,budget,spent&limit=10'),
     querySupabase('materials?select=name,closing_stock,unit,min_safety_level&limit=10'),
@@ -402,8 +487,8 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
     querySupabase('journal_entries?select=entry_date,account,description,debit,credit&order=entry_date.desc,created_at.desc&limit=500'),
     querySupabase('purchase_orders?select=po_number,supplier,amount,status&order=created_at.desc&limit=5'),
     querySupabase('site_tasks?select=site,title,status,created_by&order=created_at.desc&limit=15'),
-    user?.phone
-      ? querySupabase(`wa_messages?select=role,content&phone=eq.${encodeURIComponent(String(user.phone).slice(-10))}&order=created_at.desc&limit=5`)
+    memoryPhone10.length === 10
+      ? querySupabase(`wa_messages?select=role,content&phone=eq.${encodeURIComponent(memoryPhone10)}&order=created_at.desc&limit=5`)
       : Promise.resolve([]),
   ]);
 
@@ -471,10 +556,9 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
     const data = await resp.json();
     const answer = data?.choices?.[0]?.message?.content;
     const trimmed = typeof answer === 'string' && answer.trim() ? answer.trim().slice(0, 950) : null;
-    if (trimmed && user?.phone) {
-      const p10 = String(user.phone).slice(-10);
-      void postSupabase('wa_messages', { phone: p10, role: 'user', content: userText.slice(0, 500) });
-      void postSupabase('wa_messages', { phone: p10, role: 'assistant', content: trimmed });
+    if (trimmed && memoryPhone10.length === 10) {
+      await postSupabase('wa_messages', { phone: memoryPhone10, role: 'user', content: userText.slice(0, 500) });
+      await postSupabase('wa_messages', { phone: memoryPhone10, role: 'assistant', content: trimmed });
     }
     return trimmed;
   } catch (err) {
@@ -580,7 +664,8 @@ async function buildStatusReply(): Promise<string> {
   return parts.join('\n');
 }
 
-function replyButtons(to: string, bodyText: string, buttons: Array<{ id: string; title: string }>) {
+export function replyButtons(to: string, bodyText: string, buttons: Array<{ id: string; title: string }>) {
+  const safeBody = bodyText.length > 1020 ? `${bodyText.slice(0, 1017)}...` : bodyText;
   return {
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
@@ -588,7 +673,7 @@ function replyButtons(to: string, bodyText: string, buttons: Array<{ id: string;
     type: 'interactive',
     interactive: {
       type: 'button',
-      body: { text: bodyText },
+      body: { text: safeBody },
       action: {
         buttons: buttons.slice(0, 3).map((b) => ({
           type: 'reply',
@@ -674,13 +759,57 @@ export default async function handler(req: any, res: any) {
   // 2. Inbound / Outbound POST
   if (req.method === 'POST') {
     try {
-      const body = req.body || {};
+      let rawBody: Buffer | null = null;
+      try {
+        rawBody = await readRawBody(req);
+      } catch (err: any) {
+        if (err?.message === 'PAYLOAD_TOO_LARGE') {
+          return res.status(413).json({ error: 'Payload too large' });
+        }
+        throw err;
+      }
+
+      let body: any = {};
+      if (rawBody && rawBody.length > 0) {
+        try {
+          body = JSON.parse(rawBody.toString('utf8'));
+        } catch {
+          return res.status(400).json({ error: 'Invalid JSON body' });
+        }
+      } else if (req.body && typeof req.body === 'object') {
+        body = req.body;
+      }
 
       // 2A-0b. Admin WhatsApp notification for pending access requests & approvals
       if (body.action === 'access_notify') {
+        const eventType = String(body.event || '');
+        const targetId = String(body.id || '').trim();
+        if ((eventType !== 'pending' && eventType !== 'approved') || !UUID_RE.test(targetId)) {
+          return res.status(400).json({ error: 'Invalid access_notify event or account id' });
+        }
+
+        const cooldownKey = `${eventType}:${targetId.toLowerCase()}`;
+        const now = Date.now();
+        const lastSentAt = accessNotifyCooldown.get(cooldownKey);
+        if (lastSentAt !== undefined && now - lastSentAt < ACCESS_NOTIFY_COOLDOWN_MS) {
+          return res.status(200).json({ status: 'already_notified' });
+        }
+
+        const matchedAccounts = await querySupabase(
+          `user_accounts?select=id,name,email,phone,role,status,site&id=eq.${encodeURIComponent(targetId)}&limit=1`
+        );
+        if (!matchedAccounts || matchedAccounts.length === 0) {
+          return res.status(404).json({ error: 'Account not found' });
+        }
+        const account = matchedAccounts[0];
+        if (String(account.status || '').toLowerCase() !== eventType) {
+          return res.status(409).json({ error: 'Account status mismatch' });
+        }
+
         if (!ACCESS_TOKEN || !PHONE_NUMBER_ID) {
           return res.status(200).json({ status: 'whatsapp_unconfigured' });
         }
+
         const admins = await querySupabase(
           'user_accounts?select=phone&role=eq.Owner&status=eq.approved&limit=5'
         );
@@ -694,21 +823,26 @@ export default async function handler(req: any, res: any) {
               .filter((p) => p.length >= 10)
           )
         );
-        const eventType = String(body.event || 'pending');
-        const userName = String(body.name || '').trim().slice(0, 120);
-        const userRole = String(body.role || '').trim().slice(0, 60);
-        const userEmail = String(body.email || '').trim().slice(0, 160);
-        const userPhone = String(body.phone || '').trim().slice(0, 30);
-        const assignedSite = String(body.site || 'Unassigned').trim().slice(0, 200);
-        const approvedBy = String(body.approvedBy || 'Admin').trim().slice(0, 80);
 
-        const targetId = String(body.id || '').trim();
-        const isPendingInteractive = eventType === 'pending' && Boolean(targetId);
+        const userName = String(account.name || '').trim().slice(0, 120);
+        const userRole = String(account.role || '').trim().slice(0, 60);
+        const userEmail = String(account.email || '').trim().slice(0, 160);
+        const userPhone = String(account.phone || '').trim().slice(0, 30);
+        const assignedSite = String(account.site || 'Unassigned').trim().slice(0, 200);
+        const approvedBy = String(body.approvedBy || 'Admin').trim().slice(0, 80) || 'Admin';
+
+        const isPendingInteractive = eventType === 'pending';
 
         const messageBody =
           eventType === 'approved'
             ? `VT BuildOS · Access Approved\n• User: ${userName || userEmail}\n• Role: ${userRole}\n• Projects: ${assignedSite}\n• By: ${approvedBy}`
             : `VT BuildOS · New Access Request\n• Name: ${userName}\n• Role: ${userRole}\n• Email: ${userEmail}${userPhone ? `\n• Phone: ${userPhone}` : ''}`;
+
+        if (accessNotifyCooldown.size >= MAX_DEDUPE_CACHE) {
+          const oldest = accessNotifyCooldown.keys().next().value;
+          if (oldest) accessNotifyCooldown.delete(oldest);
+        }
+        accessNotifyCooldown.set(cooldownKey, now);
 
         const results = await Promise.all(
           adminPhones.map(async (to) => {
@@ -733,14 +867,14 @@ export default async function handler(req: any, res: any) {
                 },
                 body: JSON.stringify(payload),
               });
-              const txt = await r.text();
-              return { to, ok: r.ok, status: r.status, response: txt.slice(0, 300) };
-            } catch (err: any) {
-              return { to, ok: false, error: err?.message || 'network_error' };
+              return { ok: r.ok };
+            } catch {
+              return { ok: false };
             }
           })
         );
-        return res.status(200).json({ status: 'notified', recipients: adminPhones.length, results });
+        const delivered = results.filter((r) => r.ok).length;
+        return res.status(200).json({ status: 'notified', recipients: adminPhones.length, delivered });
       }
 
       // 2A-0. Public "Book a Demo" Lead Notification (strictly to configured admin WhatsApp)
@@ -877,7 +1011,7 @@ export default async function handler(req: any, res: any) {
       }
 
       // 2B. Inbound Meta Webhook
-      if (!verifyMetaSignature(req, APP_SECRET)) {
+      if (!verifyMetaSignature(req, APP_SECRET, rawBody)) {
         return res.status(403).json({ error: 'Invalid webhook signature' });
       }
 
@@ -900,11 +1034,15 @@ export default async function handler(req: any, res: any) {
       const last10 = fromNumber.slice(-10);
       console.log('[WA inbound]', { type: firstMsg.type, from: last10, hasAudioId: Boolean(firstMsg.audio?.id) });
 
+      if (last10.length !== 10) {
+        return res.status(200).json({ status: 'ignored_unregistered_number' });
+      }
+
       // Only reply to phone numbers registered & approved in the Admin list (public.user_accounts)
       const registeredUsers = await querySupabase(
-        `user_accounts?select=id,name,role,phone,status&status=eq.approved&phone=ilike.*${last10}*&limit=1`
+        `user_accounts?select=id,name,role,phone,status,site&status=eq.approved&phone=ilike.*${last10}*&limit=1`
       );
-      if (!last10 || !registeredUsers || registeredUsers.length === 0) {
+      if (!registeredUsers || registeredUsers.length === 0) {
         return res.status(200).json({ status: 'ignored_unregistered_number' });
       }
 
@@ -949,7 +1087,7 @@ export default async function handler(req: any, res: any) {
         if (extracted?.type === 'payment' && extracted.amount > 0) {
           const ref = `WA-IMG-${Date.now().toString().slice(-5)}`;
           const combined = [extracted.payee, extracted.description, caption].filter(Boolean).join(' · ') || 'Payment screenshot';
-          const category = extracted.category || categorizeExpense(combined);
+          const category = extracted.category || categorizePayment(combined);
           const ok = await postSupabase('journal_entries', {
             entry_date: today,
             reference: ref,
@@ -1143,6 +1281,19 @@ export default async function handler(req: any, res: any) {
           type: 'text',
           text: { preview_url: false, body: pendingText },
         };
+      } else if (isAdminSender && /^approve\s+po\s+/i.test(textBody)) {
+        const poNum = textBody.replace(/^approve\s+po\s+/i, '').trim().toUpperCase();
+        const ok = await patchSupabase(`purchase_orders?po_number=eq.${encodeURIComponent(poNum)}`, {
+          status: 'Approved',
+        });
+        replyPayload = replyButtons(
+          fromNumber,
+          ok ? `PO Approved: *${poNum}*` : `Could not approve PO "${poNum}". Check the PO number.`,
+          [
+            { id: 'menu_payment', title: 'Payments' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]
+        );
       } else if (isAdminSender && lower.startsWith('approve ')) {
         const rest = textBody.trim().slice(8).trim();
         const firstSpace = rest.indexOf(' ');
@@ -1187,13 +1338,13 @@ export default async function handler(req: any, res: any) {
       // End-to-end Action 1: Share Estimate / BOQ to Customer via WhatsApp
       // e.g. "send estimate to 9876543210" or "share boq 9876543210"
       else if (/\b(send|share)\b/i.test(textBody) && /\b(estimate|boq|quote|quotation)\b/i.test(textBody)) {
-        const phoneMatch = textBody.replace(/[^0-9]/g, '').slice(-10);
-        if (phoneMatch.length === 10) {
+        const phoneMatch = extractIndianPhone10(textBody);
+        if (phoneMatch) {
           const customerTo = `91${phoneMatch}`;
           const estimateMsg =
             `Hello! Here is your construction estimate link from *VT Developers*:\n\n` +
             `• Project: ${registeredUser.site || 'VT BuildOS'}\n` +
-            `• View / Download BOQ: https://vt-buildos.vercel.app/?mode=admin&tab=boq\n\n` +
+            `• View / Download BOQ: https://vt-buildos.vercel.app/?mode=user&role=Customer\n\n` +
             `Reply here anytime for questions or site updates.`;
           const sendRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
             method: 'POST',
@@ -1235,8 +1386,7 @@ export default async function handler(req: any, res: any) {
       // End-to-end Action 2: Add / Use Stock directly in Supabase
       // e.g. "add 50 cement", "received 20 steel", "used 10 cement"
       else if (/\b(add|received|came|used|out)\b/i.test(textBody) && /\d+/.test(textBody) && /\b(cement|steel|sand|brick|bricks|aggregate)\b/i.test(textBody)) {
-        const qtyMatch = textBody.match(/\d+(?:\.\d+)?/);
-        const qty = qtyMatch ? Number(qtyMatch[0]) : 0;
+        const qty = extractStockQuantity(textBody);
         const matMatch = textBody.toLowerCase().match(/(cement|steel|sand|brick|aggregate)/);
         const matKw = matMatch ? matMatch[1] : '';
         const isOut = /\b(used|out)\b/i.test(textBody);
@@ -1340,6 +1490,71 @@ export default async function handler(req: any, res: any) {
           ]);
         }
       }
+      // Explicit write commands must run before generic payment/stock/keyword routes
+      else if (/^(po|order)\s*[:-]?\s+/i.test(textBody) && /\d/.test(textBody)) {
+        const cleaned = textBody.replace(/^(po|order)\s*[:-]?\s+/i, '').trim();
+        const amtMatch = cleaned.match(/(\d[\d,]*)\s*$/);
+        const amount = amtMatch ? Number(amtMatch[1].replace(/,/g, '')) : 0;
+        const supplier = (amtMatch ? cleaned.slice(0, amtMatch.index) : cleaned).trim() || 'General Supplier';
+        const poNumber = `PO-${Date.now().toString().slice(-5)}`;
+        const ok = await postSupabase('purchase_orders', {
+          po_number: poNumber,
+          supplier,
+          item: supplier,
+          amount,
+          status: 'Pending',
+        });
+        replyPayload = replyButtons(
+          fromNumber,
+          ok
+            ? `PO Created: *${poNumber}*\n• Supplier/Item: ${supplier}\n• Amount: ₹${amount.toLocaleString('en-IN')}\n• Status: Pending\n\nAdmin can reply "approve po ${poNumber}".`
+            : 'Could not create PO. Please try again.',
+          [
+            { id: 'menu_payment', title: 'Payments' },
+            { id: 'menu_stock', title: 'Stock Check' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]
+        );
+      } else if (/^(snag|issue|defect)\s*[:-]?\s+/i.test(textBody)) {
+        const desc = textBody.replace(/^(snag|issue|defect)\s*[:-]?\s+/i, '').trim().slice(0, 150);
+        const siteName = registeredUser.site || 'General Site';
+        const ok = await postSupabase('site_tasks', {
+          site: siteName,
+          title: `[SNAG] ${desc}`,
+          status: 'open',
+          created_by: registeredUser.name || 'WhatsApp',
+        });
+        replyPayload = replyButtons(
+          fromNumber,
+          ok ? `Snag Logged (${siteName}):\n• ${desc}\n\nReply "done <keyword>" once resolved.` : 'Could not log snag. Please try again.',
+          [
+            { id: 'menu_task', title: 'Open Tasks' },
+            { id: 'menu_status', title: 'Site Status' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]
+        );
+      } else if (/progress\s*(?:is|to|=|:)?\s*(\d{1,3})\s*%?/i.test(textBody)) {
+        const pct = Math.min(100, Math.max(0, Number(textBody.match(/progress\s*(?:is|to|=|:)?\s*(\d{1,3})\s*%?/i)?.[1] || 0)));
+        const projRows = await querySupabase('projects?select=id,name&limit=1');
+        const target = projRows && projRows[0];
+        if (target?.id) {
+          const ok = await patchSupabase(`projects?id=eq.${encodeURIComponent(target.id)}`, {
+            progress: pct,
+          });
+          replyPayload = replyButtons(
+            fromNumber,
+            ok ? `Progress Updated:\n• *${target.name}* is now *${pct}%* complete.` : 'Could not update progress.',
+            [
+              { id: 'menu_status', title: 'Site Status' },
+              { id: 'open_menu', title: 'Main Menu' },
+            ]
+          );
+        } else {
+          replyPayload = replyButtons(fromNumber, 'No project found to update progress.', [
+            { id: 'open_menu', title: 'Main Menu' },
+          ]);
+        }
+      }
       // Natural-language payment logging (EN / Tenglish / Telugu: e.g. "paid to mason 70000", "mastry ki 50000 pay chesam")
       else if (/\b(paid|pay|payment|cleared|settled|released|spent|given|expense|chesam|chesanu|chesamu|icham|ichanu|ichamu|kattam|kattanu|kharchu|karchu|advance)\b/i.test(textBody) && /\d{2,}/.test(textBody.replace(/,/g, ''))) {
         const cleanText = textBody.replace(/,/g, '');
@@ -1371,6 +1586,42 @@ export default async function handler(req: any, res: any) {
         } else {
           replyPayload = replyListMenu(fromNumber, registeredUser?.name);
         }
+      } else if (
+        /\d/.test(textBody) &&
+        (lower.includes('came') ||
+          lower.includes('present') ||
+          lower.includes('vacharu') ||
+          lower.includes('ochcharu') ||
+          lower.includes('వచ్చారు') ||
+          lower.includes('లోచ్చారు') ||
+          lower.includes('mason') ||
+          lower.includes('coolie') ||
+          lower.includes('కూలీ') ||
+          lower.includes('మేస్త్రి') ||
+          lower.includes('మేస్తురు'))
+      ) {
+        const siteName = registeredUser.site || 'General Site';
+        const today = new Date().toISOString().slice(0, 10);
+        const ok = await postSupabase('journal_entries', {
+          entry_date: today,
+          reference: `WA-ATT-${Date.now().toString().slice(-6)}`,
+          account: 'Attendance Log',
+          description: `${siteName}: ${textBody.slice(0, 180)}`,
+          debit: 0,
+          credit: 0,
+          project: siteName,
+        });
+        replyPayload = replyButtons(
+          fromNumber,
+          ok
+            ? `Attendance Logged (${siteName} · ${today}):\n• ${textBody.slice(0, 180)}`
+            : 'Could not save attendance. Please try again.',
+          [
+            { id: 'menu_attendance', title: 'Crew Roll' },
+            { id: 'menu_status', title: 'Site Status' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]
+        );
       }
       // Direct button / list reply routing
       else if (interactiveId === 'menu_attendance' || lower.includes('attendance') || lower.includes('crew')) {
@@ -1428,7 +1679,7 @@ export default async function handler(req: any, res: any) {
         lower.includes('money') ||
         lower.includes('ledger') ||
         lower.includes('balance') ||
-        lower.includes('po')
+        /\bpo\b/.test(lower)
       ) {
         const filterKw = interactiveId === 'menu_payment' ? '' : extractPaymentFilter(textBody);
         const paymentText = await buildPaymentReply(filterKw);
@@ -1458,115 +1709,6 @@ export default async function handler(req: any, res: any) {
           [
             { id: 'menu_status', title: 'Site Status' },
             { id: 'menu_attendance', title: 'Crew Roll' },
-            { id: 'open_menu', title: 'Main Menu' },
-          ]
-        );
-      } else if (/^(po|order)\s*[:\-]?\s+/i.test(textBody) && /\d/.test(textBody)) {
-        const cleaned = textBody.replace(/^(po|order)\s*[:\-]?\s+/i, '').trim();
-        const amtMatch = cleaned.match(/(\d[\d,]*)\s*$/);
-        const amount = amtMatch ? Number(amtMatch[1].replace(/,/g, '')) : 0;
-        const supplier = (amtMatch ? cleaned.slice(0, amtMatch.index) : cleaned).trim() || 'General Supplier';
-        const poNumber = `PO-${Date.now().toString().slice(-5)}`;
-        const ok = await postSupabase('purchase_orders', {
-          po_number: poNumber,
-          supplier,
-          amount,
-          status: 'Pending',
-        });
-        replyPayload = replyButtons(
-          fromNumber,
-          ok
-            ? `PO Created: *${poNumber}*\n• Supplier/Item: ${supplier}\n• Amount: ₹${amount.toLocaleString('en-IN')}\n• Status: Pending\n\nAdmin can reply "approve po ${poNumber}".`
-            : 'Could not create PO. Please try again.',
-          [
-            { id: 'menu_payment', title: 'Payments' },
-            { id: 'menu_stock', title: 'Stock Check' },
-            { id: 'open_menu', title: 'Main Menu' },
-          ]
-        );
-      } else if (isAdminSender && /^approve\s+po\s+/i.test(textBody)) {
-        const poNum = textBody.replace(/^approve\s+po\s+/i, '').trim().toUpperCase();
-        const ok = await patchSupabase(`purchase_orders?po_number=eq.${encodeURIComponent(poNum)}`, {
-          status: 'Approved',
-        });
-        replyPayload = replyButtons(
-          fromNumber,
-          ok ? `PO Approved: *${poNum}*` : `Could not approve PO "${poNum}". Check the PO number.`,
-          [
-            { id: 'menu_payment', title: 'Payments' },
-            { id: 'open_menu', title: 'Main Menu' },
-          ]
-        );
-      } else if (/^(snag|issue|defect)\s*[:\-]?\s+/i.test(textBody)) {
-        const desc = textBody.replace(/^(snag|issue|defect)\s*[:\-]?\s+/i, '').trim().slice(0, 150);
-        const siteName = registeredUser.site || 'General Site';
-        const ok = await postSupabase('site_tasks', {
-          site: siteName,
-          title: `[SNAG] ${desc}`,
-          status: 'open',
-          created_by: registeredUser.name || 'WhatsApp',
-        });
-        replyPayload = replyButtons(
-          fromNumber,
-          ok ? `Snag Logged (${siteName}):\n• ${desc}\n\nReply "done <keyword>" once resolved.` : 'Could not log snag. Please try again.',
-          [
-            { id: 'menu_task', title: 'Open Tasks' },
-            { id: 'menu_status', title: 'Site Status' },
-            { id: 'open_menu', title: 'Main Menu' },
-          ]
-        );
-      } else if (/progress\s*(?:is|to|=|:)?\s*(\d{1,3})\s*%?/i.test(textBody)) {
-        const pct = Math.min(100, Math.max(0, Number(textBody.match(/progress\s*(?:is|to|=|:)?\s*(\d{1,3})\s*%?/i)?.[1] || 0)));
-        const projRows = await querySupabase('projects?select=id,name&limit=1');
-        const target = projRows && projRows[0];
-        if (target?.id) {
-          const ok = await patchSupabase(`projects?id=eq.${encodeURIComponent(target.id)}`, {
-            progress: pct,
-          });
-          replyPayload = replyButtons(
-            fromNumber,
-            ok ? `Progress Updated:\n• *${target.name}* is now *${pct}%* complete.` : 'Could not update progress.',
-            [
-              { id: 'menu_status', title: 'Site Status' },
-              { id: 'open_menu', title: 'Main Menu' },
-            ]
-          );
-        } else {
-          replyPayload = replyButtons(fromNumber, 'No project found to update progress.', [
-            { id: 'open_menu', title: 'Main Menu' },
-          ]);
-        }
-      } else if (
-        /\d/.test(textBody) &&
-        (lower.includes('came') ||
-          lower.includes('present') ||
-          lower.includes('vacharu') ||
-          lower.includes('ochcharu') ||
-          lower.includes('వచ్చారు') ||
-          lower.includes('లోచ్చారు') ||
-          lower.includes('mason') ||
-          lower.includes('coolie') ||
-          lower.includes('కూలీ') ||
-          lower.includes('మేస్త్రి') ||
-          lower.includes('మేస్తురు'))
-      ) {
-        const siteName = registeredUser.site || 'General Site';
-        const today = new Date().toISOString().slice(0, 10);
-        const ok = await postSupabase('journal_entries', {
-          entry_date: today,
-          account: 'Attendance Log',
-          description: `${siteName}: ${textBody.slice(0, 180)}`,
-          debit: 0,
-          credit: 0,
-        });
-        replyPayload = replyButtons(
-          fromNumber,
-          ok
-            ? `Attendance Logged (${siteName} · ${today}):\n• ${textBody.slice(0, 180)}`
-            : 'Could not save attendance. Please try again.',
-          [
-            { id: 'menu_attendance', title: 'Crew Roll' },
-            { id: 'menu_status', title: 'Site Status' },
             { id: 'open_menu', title: 'Main Menu' },
           ]
         );
@@ -1662,7 +1804,7 @@ export default async function handler(req: any, res: any) {
         if (routed?.intent === 'log_payment' && Number(routed.amount) > 0) {
           const amt = Number(routed.amount);
           const ref = `WA-${Date.now().toString().slice(-6)}`;
-          const cat = routed.category || categorizeExpense(routed.description || textBody);
+          const cat = routed.category || categorizePayment(routed.description || textBody);
           const desc = (routed.description || textBody).slice(0, 220);
           if (amt >= 25000 && voiceTranscript) {
             replyPayload = replyButtons(
@@ -1726,6 +1868,7 @@ export default async function handler(req: any, res: any) {
           const desc = (routed.description || textBody).slice(0, 180);
           const ok = await postSupabase('journal_entries', {
             entry_date: today,
+            reference: `WA-ATT-${Date.now().toString().slice(-6)}`,
             account: 'Attendance Log',
             description: `${siteName}: ${desc}`,
             debit: 0,
@@ -1745,6 +1888,7 @@ export default async function handler(req: any, res: any) {
           const ok = await postSupabase('purchase_orders', {
             po_number: poNumber,
             supplier: routed.supplier || 'General Supplier',
+            item: routed.item || routed.description || routed.supplier || 'Site Material',
             amount: Number(routed.amount),
             status: 'Pending',
           });

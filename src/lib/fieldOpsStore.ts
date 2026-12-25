@@ -138,8 +138,27 @@ export interface BOQProposal {
   customRates?: Record<string, number | undefined>;
 }
 
+export interface SiteRecord {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface SiteBucket {
+  workers: WorkerAttendance[];
+  yesterdaySnapshot: Record<string, 'P' | 'H' | 'A'>;
+  materials: InventoryItem[];
+  approvals: ApprovalItem[];
+  auditLog: AuditEntry[];
+  photoCount: number;
+  tasks: FieldTask[];
+}
+
 export interface FieldOpsState {
+  activeSiteId: string;
   siteName: string;
+  sites: SiteRecord[];
+  siteData: Record<string, SiteBucket>;
   workers: WorkerAttendance[];
   yesterdaySnapshot: Record<string, 'P' | 'H' | 'A'>;
   materials: InventoryItem[];
@@ -350,73 +369,221 @@ const DEFAULT_WORKERS: WorkerAttendance[] = demoWorkers.slice(0, 6).map((w) => (
   ...w,
 }));
 
-const buildDefaultState = (): FieldOpsState => ({
-  siteName: 'VT Grandeur Luxury Towers',
-  workers: DEFAULT_WORKERS,
-  yesterdaySnapshot: DEFAULT_WORKERS.reduce<Record<string, 'P' | 'H' | 'A'>>((acc, w) => {
-    acc[w.id] = w.status === 'H' ? 'H' : 'P';
+export function slugifySiteId(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'default-site';
+}
+
+const DEFAULT_SITE_NAMES = [
+  'VT Grandeur Luxury Towers',
+  'VT Lakefront Smart Villas',
+  'VT Horizon Commercial Hub',
+] as const;
+
+function createIsolatedSiteBucket(siteName: string, siteId: string, seededDefault = false): SiteBucket {
+  if (seededDefault) {
+    const workers = DEFAULT_WORKERS.map((w) => ({ ...w }));
+    const materials = DEFAULT_MATERIALS.map((m) => ({ ...m }));
+    return {
+      workers,
+      yesterdaySnapshot: workers.reduce<Record<string, 'P' | 'H' | 'A'>>((acc, w) => {
+        acc[w.id] = w.status === 'H' ? 'H' : 'P';
+        return acc;
+      }, {}),
+      materials,
+      approvals: [
+        {
+          id: 'apr-seed-1',
+          kind: 'Safety',
+          title: 'Uninsulated cable flagged near 2F stairwell',
+          detail: 'Submitted from Block B inspection walk. Electrical team notified.',
+          from: 'Raju Narayana · Supervisor',
+          site: siteName,
+          createdAt: new Date(Date.now() - 18 * 60 * 1000).toISOString(),
+          urgent: true,
+          status: 'pending',
+          gpsLabel: '17.4319°N, 78.4071°E',
+        },
+        {
+          id: 'apr-seed-2',
+          kind: 'Material',
+          title: 'Request: 50 bags OPC 53 Cement for slab pour',
+          detail: 'Reserve approaches minimum safety threshold if pour starts tomorrow.',
+          from: 'Lakshmi Devi · Storekeeper',
+          site: siteName,
+          createdAt: new Date(Date.now() - 65 * 60 * 1000).toISOString(),
+          urgent: false,
+          status: 'pending',
+        },
+      ],
+      auditLog: [
+        {
+          id: 'aud-seed-1',
+          at: new Date(Date.now() - 95 * 60 * 1000).toISOString(),
+          actor: 'System',
+          action: 'Initialized daily muster from yesterday baseline',
+          site: siteName,
+          kind: 'System',
+        },
+      ],
+      photoCount: 0,
+      tasks: [
+        { id: 'tsk-1', title: '2nd floor column curing & water check', block: 'Block B', bucket: 'today', done: false },
+        { id: 'tsk-2', title: 'Inspect stairwell rebar tie spacing', block: 'Block A', bucket: 'today', done: false },
+        { id: 'tsk-3', title: 'Slab shuttering leveling verification', block: 'Block B', bucket: 'upcoming', done: false },
+        { id: 'tsk-4', title: 'Foundation concrete pour & slump sign-off', block: 'Block A', bucket: 'done', done: true },
+      ],
+    };
+  }
+
+  const workers = DEFAULT_WORKERS.map((w, idx) => ({
+    ...w,
+    id: `${siteId}-w-${idx + 1}`,
+    assignedSite: siteName,
+    status: 'P' as const,
+    toPayToday: w.dailyWage,
+  }));
+  const materials = DEFAULT_MATERIALS.map((m, idx) => ({
+    ...m,
+    id: `${siteId}-m-${idx + 1}`,
+  }));
+
+  return {
+    workers,
+    yesterdaySnapshot: workers.reduce<Record<string, 'P' | 'H' | 'A'>>((acc, w) => {
+      acc[w.id] = 'P';
+      return acc;
+    }, {}),
+    materials,
+    approvals: [],
+    auditLog: [
+      {
+        id: `aud-init-${siteId}`,
+        at: new Date().toISOString(),
+        actor: 'System',
+        action: `Initialized isolated workspace for ${siteName}`,
+        site: siteName,
+        kind: 'System',
+      },
+    ],
+    photoCount: 0,
+    tasks: [],
+  };
+}
+
+function buildSnapshotFromWorkers(workers: WorkerAttendance[]): Record<string, 'P' | 'H' | 'A'> {
+  return workers.reduce<Record<string, 'P' | 'H' | 'A'>>((acc, w) => {
+    acc[w.id] = w.status === 'H' ? 'H' : w.status === 'A' ? 'A' : 'P';
     return acc;
-  }, {}),
-  materials: DEFAULT_MATERIALS,
-  approvals: [
-    {
-      id: 'apr-seed-1',
-      kind: 'Safety',
-      title: 'Uninsulated cable flagged near 2F stairwell',
-      detail: 'Submitted from Block B inspection walk. Electrical team notified.',
-      from: 'Raju Narayana · Supervisor',
-      site: 'VT Grandeur Luxury Towers',
-      createdAt: new Date(Date.now() - 18 * 60 * 1000).toISOString(),
-      urgent: true,
-      status: 'pending',
-      gpsLabel: '17.4319°N, 78.4071°E',
+  }, {});
+}
+
+function syncActiveSiteBucket(current: FieldOpsState): FieldOpsState {
+  const bucket: SiteBucket = {
+    workers: current.workers,
+    yesterdaySnapshot: current.yesterdaySnapshot,
+    materials: current.materials,
+    approvals: current.approvals,
+    auditLog: current.auditLog,
+    photoCount: current.photoCount,
+    tasks: current.tasks,
+  };
+  return {
+    ...current,
+    siteData: {
+      ...current.siteData,
+      [current.activeSiteId]: bucket,
     },
-    {
-      id: 'apr-seed-2',
-      kind: 'Material',
-      title: 'Request: 50 bags OPC 53 Cement for slab pour',
-      detail: 'Reserve approaches minimum safety threshold if pour starts tomorrow.',
-      from: 'Lakshmi Devi · Storekeeper',
-      site: 'VT Grandeur Luxury Towers',
-      createdAt: new Date(Date.now() - 65 * 60 * 1000).toISOString(),
-      urgent: false,
-      status: 'pending',
+  };
+}
+
+function projectSiteBucket(current: FieldOpsState, targetSite: SiteRecord, bucket: SiteBucket): FieldOpsState {
+  return {
+    ...current,
+    activeSiteId: targetSite.id,
+    siteName: targetSite.name,
+    workers: bucket.workers,
+    yesterdaySnapshot: bucket.yesterdaySnapshot,
+    materials: bucket.materials,
+    approvals: bucket.approvals,
+    auditLog: bucket.auditLog,
+    photoCount: bucket.photoCount,
+    tasks: bucket.tasks,
+    siteData: {
+      ...current.siteData,
+      [targetSite.id]: bucket,
     },
-  ],
-  auditLog: [
-    {
-      id: 'aud-seed-1',
-      at: new Date(Date.now() - 95 * 60 * 1000).toISOString(),
-      actor: 'System',
-      action: 'Initialized daily muster from yesterday baseline',
-      site: 'VT Grandeur Luxury Towers',
-      kind: 'System',
-    },
-  ],
-  photoCount: 0,
-  tasks: [
-    { id: 'tsk-1', title: '2nd floor column curing & water check', block: 'Block B', bucket: 'today', done: false },
-    { id: 'tsk-2', title: 'Inspect stairwell rebar tie spacing', block: 'Block A', bucket: 'today', done: false },
-    { id: 'tsk-3', title: 'Slab shuttering leveling verification', block: 'Block B', bucket: 'upcoming', done: false },
-    { id: 'tsk-4', title: 'Foundation concrete pour & slump sign-off', block: 'Block A', bucket: 'done', done: true },
-  ],
-  team: [
-    { id: 'tm-1', name: 'Raju Narayana', role: 'Supervisor', site: 'VT Grandeur Luxury Towers', lang: 'te', easyMode: true, active: true, contact: '+91 98480 11223' },
-    { id: 'tm-2', name: 'Lakshmi Devi', role: 'Supervisor', site: 'VT Grandeur Luxury Towers', lang: 'te', easyMode: true, active: true, contact: '+91 98480 33114' },
-    { id: 'tm-3', name: 'Ananya Rao', role: 'Customer', site: 'VT Lakefront Smart Villas', lang: 'en', easyMode: true, active: true, contact: '+91 98480 77889' },
-    { id: 'tm-4', name: 'Suresh Sharma', role: 'Owner', site: 'All 3 Active Sites', lang: 'en', easyMode: false, active: true, contact: '+91 98480 55442' },
-    { id: 'tm-5', name: 'Kiran Steel Co.', role: 'Supplier', site: 'VT Horizon Commercial Hub', lang: 'hi', easyMode: true, active: true, contact: '+91 98480 66221' },
-  ],
-  leads: [],
-  paymentClaims: DEFAULT_PAYMENT_CLAIMS,
-  journalEntries: initialJournalEntries,
-  purchaseOrders: initialPurchaseOrders,
-  dailyReports: DEFAULT_DAILY_REPORTS,
-  hazards: DEFAULT_HAZARDS,
-  inspections: [],
-  milestones: DEFAULT_MILESTONES,
-  boqProposals: [],
-});
+  };
+}
+
+function normalizeSiteBucket(raw: Partial<SiteBucket> | undefined, siteName: string, siteId: string): SiteBucket {
+  if (!raw || !Array.isArray(raw.workers) || !Array.isArray(raw.materials)) {
+    return createIsolatedSiteBucket(siteName, siteId, false);
+  }
+  const workers = raw.workers;
+  const yesterdaySnapshot =
+    raw.yesterdaySnapshot && typeof raw.yesterdaySnapshot === 'object' && !Array.isArray(raw.yesterdaySnapshot)
+      ? raw.yesterdaySnapshot
+      : buildSnapshotFromWorkers(workers);
+  return {
+    workers,
+    yesterdaySnapshot,
+    materials: raw.materials,
+    approvals: Array.isArray(raw.approvals) ? raw.approvals : [],
+    auditLog: Array.isArray(raw.auditLog) ? raw.auditLog : [],
+    photoCount: typeof raw.photoCount === 'number' && Number.isFinite(raw.photoCount) ? raw.photoCount : 0,
+    tasks: Array.isArray(raw.tasks) ? raw.tasks : [],
+  };
+}
+
+const buildDefaultState = (): FieldOpsState => {
+  const nowIso = new Date().toISOString();
+  const sites: SiteRecord[] = DEFAULT_SITE_NAMES.map((name) => ({
+    id: slugifySiteId(name),
+    name,
+    createdAt: nowIso,
+  }));
+  const siteData: Record<string, SiteBucket> = {};
+  sites.forEach((site, idx) => {
+    siteData[site.id] = createIsolatedSiteBucket(site.name, site.id, idx === 0);
+  });
+  const activeSite = sites[0];
+  const activeBucket = siteData[activeSite.id];
+
+  return {
+    activeSiteId: activeSite.id,
+    siteName: activeSite.name,
+    sites,
+    siteData,
+    workers: activeBucket.workers,
+    yesterdaySnapshot: activeBucket.yesterdaySnapshot,
+    materials: activeBucket.materials,
+    approvals: activeBucket.approvals,
+    auditLog: activeBucket.auditLog,
+    photoCount: activeBucket.photoCount,
+    tasks: activeBucket.tasks,
+    team: [
+      { id: 'tm-1', name: 'Raju Narayana', role: 'Supervisor', site: 'VT Grandeur Luxury Towers', lang: 'te', easyMode: true, active: true, contact: '+91 98480 11223' },
+      { id: 'tm-2', name: 'Lakshmi Devi', role: 'Supervisor', site: 'VT Grandeur Luxury Towers', lang: 'te', easyMode: true, active: true, contact: '+91 98480 33114' },
+      { id: 'tm-3', name: 'Ananya Rao', role: 'Customer', site: 'VT Lakefront Smart Villas', lang: 'en', easyMode: true, active: true, contact: '+91 98480 77889' },
+      { id: 'tm-4', name: 'Suresh Sharma', role: 'Owner', site: 'All 3 Active Sites', lang: 'en', easyMode: false, active: true, contact: '+91 98480 55442' },
+      { id: 'tm-5', name: 'Kiran Steel Co.', role: 'Supplier', site: 'VT Horizon Commercial Hub', lang: 'hi', easyMode: true, active: true, contact: '+91 98480 66221' },
+    ],
+    leads: [],
+    paymentClaims: DEFAULT_PAYMENT_CLAIMS,
+    journalEntries: initialJournalEntries,
+    purchaseOrders: initialPurchaseOrders,
+    dailyReports: DEFAULT_DAILY_REPORTS,
+    hazards: DEFAULT_HAZARDS,
+    inspections: [],
+    milestones: DEFAULT_MILESTONES,
+    boqProposals: [],
+  };
+};
 
 function normalizeLegacyRole(role: string): TeamMember['role'] {
   if (role === 'Administrator' || role === 'Finance Manager' || role === 'Project Manager') {
@@ -435,18 +602,14 @@ function loadState(): FieldOpsState {
     if (!raw) return buildDefaultState();
     const parsed = JSON.parse(raw) as Partial<FieldOpsState>;
     const defaults = buildDefaultState();
-    if (!Array.isArray(parsed.workers) || !Array.isArray(parsed.materials)) {
-      return defaults;
-    }
     const team = Array.isArray(parsed.team)
       ? parsed.team.map((m) => ({
           ...m,
           role: normalizeLegacyRole(m.role as string),
         }))
       : defaults.team;
-    return {
-      ...defaults,
-      ...parsed,
+
+    const sharedFields = {
       team,
       leads: Array.isArray(parsed.leads) ? parsed.leads : [],
       paymentClaims: Array.isArray(parsed.paymentClaims) ? parsed.paymentClaims : DEFAULT_PAYMENT_CLAIMS,
@@ -457,11 +620,93 @@ function loadState(): FieldOpsState {
       inspections: Array.isArray(parsed.inspections) ? parsed.inspections : [],
       milestones: Array.isArray(parsed.milestones) ? parsed.milestones : DEFAULT_MILESTONES,
       boqProposals: Array.isArray(parsed.boqProposals) ? parsed.boqProposals : [],
-      approvals: Array.isArray(parsed.approvals) ? parsed.approvals : defaults.approvals,
-      auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : defaults.auditLog,
-      tasks: Array.isArray(parsed.tasks) ? parsed.tasks : defaults.tasks,
-      siteName: typeof parsed.siteName === 'string' && parsed.siteName.trim() ? parsed.siteName : defaults.siteName,
     };
+
+    const hasSiteData =
+      parsed.siteData !== null &&
+      typeof parsed.siteData === 'object' &&
+      !Array.isArray(parsed.siteData);
+
+    // Migrate legacy flat vt_field_ops_v1 payloads cleanly into the active site bucket.
+    if (!hasSiteData) {
+      if (!Array.isArray(parsed.workers) || !Array.isArray(parsed.materials)) {
+        return defaults;
+      }
+      const legacySiteName =
+        typeof parsed.siteName === 'string' && parsed.siteName.trim()
+          ? parsed.siteName.trim()
+          : defaults.siteName;
+      const legacySiteId = slugifySiteId(legacySiteName);
+      const migratedBucket: SiteBucket = {
+        workers: parsed.workers,
+        yesterdaySnapshot:
+          parsed.yesterdaySnapshot &&
+          typeof parsed.yesterdaySnapshot === 'object' &&
+          !Array.isArray(parsed.yesterdaySnapshot)
+            ? parsed.yesterdaySnapshot
+            : buildSnapshotFromWorkers(parsed.workers),
+        materials: parsed.materials,
+        approvals: Array.isArray(parsed.approvals) ? parsed.approvals : defaults.approvals,
+        auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : defaults.auditLog,
+        photoCount:
+          typeof parsed.photoCount === 'number' && Number.isFinite(parsed.photoCount)
+            ? parsed.photoCount
+            : 0,
+        tasks: Array.isArray(parsed.tasks) ? parsed.tasks : defaults.tasks,
+      };
+
+      const existingDefault = defaults.sites.find((s) => s.id === legacySiteId);
+      const targetSite: SiteRecord = existingDefault ?? {
+        id: legacySiteId,
+        name: legacySiteName,
+        createdAt: new Date().toISOString(),
+      };
+      const mergedSites = existingDefault ? [...defaults.sites] : [targetSite, ...defaults.sites];
+      const mergedSiteData: Record<string, SiteBucket> = {
+        ...defaults.siteData,
+        [legacySiteId]: migratedBucket,
+      };
+
+      return projectSiteBucket(
+        {
+          ...defaults,
+          ...sharedFields,
+          sites: mergedSites,
+          siteData: mergedSiteData,
+        },
+        targetSite,
+        migratedBucket
+      );
+    }
+
+    const rawSites = Array.isArray(parsed.sites)
+      ? parsed.sites.filter(
+          (s): s is SiteRecord =>
+            Boolean(s) && typeof s.id === 'string' && s.id.trim() !== '' && typeof s.name === 'string' && s.name.trim() !== ''
+        )
+      : [];
+    const sites = rawSites.length > 0 ? rawSites : defaults.sites;
+    const rawSiteData = parsed.siteData as Record<string, Partial<SiteBucket>>;
+    const normalizedSiteData: Record<string, SiteBucket> = {};
+    for (const site of sites) {
+      normalizedSiteData[site.id] = normalizeSiteBucket(rawSiteData[site.id], site.name, site.id);
+    }
+    const activeSite =
+      sites.find((s) => s.id === parsed.activeSiteId) ??
+      sites.find((s) => s.name === parsed.siteName) ??
+      sites[0];
+    const activeBucket = normalizedSiteData[activeSite.id];
+
+    return projectSiteBucket(
+      {
+        ...defaults,
+        ...sharedFields,
+        sites,
+        siteData: normalizedSiteData,
+      },
+      activeSite,
+      activeBucket
+    );
   } catch {
     return buildDefaultState();
   }
@@ -471,14 +716,23 @@ let state: FieldOpsState = loadState();
 const listeners = new Set<() => void>();
 
 function emit() {
+  state = syncActiveSiteBucket(state);
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Quota fallback: drop oldest base64 photos from approvals while preserving ledger rows
+    // Quota fallback: drop oldest base64 photos from approvals across active & stored site buckets
     try {
+      const trimmedSiteData: Record<string, SiteBucket> = {};
+      for (const [siteId, bucket] of Object.entries(state.siteData)) {
+        trimmedSiteData[siteId] = {
+          ...bucket,
+          approvals: bucket.approvals.map((a, idx) => (idx >= 5 ? { ...a, photoDataUrl: undefined } : a)),
+        };
+      }
       const trimmed: FieldOpsState = {
         ...state,
         approvals: state.approvals.map((a, idx) => (idx >= 5 ? { ...a, photoDataUrl: undefined } : a)),
+        siteData: trimmedSiteData,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
       state = trimmed;
@@ -531,9 +785,64 @@ function makeAudit(actor: string, action: string, kind: AuditEntry['kind'], site
 }
 
 export const fieldOpsActions = {
-  setSiteName(siteName: string) {
-    state = { ...state, siteName };
+  selectSite(siteIdOrName: string): SiteRecord | null {
+    const trimmed = siteIdOrName.trim();
+    if (!trimmed) return null;
+    const synced = syncActiveSiteBucket(state);
+    const slug = slugifySiteId(trimmed);
+    const lower = trimmed.toLowerCase();
+    const matched = synced.sites.find(
+      (s) => s.id === trimmed || s.id === slug || s.name.toLowerCase() === lower
+    );
+    if (matched) {
+      const bucket = synced.siteData[matched.id] ?? createIsolatedSiteBucket(matched.name, matched.id, false);
+      state = projectSiteBucket(synced, matched, bucket);
+      emit();
+      return matched;
+    }
+    return fieldOpsActions.createSite(trimmed);
+  },
+
+  createSite(name: string): SiteRecord | null {
+    const trimmed = name.trim();
+    if (!trimmed) return null;
+    const synced = syncActiveSiteBucket(state);
+    const siteId = slugifySiteId(trimmed);
+    const lower = trimmed.toLowerCase();
+    const existing = synced.sites.find(
+      (s) => s.id === siteId || s.name.toLowerCase() === lower
+    );
+    if (existing) {
+      const bucket = synced.siteData[existing.id] ?? createIsolatedSiteBucket(existing.name, existing.id, false);
+      state = projectSiteBucket(synced, existing, bucket);
+      emit();
+      return existing;
+    }
+    const newSite: SiteRecord = {
+      id: siteId,
+      name: trimmed,
+      createdAt: new Date().toISOString(),
+    };
+    const newBucket = createIsolatedSiteBucket(trimmed, siteId, false);
+    state = projectSiteBucket(
+      {
+        ...synced,
+        sites: [...synced.sites, newSite],
+      },
+      newSite,
+      newBucket
+    );
     emit();
+    return newSite;
+  },
+
+  setSiteName(siteName: string) {
+    fieldOpsActions.selectSite(siteName);
+  },
+
+  reloadFromStorage() {
+    state = loadState();
+    listeners.forEach((l) => l());
   },
 
   setWorkerStatus(workerId: string, status: 'P' | 'H' | 'A', actor = 'Supervisor') {

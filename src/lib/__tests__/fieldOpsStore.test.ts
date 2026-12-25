@@ -163,4 +163,142 @@ describe('fieldOpsStore', () => {
     expect(found?.customFloorAreas).toEqual({ 0: 1100 });
     expect(found?.customRates).toEqual({ cement: 410, steel: 68000 });
   });
+
+  it('isolates workers, materials, approvals, tasks, photoCount, and auditLog across sites', () => {
+    const initialGrandeur = readPersisted();
+    const grandeurWorkerId = initialGrandeur.workers[0].id;
+    const grandeurWorkerStatus = initialGrandeur.workers[0].status;
+    const grandeurCement = initialGrandeur.materials[0];
+    const grandeurCementStock = grandeurCement.closingStock;
+    const grandeurTasksCount = initialGrandeur.tasks.length;
+    const grandeurApprovalsCount = initialGrandeur.approvals.length;
+    const grandeurAuditCount = initialGrandeur.auditLog.length;
+
+    const created = fieldOpsActions.createSite('Skyline Block B');
+    expect(created).not.toBeNull();
+    expect(created?.id).toBe('skyline-block-b');
+
+    const skylineInitial = readPersisted();
+    expect(skylineInitial.activeSiteId).toBe('skyline-block-b');
+    expect(skylineInitial.siteName).toBe('Skyline Block B');
+    expect(skylineInitial.tasks).toHaveLength(0);
+    expect(skylineInitial.approvals).toHaveLength(0);
+
+    // Mutate attendance, cement stock, tasks, and photo approvals on Skyline Block B
+    fieldOpsActions.setWorkerStatus(skylineInitial.workers[0].id, 'A', 'Supervisor');
+    fieldOpsActions.stepMaterial(skylineInitial.materials[0].id, 25, 'Supervisor');
+    fieldOpsActions.addTask({ title: 'Pour Block B footing', block: 'B1', bucket: 'today' }, 'Supervisor');
+    fieldOpsActions.submitApproval({
+      kind: 'Photo',
+      title: 'Skyline gate proof',
+      detail: 'Morning check-in',
+      from: 'Supervisor',
+      urgent: false,
+      photoDataUrl: 'data:image/png;base64,AAAA',
+    });
+
+    const skylineMutated = readPersisted();
+    expect(skylineMutated.workers[0].status).toBe('A');
+    expect(skylineMutated.materials[0].closingStock).toBe(grandeurCementStock + 25);
+    expect(skylineMutated.tasks).toHaveLength(1);
+    expect(skylineMutated.approvals).toHaveLength(1);
+    expect(skylineMutated.photoCount).toBe(1);
+
+    // Switch back to VT Grandeur Luxury Towers — nothing may be overwritten
+    fieldOpsActions.selectSite('VT Grandeur Luxury Towers');
+    const backToGrandeur = readPersisted();
+    expect(backToGrandeur.siteName).toBe('VT Grandeur Luxury Towers');
+    expect(backToGrandeur.workers.find((w) => w.id === grandeurWorkerId)?.status).toBe(grandeurWorkerStatus);
+    expect(backToGrandeur.materials.find((m) => m.id === grandeurCement.id)?.closingStock).toBe(grandeurCementStock);
+    expect(backToGrandeur.tasks).toHaveLength(grandeurTasksCount);
+    expect(backToGrandeur.approvals).toHaveLength(grandeurApprovalsCount);
+    expect(backToGrandeur.photoCount).toBe(0);
+    expect(backToGrandeur.auditLog).toHaveLength(grandeurAuditCount);
+
+    // Switch back by slug and case-insensitive name — Skyline changes remain intact
+    fieldOpsActions.selectSite('skyline-block-b');
+    expect(readPersisted().materials[0].closingStock).toBe(grandeurCementStock + 25);
+
+    fieldOpsActions.selectSite('VT Grandeur Luxury Towers');
+    fieldOpsActions.selectSite('skyline block b');
+    const restoredSkyline = readPersisted();
+    expect(restoredSkyline.workers[0].status).toBe('A');
+    expect(restoredSkyline.tasks[0]?.title).toBe('Pour Block B footing');
+    expect(restoredSkyline.photoCount).toBe(1);
+  });
+
+  it('migrates legacy flat vt_field_ops_v1 payloads into the active site bucket', () => {
+    const legacyPayload = {
+      siteName: 'Legacy Tower',
+      workers: [
+        {
+          id: 'lw-1',
+          name: 'Legacy Mason',
+          role: 'Mason',
+          category: 'Mason',
+          dailyWage: 800,
+          assignedSite: 'Legacy Tower',
+          status: 'H',
+          toPayToday: 400,
+          mobile: '9999999999',
+        },
+      ],
+      materials: [
+        {
+          id: 'lm-1',
+          name: 'Legacy Cement',
+          category: 'Cement',
+          unit: 'Bags',
+          openingStock: 40,
+          purchased: 0,
+          issued: 5,
+          closingStock: 35,
+          minSafetyLevel: 10,
+          unitRate: 380,
+          lastUpdated: 'Earlier',
+        },
+      ],
+      approvals: [],
+      auditLog: [],
+      photoCount: 3,
+      tasks: [{ id: 'lt-1', title: 'Legacy inspection', block: 'A', bucket: 'today', done: false }],
+    };
+
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(legacyPayload));
+    fieldOpsActions.reloadFromStorage();
+    fieldOpsActions.selectSite('VT Grandeur Luxury Towers');
+
+    const atGrandeur = readPersisted();
+    expect(atGrandeur.siteData['legacy-tower']).toBeDefined();
+    expect(atGrandeur.siteData['legacy-tower'].materials[0].closingStock).toBe(35);
+    expect(atGrandeur.siteData['legacy-tower'].tasks[0]?.title).toBe('Legacy inspection');
+    expect(atGrandeur.siteData['legacy-tower'].photoCount).toBe(3);
+
+    fieldOpsActions.selectSite('legacy-tower');
+    const backToLegacy = readPersisted();
+    expect(backToLegacy.activeSiteId).toBe('legacy-tower');
+    expect(backToLegacy.siteName).toBe('Legacy Tower');
+    expect(backToLegacy.workers[0]?.name).toBe('Legacy Mason');
+    expect(backToLegacy.materials[0]?.closingStock).toBe(35);
+  });
+
+  it('handles Site Gate QR deep links and prevents duplicate sites on case differences', () => {
+    const beforeCount = readPersisted().sites.length;
+
+    // Matching seeded site by slug does not create a duplicate
+    const lakefront = fieldOpsActions.selectSite('vt-lakefront-smart-villas');
+    expect(lakefront?.name).toBe('VT Lakefront Smart Villas');
+    expect(readPersisted().sites).toHaveLength(beforeCount);
+
+    // Unknown QR site name creates and selects an isolated bucket
+    const qrSite = fieldOpsActions.selectSite('Gate QR Site X');
+    expect(qrSite?.id).toBe('gate-qr-site-x');
+    expect(readPersisted().activeSiteId).toBe('gate-qr-site-x');
+    expect(readPersisted().sites).toHaveLength(beforeCount + 1);
+
+    // Duplicate create with different casing & whitespace reuses existing site
+    const dup = fieldOpsActions.createSite('  gate qr site x  ');
+    expect(dup?.id).toBe('gate-qr-site-x');
+    expect(readPersisted().sites).toHaveLength(beforeCount + 1);
+  });
 });

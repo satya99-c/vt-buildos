@@ -119,11 +119,15 @@ export const App: React.FC = () => {
   ) => {
     try {
       const url = new URL(window.location.href);
+      const existingSite = url.searchParams.get('site');
       url.search = '';
       if (nextMode === 'user') {
         url.searchParams.set('mode', 'user');
         url.searchParams.set('role', nextRole);
         url.searchParams.set('lang', nextLang);
+        if (existingSite) {
+          url.searchParams.set('site', existingSite);
+        }
       } else if (nextMode === 'command') {
         url.searchParams.set('mode', 'command');
       } else if (nextMode === 'admin') {
@@ -189,7 +193,7 @@ export const App: React.FC = () => {
         if (urlRole) setCurrentRole(urlRole);
         if (urlLang === 'en' || urlLang === 'te' || urlLang === 'hi') setFieldLang(urlLang);
         setActiveTab(urlTab || 'dashboard');
-        if (urlSite) fieldOpsActions.setSiteName(urlSite);
+        if (urlSite) fieldOpsActions.selectSite(urlSite);
       } catch {
         // ignore
       }
@@ -205,7 +209,7 @@ export const App: React.FC = () => {
       const urlSite = params.get('site');
       const urlRole = parseValidRole(params.get('role'));
       const urlTab = params.get('tab');
-      if (urlSite) fieldOpsActions.setSiteName(urlSite);
+      if (urlSite) fieldOpsActions.selectSite(urlSite);
       if (urlRole) setCurrentRole(urlRole);
       if (urlTab) setActiveTab(urlTab);
       const urlMode = params.get('mode');

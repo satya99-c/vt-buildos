@@ -263,7 +263,9 @@ export const UserShell: React.FC<UserShellProps> = ({
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-3 sm:space-y-4">
         <FieldTopBar
           role={role}
+          activeSiteId={ops.activeSiteId}
           activeSiteName={activeSiteName}
+          sites={ops.sites}
           isOnline={isOnline}
           theme={theme}
           lang={lang}
@@ -271,6 +273,15 @@ export const UserShell: React.FC<UserShellProps> = ({
           siteGateLocked={siteGateLocked}
           pendingCount={pendingCount}
           fieldSection={fieldSection}
+          onSelectSite={(id) => {
+            const s = fieldOpsActions.selectSite(id);
+            if (s) notify(`Site: ${s.name}`);
+          }}
+          onCreateSite={(name) => {
+            const s = fieldOpsActions.createSite(name);
+            if (s) notify(`Created site: ${s.name}`);
+            return s;
+          }}
           onToggleTheme={onToggleTheme}
           onSelectLang={onSelectLang}
           onOpenWhatsApp={openWhatsApp}

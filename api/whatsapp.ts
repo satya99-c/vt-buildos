@@ -638,6 +638,40 @@ async function routeIntentWithLLM(
   }
 }
 
+async function buildDuesReply(): Promise<string> {
+  const [pos, dueJournals] = await Promise.all([
+    querySupabase('purchase_orders?select=po_number,supplier,amount,status,payment_due&status=neq.Paid&order=created_at.desc&limit=20'),
+    querySupabase('journal_entries?select=reference,account,description,debit,credit,entry_date&or=(credit.gt.0,description.ilike.*DUE*)&order=entry_date.desc&limit=50'),
+  ]);
+  const parts: string[] = ['VT BuildOS · Pending Dues'];
+  let grandTotal = 0;
+
+  if (pos && pos.length > 0) {
+    const poTotal = pos.reduce((s, p) => s + Number(p.amount || 0), 0);
+    grandTotal += poTotal;
+    parts.push(`\nUnpaid Purchase Orders (${formatInr(poTotal)}):`);
+    pos.forEach((p) => {
+      parts.push(`• ${p.po_number || 'PO'} · ${p.supplier || 'Supplier'}: ${formatInr(p.amount)} (${p.status || 'Pending'})`);
+    });
+  }
+
+  if (dueJournals && dueJournals.length > 0) {
+    const jTotal = dueJournals.reduce((s, j) => s + (Number(j.credit || 0) || 0), 0);
+    grandTotal += jTotal;
+    parts.push(`\nLedger Dues (${dueJournals.length} entries · ${formatInr(jTotal)}):`);
+    dueJournals.slice(0, 15).forEach((j) => {
+      const amt = Number(j.credit || 0) || Number(j.debit || 0);
+      parts.push(`• ${j.entry_date || ''} · ${j.description || j.account}: ${formatInr(amt)}`);
+    });
+  }
+
+  if (grandTotal === 0 && (!pos || pos.length === 0) && (!dueJournals || dueJournals.length === 0)) {
+    return 'VT BuildOS · Pending Dues\n\nNo pending dues found! All recorded payments are settled.';
+  }
+  parts.push(`\nTotal Outstanding Due: *${formatInr(grandTotal)}*`);
+  return parts.join('\n');
+}
+
 async function buildTasksReply(): Promise<string> {
   const rows = await querySupabase('site_tasks?select=site,title,status,created_by&status=eq.open&order=created_at.desc&limit=15');
   if (!rows || rows.length === 0) return 'No open site tasks right now. Text "task: <work>" to add one.';
@@ -1576,6 +1610,21 @@ export default async function handler(req: any, res: any) {
             { id: 'open_menu', title: 'Main Menu' },
           ]
         );
+      } else if (
+        lower === 'due' ||
+        lower === 'dues' ||
+        lower.includes('pending due') ||
+        lower.includes('pending payment') ||
+        lower.includes('balance due') ||
+        lower.includes('entha due') ||
+        lower.includes('baki') ||
+        lower.includes('unpaid')
+      ) {
+        const duesText = await buildDuesReply();
+        replyPayload = replyButtons(fromNumber, duesText, [
+          { id: 'menu_payment', title: 'Payments' },
+          { id: 'open_menu', title: 'Main Menu' },
+        ]);
       } else if (
         interactiveId === 'menu_task' ||
         lower === 'tasks' ||

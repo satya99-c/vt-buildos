@@ -5,25 +5,81 @@ import {
   MessageSquare,
   Pencil,
   Plus,
+  Minus,
   Trash2,
   X,
+  LayoutGrid,
+  Table2,
+  AlertTriangle,
+  CheckCircle2,
+  IndianRupee,
+  Package,
+  Layers,
+  Mountain,
+  BrickWall,
+  Zap,
+  Droplets,
+  PaintBucket,
 } from 'lucide-react';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
+import {
+  CORE_MATERIAL_PRESETS,
+  getMaterialStep,
+} from '../lib/visualUiHelpers';
 import { InventoryItem } from '../types';
+import { SpeakButton } from './SpeakButton';
+import { useLanguage } from '../i18n';
 
 interface InventoryViewProps {
+  easyMode?: boolean;
   autoOpenAddModal?: boolean;
   onModalConsumed?: () => void;
 }
 
+function getMaterialVisual(category: string, name: string): {
+  Icon: React.ComponentType<{ className?: string }>;
+  tileClass: string;
+} {
+  const key = `${category} ${name}`.toLowerCase();
+  if (key.includes('cement')) {
+    return { Icon: Package, tileClass: 'bg-amber-500/15 border-amber-500/30 text-amber-500' };
+  }
+  if (key.includes('steel') || key.includes('rebar') || key.includes('tmt')) {
+    return { Icon: Layers, tileClass: 'bg-cyan-500/15 border-cyan-500/30 text-cyan-500' };
+  }
+  if (key.includes('sand') || key.includes('aggregate') || key.includes('metal') || key.includes('gravel')) {
+    return { Icon: Mountain, tileClass: 'bg-orange-500/15 border-orange-500/30 text-orange-500' };
+  }
+  if (key.includes('brick') || key.includes('block') || key.includes('masonry')) {
+    return { Icon: BrickWall, tileClass: 'bg-rose-500/15 border-rose-500/30 text-rose-500' };
+  }
+  if (key.includes('electric')) {
+    return { Icon: Zap, tileClass: 'bg-yellow-500/15 border-yellow-500/30 text-yellow-500' };
+  }
+  if (key.includes('plumb') || key.includes('pipe')) {
+    return { Icon: Droplets, tileClass: 'bg-blue-500/15 border-blue-500/30 text-blue-500' };
+  }
+  if (key.includes('paint') || key.includes('finish') || key.includes('tile')) {
+    return { Icon: PaintBucket, tileClass: 'bg-indigo-500/15 border-indigo-500/30 text-indigo-500' };
+  }
+  return { Icon: Boxes, tileClass: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-500' };
+}
+
 export const InventoryView: React.FC<InventoryViewProps> = ({
+  easyMode = false,
   autoOpenAddModal,
   onModalConsumed,
 }) => {
   const ops = useFieldOps();
+  const { t } = useLanguage();
   const inventory = ops.materials;
   const [selectedCategory] = useState<string>('All');
   const [searchTerm] = useState('');
+  const [viewMode, setViewMode] = useState<'visual' | 'table'>(easyMode ? 'visual' : 'table');
+
+  useEffect(() => {
+    setViewMode(easyMode ? 'visual' : 'table');
+  }, [easyMode]);
 
   // Add / Edit material modal
   const [showAddItemModal, setShowAddItemModal] = useState(false);
@@ -152,186 +208,382 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={openAddModal}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/20 transition cursor-pointer self-start md:self-auto"
-        >
-          <Plus className="w-4 h-4 stroke-[3]" />
-          <span>Add Material Item</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          <div
+            role="group"
+            aria-label="Inventory view mode"
+            className="inline-flex items-center p-1 rounded-2xl bg-[#0E1424] border border-white/10"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('visual')}
+              aria-pressed={viewMode === 'visual'}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                viewMode === 'visual'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>Tiles</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              aria-pressed={viewMode === 'table'}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                viewMode === 'table'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Table2 className="w-3.5 h-3.5" />
+              <span>Table</span>
+            </button>
+          </div>
+          <SpeakButton
+            text={`${inventory.length} materials tracked. ${lowStockCount} low stock alerts.`}
+            label={t.audio.listenTo('Stock summary')}
+            size="md"
+          />
+          <button
+            onClick={openAddModal}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/20 transition cursor-pointer"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>Add Material Item</span>
+          </button>
+        </div>
       </div>
 
-      {/* KPI Stats */}
+      {/* KPI Stats with Icons + Large Numerals (never color alone) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-5 rounded-3xl bg-[#0E1424] border border-white/5">
-          <div className="text-xs text-slate-400 font-medium">Total Material Stock Valuation</div>
-          <div className="text-2xl font-bold text-white mt-1 font-mono-numbers">
+          <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
+            <IndianRupee className="w-4 h-4 text-cyan-400 shrink-0" />
+            <span>Total Stock Value</span>
+          </div>
+          <div className="text-3xl font-extrabold text-white mt-1.5 font-mono-numbers">
             ₹{(totalInventoryValuation / 10000000).toFixed(2)} Cr
           </div>
           <div className="text-[11px] text-slate-500 mt-1">Live warehouse & site balances</div>
         </div>
 
         <div className="p-5 rounded-3xl bg-[#0E1424] border border-white/5">
-          <div className="text-xs text-slate-400 font-medium">Safety Stock Threshold Alerts</div>
-          <div className="text-2xl font-bold text-slate-200 mt-1 font-mono-numbers">
+          <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
+            <AlertTriangle className={`w-4 h-4 shrink-0 ${lowStockCount > 0 ? 'text-rose-500' : 'text-emerald-500'}`} />
+            <span>Low Stock Alerts</span>
+          </div>
+          <div className="text-3xl font-extrabold text-white mt-1.5 font-mono-numbers">
             {lowStockCount} {lowStockCount === 1 ? 'Item' : 'Items'}
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">Awaiting re-order quantity</div>
+          <div className="text-[11px] text-slate-500 mt-1">
+            {lowStockCount > 0 ? 'Needs re-order soon' : 'All stock above safe level'}
+          </div>
         </div>
 
         <div className="p-5 rounded-3xl bg-[#0E1424] border border-white/5">
-          <div className="text-xs text-slate-400 font-medium">Total Materials Registered</div>
-          <div className="text-2xl font-bold text-cyan-400 mt-1 font-mono-numbers">
+          <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
+            <Boxes className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span>Total Materials</span>
+          </div>
+          <div className="text-3xl font-extrabold text-white mt-1.5 font-mono-numbers">
             {inventory.length} {inventory.length === 1 ? 'Item' : 'Items'}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">Ready for site dispatch</div>
         </div>
       </div>
 
-      {/* Table / Empty State */}
-      <div className="rounded-3xl border border-white/5 bg-[#0E1424] overflow-hidden">
-        {filteredItems.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
-            <Boxes className="w-10 h-10 text-slate-600 mx-auto" />
-            <div className="text-sm font-semibold text-slate-300">Inventory Catalog is Empty</div>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Ready to record your construction materials (Cement, Steel, Aggregates, Bricks, MEP). Click "+ Add Material Item" to add your opening stock.
-            </p>
+      {/* Visual Material Tiles OR Detailed Inventory Table */}
+      {viewMode === 'visual' ? (
+        filteredItems.length === 0 ? (
+          <div className="rounded-3xl border border-white/5 bg-[#0E1424] p-6 sm:p-8 space-y-5">
+            <div className="text-center space-y-2">
+              <Boxes className="w-10 h-10 text-slate-600 mx-auto" />
+              <div className="text-base font-bold text-white">Add Core Site Materials in 1 Tap</div>
+              <p className="text-xs text-slate-400 max-w-md mx-auto">
+                No typing needed — tap any tile below to start tracking Cement, Steel, Sand, or Bricks.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {CORE_MATERIAL_PRESETS.map((preset) => {
+                const { Icon, tileClass } = getMaterialVisual(preset.category, preset.name);
+                return (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    onClick={() =>
+                      fieldOpsActions.addMaterial({
+                        name: preset.name,
+                        category: preset.category,
+                        unit: preset.unit,
+                        openingStock: preset.openingStock,
+                        minSafetyLevel: preset.minSafetyLevel,
+                        unitRate: preset.unitRate,
+                      })
+                    }
+                    className="p-4 rounded-2xl bg-[#090D16] border border-white/10 hover:border-cyan-400/50 flex flex-col items-center gap-2 transition cursor-pointer"
+                  >
+                    <div className={`w-12 h-12 rounded-2xl border flex items-center justify-center ${tileClass}`}>
+                      <Icon className="w-6 h-6" />
+                    </div>
+                    <span className="text-sm font-bold text-white">{preset.shortLabel}</span>
+                    <span className="text-[11px] text-slate-400">
+                      + Add {preset.openingStock} {preset.unit}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/5 bg-[#090D16] text-slate-400 font-semibold">
-                  <th className="p-4">Material Description</th>
-                  <th className="p-4">Category</th>
-                  <th className="p-4 text-right font-mono">Opening Stock</th>
-                  <th className="p-4 text-right font-mono text-emerald-400">Purchased (+)</th>
-                  <th className="p-4 text-right font-mono text-rose-400">Issued to Sites (−)</th>
-                  <th className="p-4 text-right font-mono text-cyan-300 font-bold">Closing Stock</th>
-                  <th className="p-4 text-right font-mono">Unit Rate</th>
-                  <th className="p-4 text-center">Quick Adjust</th>
-                  <th className="p-4 text-center">Safety Level</th>
-                  <th className="p-4 text-center">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5 font-medium">
-                {filteredItems.map((item) => {
-                  const isLow = item.closingStock <= item.minSafetyLevel;
-                  return (
-                  <tr key={item.id} className="hover:bg-white/[0.02] transition">
-                    <td className="p-4 font-bold text-white">
-                      <div>{item.name}</div>
-                      <div className="text-[10px] text-slate-500 font-normal">Unit: {item.unit}</div>
-                    </td>
-                    <td className="p-4 text-slate-300">{item.category}</td>
-                    <td className="p-4 text-right font-mono text-slate-300">{item.openingStock}</td>
-                    <td className="p-4 text-right font-mono text-emerald-400">+{item.purchased}</td>
-                    <td className="p-4 text-right font-mono text-rose-400">−{item.issued}</td>
-                    <td className="p-4 text-right font-mono text-cyan-300 font-bold">{item.closingStock}</td>
-                    <td className="p-4 text-right font-mono text-slate-300">₹{item.unitRate}</td>
-                    <td className="p-4 text-center">
-                      <div className="inline-flex items-center gap-1 bg-[#090D16] p-1 rounded-xl border border-white/10">
-                        <button
-                          type="button"
-                          onClick={() => fieldOpsActions.stepMaterial(item.id, -10, 'Inventory ERP')}
-                          className="px-2 py-1 rounded-lg text-[10px] font-mono font-bold text-rose-300 hover:bg-rose-500/20 cursor-pointer"
-                        >
-                          −10
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => fieldOpsActions.stepMaterial(item.id, 10, 'Inventory ERP')}
-                          className="px-2 py-1 rounded-lg text-[10px] font-mono font-bold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
-                        >
-                          +10
-                        </button>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="inventory-visual-grid">
+            {filteredItems.map((item) => {
+              const isLow = item.closingStock <= item.minSafetyLevel;
+              const step = getMaterialStep(item.unit, item.category);
+              const { Icon, tileClass } = getMaterialVisual(item.category, item.name);
+              return (
+                <div
+                  key={item.id}
+                  data-material-card={item.id}
+                  className="bg-[#0E1424] rounded-3xl border border-white/10 p-5 flex flex-col justify-between gap-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`w-14 h-14 rounded-2xl border flex items-center justify-center shrink-0 ${tileClass}`}>
+                        <Icon className="w-7 h-7" />
                       </div>
-                    </td>
-                    <td className="p-4 text-center">
-                      <div className="inline-flex flex-wrap items-center justify-center gap-1.5">
-                        <span
-                          className={`px-2.5 py-1 rounded-full text-[10px] border whitespace-nowrap ${
-                            isLow
-                              ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 font-bold'
-                              : 'text-slate-300 border-white/10'
-                          }`}
-                          style={
-                            !isLow
-                              ? { backgroundColor: 'var(--vt-surface-soft)', color: 'var(--vt-muted)', borderColor: 'var(--vt-border)' }
-                              : undefined
-                          }
-                        >
-                          {isLow ? `LOW · Min ${item.minSafetyLevel}` : `Min ${item.minSafetyLevel}`}
-                        </span>
-                        {isLow && (
-                          <a
-                            href={`https://wa.me/?text=${encodeURIComponent(
-                              `VT BuildOS Purchase Request\nSite: ${ops.siteName}\nMaterial: ${item.name}\nCurrent Stock: ${item.closingStock} ${item.unit} (Min: ${item.minSafetyLevel})\nSuggested Order: ${Math.max(10, item.minSafetyLevel * 2 - item.closingStock)} ${item.unit}\nPlease share rate & delivery ETA.`
-                            )}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            title="Draft supplier PO on WhatsApp"
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold transition whitespace-nowrap"
+                      <div className="min-w-0">
+                        <div className="text-base font-extrabold text-white leading-snug">{item.name}</div>
+                        <div className="flex items-center flex-wrap gap-1.5 mt-1">
+                          <span className="text-[11px] text-slate-400 font-medium">{item.category}</span>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap ${
+                              isLow
+                                ? 'bg-rose-500/15 text-rose-500 border-rose-500/30'
+                                : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                            }`}
                           >
-                            <MessageSquare className="w-3 h-3" />
-                            <span>WA PO</span>
-                          </a>
-                        )}
+                            {isLow ? (
+                              <>
+                                <AlertTriangle className="w-3 h-3 shrink-0" />
+                                <span>Low Stock</span>
+                              </>
+                            ) : (
+                              <>
+                                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                <span>Stock OK</span>
+                              </>
+                            )}
+                          </span>
+                        </div>
                       </div>
-                    </td>
-                    <td className="p-4 text-center">
-                      {confirmDeleteId === item.id ? (
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              fieldOpsActions.deleteMaterial(item.id);
-                              setConfirmDeleteId(null);
-                            }}
-                            className="px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold cursor-pointer"
-                          >
-                            Delete
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="px-2 py-1 rounded-lg border border-white/10 text-slate-400 text-[10px] cursor-pointer"
-                          >
-                            No
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(item)}
-                            aria-label={`Edit ${item.name}`}
-                            title="Edit material details"
-                            className="p-1.5 rounded-lg border border-white/10 text-slate-300 hover:text-cyan-300 hover:border-cyan-400/40 transition cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(item.id)}
-                            aria-label={`Delete ${item.name}`}
-                            title="Delete material"
-                            className="p-1.5 rounded-lg border border-white/10 text-slate-400 hover:text-rose-300 hover:border-rose-400/40 transition cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                    </div>
+                    <SpeakButton
+                      text={`${item.name}: ${item.closingStock} ${item.unit}, ${isLow ? 'low stock' : 'stock okay'}`}
+                      label={t.audio.listenTo(item.name)}
+                      size="sm"
+                    />
+                  </div>
+
+                  <div className="flex items-baseline justify-between gap-3 px-4 py-3 rounded-2xl bg-[#090D16] border border-white/5">
+                    <div className="flex items-baseline gap-2 min-w-0">
+                      <span
+                        data-testid={`stock-count-${item.id}`}
+                        className="text-2xl font-extrabold text-white font-mono-numbers whitespace-nowrap"
+                      >
+                        {item.closingStock.toLocaleString('en-IN')}
+                      </span>
+                      <span className="text-sm font-semibold text-slate-400 truncate">{item.unit}</span>
+                    </div>
+                    <span className="text-[11px] text-slate-400 font-mono-numbers whitespace-nowrap shrink-0">
+                      Min {item.minSafetyLevel.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      disabled={item.closingStock <= 0}
+                      onClick={() => fieldOpsActions.stepMaterial(item.id, -step, 'Visual Stock')}
+                      className="min-h-[54px] rounded-2xl bg-rose-600 border border-rose-500 hover:bg-rose-500 text-white font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <Minus className="w-5 h-5 stroke-[2.5] shrink-0" />
+                      <span>Used (−{step})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fieldOpsActions.stepMaterial(item.id, step, 'Visual Stock')}
+                      className="min-h-[54px] rounded-2xl bg-emerald-600 border border-emerald-500 hover:bg-emerald-500 text-white font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                    >
+                      <Plus className="w-5 h-5 stroke-[2.5] shrink-0" />
+                      <span>Came In (+{step})</span>
+                    </button>
+                  </div>
+
+                  {isLow && (
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(
+                        `VT BuildOS Purchase Request\nSite: ${ops.siteName}\nMaterial: ${item.name}\nCurrent Stock: ${item.closingStock} ${item.unit} (Min: ${item.minSafetyLevel})\nSuggested Order: ${Math.max(10, item.minSafetyLevel * 2 - item.closingStock)} ${item.unit}\nPlease share rate & delivery ETA.`
+                      )}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-500 border border-emerald-500/30 text-xs font-bold transition"
+                    >
+                      <MessageSquare className="w-4 h-4" />
+                      <span>Order More on WhatsApp</span>
+                    </a>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        )}
-      </div>
+        )
+      ) : (
+        <div className="rounded-3xl border border-white/5 bg-[#0E1424] overflow-hidden">
+          {filteredItems.length === 0 ? (
+            <div className="p-12 text-center space-y-3">
+              <Boxes className="w-10 h-10 text-slate-600 mx-auto" />
+              <div className="text-sm font-semibold text-slate-300">Inventory Catalog is Empty</div>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Ready to record your construction materials (Cement, Steel, Aggregates, Bricks, MEP). Click "+ Add Material Item" to add your opening stock.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/5 bg-[#090D16] text-slate-400 font-semibold">
+                    <th className="p-4">Material Description</th>
+                    <th className="p-4">Category</th>
+                    <th className="p-4 text-right font-mono">Opening Stock</th>
+                    <th className="p-4 text-right font-mono text-emerald-400">Purchased (+)</th>
+                    <th className="p-4 text-right font-mono text-rose-400">Issued to Sites (−)</th>
+                    <th className="p-4 text-right font-mono text-cyan-300 font-bold">Closing Stock</th>
+                    <th className="p-4 text-right font-mono">Unit Rate</th>
+                    <th className="p-4 text-center">Quick Adjust</th>
+                    <th className="p-4 text-center">Safety Level</th>
+                    <th className="p-4 text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5 font-medium">
+                  {filteredItems.map((item) => {
+                    const isLow = item.closingStock <= item.minSafetyLevel;
+                    return (
+                    <tr key={item.id} className="hover:bg-white/[0.02] transition">
+                      <td className="p-4 font-bold text-white">
+                        <div>{item.name}</div>
+                        <div className="text-[10px] text-slate-500 font-normal">Unit: {item.unit}</div>
+                      </td>
+                      <td className="p-4 text-slate-300">{item.category}</td>
+                      <td className="p-4 text-right font-mono text-slate-300">{item.openingStock}</td>
+                      <td className="p-4 text-right font-mono text-emerald-400">+{item.purchased}</td>
+                      <td className="p-4 text-right font-mono text-rose-400">−{item.issued}</td>
+                      <td className="p-4 text-right font-mono text-cyan-300 font-bold">{item.closingStock}</td>
+                      <td className="p-4 text-right font-mono text-slate-300">₹{item.unitRate}</td>
+                      <td className="p-4 text-center">
+                        <div className="inline-flex items-center gap-1 bg-[#090D16] p-1 rounded-xl border border-white/10">
+                          <button
+                            type="button"
+                            onClick={() => fieldOpsActions.stepMaterial(item.id, -10, 'Inventory ERP')}
+                            className="px-2 py-1 rounded-lg text-[10px] font-mono font-bold text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                          >
+                            −10
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => fieldOpsActions.stepMaterial(item.id, 10, 'Inventory ERP')}
+                            className="px-2 py-1 rounded-lg text-[10px] font-mono font-bold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                          >
+                            +10
+                          </button>
+                        </div>
+                      </td>
+                      <td className="p-4 text-center">
+                        <div className="inline-flex flex-wrap items-center justify-center gap-1.5">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[10px] border whitespace-nowrap ${
+                              isLow
+                                ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 font-bold'
+                                : 'text-slate-300 border-white/10'
+                            }`}
+                            style={
+                              !isLow
+                                ? { backgroundColor: 'var(--vt-surface-soft)', color: 'var(--vt-muted)', borderColor: 'var(--vt-border)' }
+                                : undefined
+                            }
+                          >
+                            {isLow ? `LOW · Min ${item.minSafetyLevel}` : `Min ${item.minSafetyLevel}`}
+                          </span>
+                          {isLow && (
+                            <a
+                              href={`https://wa.me/?text=${encodeURIComponent(
+                                `VT BuildOS Purchase Request\nSite: ${ops.siteName}\nMaterial: ${item.name}\nCurrent Stock: ${item.closingStock} ${item.unit} (Min: ${item.minSafetyLevel})\nSuggested Order: ${Math.max(10, item.minSafetyLevel * 2 - item.closingStock)} ${item.unit}\nPlease share rate & delivery ETA.`
+                              )}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              title="Draft supplier PO on WhatsApp"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold transition whitespace-nowrap"
+                            >
+                              <MessageSquare className="w-3 h-3" />
+                              <span>WA PO</span>
+                            </a>
+                          )}
+                        </div>
+                      </td>
+                      <td className="p-4 text-center">
+                        {confirmDeleteId === item.id ? (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                fieldOpsActions.deleteMaterial(item.id);
+                                setConfirmDeleteId(null);
+                              }}
+                              className="px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="px-2 py-1 rounded-lg border border-white/10 text-slate-400 text-[10px] cursor-pointer"
+                            >
+                              No
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(item)}
+                              aria-label={`Edit ${item.name}`}
+                              title="Edit material details"
+                              className="p-1.5 rounded-lg border border-white/10 text-slate-300 hover:text-cyan-300 hover:border-cyan-400/40 transition cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(item.id)}
+                              aria-label={`Delete ${item.name}`}
+                              title="Delete material"
+                              className="p-1.5 rounded-lg border border-white/10 text-slate-400 hover:text-rose-300 hover:border-rose-400/40 transition cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Add Item Modal (portaled above Sidebar stacking context) */}
       {showAddItemModal &&

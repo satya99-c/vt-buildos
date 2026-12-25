@@ -579,6 +579,7 @@ export const App: React.FC = () => {
 
             {activeTab === 'workforce' && (
               <WorkforceView
+                easyMode={easyMode}
                 autoOpenAddModal={activeActionModal === 'workforce'}
                 onModalConsumed={() => setActiveActionModal(null)}
               />
@@ -586,6 +587,7 @@ export const App: React.FC = () => {
 
             {activeTab === 'inventory' && (
               <InventoryView
+                easyMode={easyMode}
                 autoOpenAddModal={activeActionModal === 'inventory'}
                 onModalConsumed={() => setActiveActionModal(null)}
               />

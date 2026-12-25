@@ -76,7 +76,7 @@ export const HomeownerPortalAtelier: React.FC<HomeownerPortalAtelierProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <div className="inline-flex rounded-xl p-1 text-xs font-medium" style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)' }}>
               {(['en', 'te', 'hi'] as FieldLang[]).map((code) => (
                 <button
@@ -131,7 +131,7 @@ export const HomeownerPortalAtelier: React.FC<HomeownerPortalAtelierProps> = ({
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div className="space-y-3 max-w-2xl">
               <div className="text-xs uppercase tracking-[0.18em]" style={{ color: 'var(--vt-muted)' }}>
-                Client Transparency · Issue #10
+                Client Transparency · Live Updates
               </div>
               <div className="flex items-start gap-3">
                 <h1 className="vt-display text-3xl sm:text-5xl font-normal leading-[1.08]" style={{ color: 'var(--vt-ink)' }}>

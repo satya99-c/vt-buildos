@@ -554,10 +554,13 @@ export const App: React.FC = () => {
             <Suspense fallback={<RouteFallback />}>
             {activeTab === 'dashboard' && (
               <DashboardView
+                easyMode={easyMode}
                 projects={projects}
                 onNavigateToProjects={() => handleSelectErpTab('projects')}
                 onNavigateToWorkforce={() => handleSelectErpTab('workforce')}
                 onNavigateToInventory={() => handleSelectErpTab('inventory')}
+                onNavigateToPhotos={() => handleSelectErpTab('siteops')}
+                onNavigateToHelp={() => handleSelectErpTab('whatsapp-sync')}
                 onNavigateToBoq={() => handleSelectErpTab('boq')}
                 onNavigateToFinance={() => handleSelectErpTab('finance')}
                 onNavigateToScheduling={() => handleSelectErpTab('scheduling')}
@@ -569,6 +572,7 @@ export const App: React.FC = () => {
 
             {activeTab === 'projects' && (
               <ProjectsView
+                easyMode={easyMode}
                 projects={projects}
                 onProjectsChange={(updated) => setProjects(updated)}
                 onSelectProjectForCustomerView={() => handleSelectErpTab('customer-portal')}

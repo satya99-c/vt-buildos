@@ -13,8 +13,11 @@ import {
 } from 'lucide-react';
 import { Project } from '../types';
 import { dbFetchProjects, dbInsertProject } from '../lib/supabase';
+import { SpeakButton } from './SpeakButton';
+import { getPlainProgressLabel } from '../lib/visualUiHelpers';
 
 interface ProjectsViewProps {
+  easyMode?: boolean;
   projects: Project[];
   onSelectProjectForCustomerView?: (project: Project) => void;
   onProjectsChange?: (projects: Project[]) => void;
@@ -23,16 +26,21 @@ interface ProjectsViewProps {
 }
 
 export const ProjectsView: React.FC<ProjectsViewProps> = ({
+  easyMode = false,
   projects: initialPropsProjects,
   onProjectsChange,
   autoOpenCreateModal,
   onModalConsumed,
 }) => {
   const [projects, setProjects] = useState<Project[]>(initialPropsProjects);
+  useEffect(() => {
+    setProjects(initialPropsProjects);
+  }, [initialPropsProjects]);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPhase, setSelectedPhase] = useState('All');
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
 
   useEffect(() => {
@@ -141,6 +149,117 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {easyMode ? (
+        <div className="space-y-6" data-testid="easy-projects-view">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-[#141C2E] border border-cyan-400/30 text-cyan-400 flex items-center justify-center shrink-0">
+                <Building className="w-5 h-5" />
+              </div>
+              <div>
+                <h1 className="text-2xl font-extrabold text-white">My Construction Sites</h1>
+                <p className="text-xs text-slate-400">Tap any site to see details</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowNewProjectModal(true)}
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-5 rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs shadow-sm transition cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>Add Site</span>
+            </button>
+          </div>
+
+          {projects.length === 0 ? (
+            <div className="bg-[#0E1424] p-12 rounded-3xl border border-white/10 text-center space-y-4">
+              <Building className="w-12 h-12 text-slate-500 mx-auto" />
+              <div className="text-lg font-bold text-white">No Sites Added Yet</div>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                Tap below to add your first construction site and track progress clearly.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowNewProjectModal(true)}
+                className="min-h-[48px] px-6 rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-sm transition cursor-pointer"
+              >
+                + Add Your First Site
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {projects.map((p) => {
+                const pct = Math.max(0, Math.min(100, Math.round(p.progress)));
+                const plainLabel = getPlainProgressLabel(pct);
+                return (
+                  <div
+                    key={p.id}
+                    data-easy-site-card={p.id}
+                    onClick={() => setSelectedProject(p)}
+                    className="bg-[#0E1424] rounded-3xl border border-white/10 hover:border-cyan-400/40 overflow-hidden cursor-pointer flex flex-col transition group"
+                  >
+                    <div className="h-44 w-full relative overflow-hidden bg-[#141C2E] flex items-center justify-center">
+                      {p.image && !failedImages[p.id] ? (
+                        <img
+                          src={p.image}
+                          alt={p.name}
+                          onError={() => setFailedImages((prev) => ({ ...prev, [p.id]: true }))}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center gap-2 text-slate-400">
+                          <Building className="w-12 h-12" />
+                          <span className="text-xs font-medium">{p.buildingType || 'Construction Site'}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-5 flex flex-col gap-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="text-lg font-extrabold text-white leading-snug">{p.name}</h3>
+                          <div className="text-xs text-slate-400 flex items-center gap-1.5 mt-1">
+                            <MapPin className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
+                            <span className="truncate">{p.location}</span>
+                          </div>
+                        </div>
+                        <SpeakButton
+                          text={`${p.name}, ${p.location}, ${plainLabel}, ${pct} percent`}
+                          label={`Listen to ${p.name}`}
+                          size="sm"
+                          stopPropagation
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-sm font-bold text-slate-200">{plainLabel}</span>
+                          <span className="text-xl font-extrabold text-emerald-500 font-mono-numbers">
+                            {pct}%
+                          </span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-valuenow={pct}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label={`${p.name} progress`}
+                          className="w-full h-3 rounded-full bg-[#141C2E] overflow-hidden"
+                        >
+                          <div
+                            className="h-full rounded-full bg-emerald-600 transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+      <>
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -332,6 +451,8 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             </tbody>
           </table>
         </div>
+      )}
+      </>
       )}
 
       {/* Single Project Modal - Rounded-3xl */}

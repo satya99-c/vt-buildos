@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CORE_MATERIAL_PRESETS,
   getMaterialStep,
+  getPlainProgressLabel,
   getWorkerInitials,
 } from '../visualUiHelpers';
 
@@ -42,5 +43,18 @@ describe('visualUiHelpers', () => {
       expect(preset.unitRate).toBeGreaterThan(0);
       expect(preset.name.trim().length).toBeGreaterThan(0);
     }
+  });
+
+  it('maps site progress percentages to plain everyday labels', () => {
+    expect(getPlainProgressLabel(0)).toBe('Not Started');
+    expect(getPlainProgressLabel(-15)).toBe('Not Started');
+    expect(getPlainProgressLabel(Number.NaN)).toBe('Not Started');
+    expect(getPlainProgressLabel(10)).toBe('Just Started');
+    expect(getPlainProgressLabel(35)).toBe('In Progress');
+    expect(getPlainProgressLabel(50)).toBe('Halfway Done');
+    expect(getPlainProgressLabel(78)).toBe('Almost Ready');
+    expect(getPlainProgressLabel(95)).toBe('Finishing Up');
+    expect(getPlainProgressLabel(100)).toBe('Completed');
+    expect(getPlainProgressLabel(130)).toBe('Completed');
   });
 });

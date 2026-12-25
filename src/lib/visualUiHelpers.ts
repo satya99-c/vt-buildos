@@ -92,3 +92,14 @@ export const CORE_MATERIAL_PRESETS: ReadonlyArray<CoreMaterialPreset> = [
     unitRate: 9,
   },
 ];
+
+export function getPlainProgressLabel(progress: number): string {
+  const pct = Math.max(0, Math.min(100, Math.round(Number.isFinite(progress) ? progress : 0)));
+  if (pct === 0) return 'Not Started';
+  if (pct < 25) return 'Just Started';
+  if (pct < 45) return 'In Progress';
+  if (pct < 65) return 'Halfway Done';
+  if (pct < 90) return 'Almost Ready';
+  if (pct < 100) return 'Finishing Up';
+  return 'Completed';
+}

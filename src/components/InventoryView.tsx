@@ -638,7 +638,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       { name: '20mm Metal / Aggregate', category: 'Aggregates', unit: 'Units', min: 0, rate: 0 },
                       { name: 'Electrical Pipes & Conduits', category: 'Electrical', unit: 'Pieces', min: 0, rate: 0 },
                       { name: 'Plumbing PVC Pipes', category: 'Plumbing', unit: 'Pieces', min: 0, rate: 0 },
-                    ].map((preset) => (
+                    ] as const).map((preset) => (
                       <button
                         key={preset.name}
                         type="button"

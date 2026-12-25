@@ -279,6 +279,22 @@ Run those 4 SQL files **in exact order** inside **Supabase Dashboard → SQL Edi
 
 ---
 
+## Latest Production Updates (`2026-12-25`)
+
+- **Custom Domain Live:** [`https://vtbuildos.in`](https://vtbuildos.in) & [`https://www.vtbuildos.in`](https://www.vtbuildos.in) verified with SSL on Vercel.
+- **WhatsApp Cloud API (`+91 75503 72193`):**
+  - Single-card **VT BuildOS logo header** (`vt-buildos-share.png`) + **Yes / No** free demo flow for new visitors (**Name → Phone → Email** saved to `public.crm_leads` + Admin alert to `918074842779`).
+  - Personalized startup menu (**Header:** `VT BuildOS`, **Body:** `Hi [FirstName], how can I help you today?`, **Footer:** `vtbuildos.in`).
+  - LLM Intent Router & Unified Vision Router (EN / Telugu / Tenglish voice, text, payment/bill screenshots, delivery challans, snags, progress photos).
+  - Full category & sub-category payment totals (`journal_entries`) + 9:00 PM IST interactive daily brief (`api/daily-brief.ts`).
+  - Clean plain-text replies (no unwanted suggestion buttons) and all links pointed to `https://www.vtbuildos.in`.
+- **Book a Demo (Web):** Clean **`Submit`** button sends Admin WhatsApp alert internally (no popup) and shows **`Submitted!`** with **`Open WhatsApp`**.
+- **CRM & Client Pipeline:** One-click **`Pending` / `Completed`** status toggle and permanent **`Delete`** button synced to Supabase `crm_leads` (zero duplicate rows).
+- **UI & PR #92:** Easy Mode icon Home Dashboard & site cards (`#7`), visual workforce & stock steppers (`#4`), Telugu/Hindi/English toggle & Read-Aloud (`#2`), and clean top search bar.
+- **Database:** Loaded 8 projects (`P001`–`P008`) and real `Transaction Master` payments into `Project 5 - Duplex` (`P005`), with test/sample rows cleared.
+
+---
+
 ## Documentation
 
 | Guide | Purpose |

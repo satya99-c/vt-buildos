@@ -78,6 +78,26 @@ export const App: React.FC = () => {
     }
   });
 
+  const [easyMode, setEasyMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('vt_easy_mode_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleEasyMode = () => {
+    setEasyMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('vt_easy_mode_v1', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
   const auth = useAuthStatus();
   const [siteGateLocked, setSiteGateLocked] = useState<boolean>(() => isSiteGateUrl());
   const [pendingAuthTarget, setPendingAuthTarget] = useState<{ mode: 'command' | 'admin'; role?: UserRole } | null>(null);
@@ -498,6 +518,8 @@ export const App: React.FC = () => {
           onSelectTab={handleSelectErpTab}
           theme={theme}
           onToggleTheme={handleToggleTheme}
+          easyMode={easyMode}
+          onToggleEasyMode={handleToggleEasyMode}
           projectsCount={projects.length}
           isOpenMobile={isMobileSidebarOpen}
           onCloseMobile={() => setIsMobileSidebarOpen(false)}
@@ -514,6 +536,8 @@ export const App: React.FC = () => {
             projects={projects}
             theme={theme}
             onToggleTheme={handleToggleTheme}
+            easyMode={easyMode}
+            onToggleEasyMode={handleToggleEasyMode}
             onOpenQuickCreate={() => setIsQuickCreateOpen(true)}
             onOpenAiAssistant={() => setIsAiOpen(true)}
             onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}

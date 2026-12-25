@@ -510,7 +510,7 @@ export const App: React.FC = () => {
 
         {/* View Content (Scrollable) */}
         <main className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 vt-arch-grid relative">
-          <div className="max-w-7xl mx-auto pb-28 sm:pb-20">
+          <div className="max-w-7xl mx-auto pb-6">
             <Suspense fallback={<RouteFallback />}>
             {activeTab === 'dashboard' && (
               <DashboardView
@@ -634,6 +634,60 @@ export const App: React.FC = () => {
             </Suspense>
           </div>
         </main>
+
+        {/* Docked Workspace Switchers back to Command Inbox / Field Studio */}
+        <footer
+          className="shrink-0 border-t px-3 sm:px-6 py-2 flex items-center justify-end gap-1.5 sm:gap-2"
+          style={{
+            backgroundColor: 'var(--vt-surface)',
+            borderColor: 'var(--vt-border)',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => handleSetWorkspaceMode('command')}
+            className="vt-tactile px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-semibold tracking-wide cursor-pointer flex items-center gap-1.5 border"
+            style={{
+              backgroundColor: 'var(--vt-bg)',
+              color: 'var(--vt-ink)',
+              borderColor: 'var(--vt-border-strong)',
+            }}
+          >
+            <span className="sm:hidden">Command</span>
+            <span className="hidden sm:inline">Command Brief</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSetWorkspaceMode('user', 'Supervisor')}
+            className="vt-tactile vt-accent-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-semibold tracking-wide cursor-pointer flex items-center gap-1.5 border"
+            style={{
+              backgroundColor: 'var(--vt-accent)',
+              color: 'var(--vt-accent-ink)',
+              borderColor: 'var(--vt-border-strong)',
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M5 20a7 7 0 0 1 14 0" />
+            </svg>
+            <span className="sm:hidden">Field</span>
+            <span className="hidden sm:inline">Field Studio</span>
+          </button>
+          {(auth.lockEnabled || auth.supabaseSignedIn) && (
+            <button
+              type="button"
+              onClick={() => void handleLockAndSignOut()}
+              className="vt-tactile px-3.5 py-1.5 sm:py-2 rounded-full text-xs font-semibold tracking-wide cursor-pointer flex items-center gap-1.5 border"
+              style={{
+                backgroundColor: 'var(--vt-bg)',
+                color: 'var(--vt-ink)',
+                borderColor: 'var(--vt-border-strong)',
+              }}
+            >
+              <span>{auth.supabaseSignedIn ? 'Sign Out' : 'Lock'}</span>
+            </button>
+          )}
+        </footer>
       </div>
 
       {/* Supabase Live Settings & Schema Modal */}
@@ -669,53 +723,6 @@ export const App: React.FC = () => {
         />
       </Suspense>
 
-      {/* Discrete Atelier Workspace Switchers back to Command Inbox / Field Studio */}
-      <div className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-30 flex items-center gap-1.5 sm:gap-2">
-        <button
-          type="button"
-          onClick={() => handleSetWorkspaceMode('command')}
-          className="vt-tactile px-3 sm:px-4 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-1.5 border"
-          style={{
-            backgroundColor: 'var(--vt-surface)',
-            color: 'var(--vt-ink)',
-            borderColor: 'var(--vt-border-strong)',
-          }}
-        >
-          <span className="sm:hidden">Command</span>
-          <span className="hidden sm:inline">Command Brief</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => handleSetWorkspaceMode('user', 'Supervisor')}
-          className="vt-tactile vt-accent-btn px-3 sm:px-4 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-1.5 border"
-          style={{
-            backgroundColor: 'var(--vt-accent)',
-            color: 'var(--vt-accent-ink)',
-            borderColor: 'var(--vt-border-strong)',
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <circle cx="12" cy="8" r="4" />
-            <path d="M5 20a7 7 0 0 1 14 0" />
-          </svg>
-          <span className="sm:hidden">Field</span>
-          <span className="hidden sm:inline">Field Studio</span>
-        </button>
-        {(auth.lockEnabled || auth.supabaseSignedIn) && (
-          <button
-            type="button"
-            onClick={() => void handleLockAndSignOut()}
-            className="vt-tactile px-3.5 py-2.5 rounded-full text-xs font-semibold tracking-wide shadow-2xl cursor-pointer flex items-center gap-1.5 border"
-            style={{
-              backgroundColor: 'var(--vt-surface)',
-              color: 'var(--vt-ink)',
-              borderColor: 'var(--vt-border-strong)',
-            }}
-          >
-            <span>{auth.supabaseSignedIn ? 'Sign Out' : 'Lock'}</span>
-          </button>
-        )}
-      </div>
       {authModal}
     </div>
   );

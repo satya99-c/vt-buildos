@@ -467,7 +467,7 @@ export const UserShell: React.FC<UserShellProps> = ({
   const cementStock = materials[0]?.closingStock ?? 0;
 
   return (
-    <div className="min-h-screen vt-arch-grid pb-28 sm:pb-12">
+    <div className="min-h-screen vt-arch-grid pb-32 sm:pb-12 scroll-pb-28">
       <input
         ref={fileInputRef}
         type="file"
@@ -637,44 +637,56 @@ export const UserShell: React.FC<UserShellProps> = ({
         </header>
 
         {/* Role-Focused Section Switcher — single swipeable row on mobile */}
-        <div
-          className="flex sm:inline-flex flex-nowrap overflow-x-auto no-scrollbar rounded-xl p-1 text-xs font-semibold w-full sm:w-auto gap-0.5"
-          style={{
-          backgroundColor: theme === 'dark' ? 'rgba(14, 14, 12, 0.92)' : 'rgba(244, 241, 236, 0.94)',
-          backdropFilter: 'blur(20px)',
-          border: '1px solid var(--vt-border-strong)',
-        }}
-          role="tablist"
-          aria-label="Field Studio sections"
-        >
-          {(
-            [
-              { id: 'overview', en: 'Overview', te: 'సారాంశం', hi: 'सारांश' },
-              { id: 'crew', en: 'Crew', te: 'సిబ్బంది', hi: 'टीम' },
-              { id: 'materials', en: 'Materials', te: 'సామగ్రి', hi: 'सामग्री' },
-              { id: 'deliveries', en: 'Deliveries', te: 'డెలివరీలు', hi: 'डिलीवरी' },
-              { id: 'tasks', en: 'My Work', te: 'నా పనులు', hi: 'मेरे काम' },
-            ] as const
-          ).map((tab) => {
-            const active = fieldSection === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setFieldSection(tab.id)}
-                className="vt-tactile px-3 sm:px-4 py-2 rounded-lg cursor-pointer whitespace-nowrap shrink-0"
-                style={
-                  active
-                    ? { backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }
-                    : { color: 'var(--vt-muted)' }
-                }
-              >
-                {tab[lang]}
-              </button>
-            );
-          })}
+        <div className="relative sm:inline-block w-full sm:w-auto">
+          <div
+            className="flex sm:inline-flex flex-nowrap overflow-x-auto no-scrollbar rounded-xl p-1 pr-6 sm:pr-1 text-xs font-semibold w-full sm:w-auto gap-0.5"
+            style={{
+              backgroundColor: theme === 'dark' ? 'rgba(14, 14, 12, 0.92)' : 'rgba(244, 241, 236, 0.94)',
+              backdropFilter: 'blur(20px)',
+              border: '1px solid var(--vt-border-strong)',
+            }}
+            role="tablist"
+            aria-label="Field Studio sections"
+          >
+            {(
+              [
+                { id: 'overview', en: 'Overview', te: 'సారాంశం', hi: 'सारांश' },
+                { id: 'crew', en: 'Crew', te: 'సిబ్బంది', hi: 'टीम' },
+                { id: 'materials', en: 'Materials', te: 'సామగ్రి', hi: 'सामग्री' },
+                { id: 'deliveries', en: 'Deliveries', te: 'డెలివరీలు', hi: 'डिलीवरी' },
+                { id: 'tasks', en: 'My Work', te: 'నా పనులు', hi: 'मेरे काम' },
+              ] as const
+            ).map((tab) => {
+              const active = fieldSection === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFieldSection(tab.id)}
+                  className="vt-tactile px-2.5 sm:px-4 py-2 rounded-lg cursor-pointer whitespace-nowrap shrink-0"
+                  style={
+                    active
+                      ? { backgroundColor: 'var(--vt-accent)', color: 'var(--vt-accent-ink)' }
+                      : { color: 'var(--vt-muted)' }
+                  }
+                >
+                  {tab[lang]}
+                </button>
+              );
+            })}
+          </div>
+          <div
+            aria-hidden="true"
+            className="sm:hidden pointer-events-none absolute right-px top-1 bottom-1 w-7 rounded-r-xl"
+            style={{
+              background:
+                theme === 'dark'
+                  ? 'linear-gradient(to right, rgba(14, 14, 12, 0), rgba(14, 14, 12, 0.94))'
+                  : 'linear-gradient(to right, rgba(244, 241, 236, 0), rgba(244, 241, 236, 0.96))',
+            }}
+          />
         </div>
 
         {/* Editorial Voice Hero */}

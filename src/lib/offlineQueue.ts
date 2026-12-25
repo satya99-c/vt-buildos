@@ -34,11 +34,11 @@ function writeQueue(items: QueuedMutation[]): boolean {
   if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(QUEUE_KEY, JSON.stringify(items));
+    window.dispatchEvent(new CustomEvent('vt:offline-queue', { detail: { count: items.length } }));
     return true;
   } catch {
     return false;
   }
-  window.dispatchEvent(new CustomEvent('vt:offline-queue', { detail: { count: items.length } }));
 }
 
 export function generateIdempotencyKey(): string {

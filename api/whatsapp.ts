@@ -1491,8 +1491,8 @@ export default async function handler(req: any, res: any) {
         }
       }
       // Explicit write commands must run before generic payment/stock/keyword routes
-      else if (/^(po|order)\s*[:\-]?\s+/i.test(textBody) && /\d/.test(textBody)) {
-        const cleaned = textBody.replace(/^(po|order)\s*[:\-]?\s+/i, '').trim();
+      else if (/^(po|order)\s*[:-]?\s+/i.test(textBody) && /\d/.test(textBody)) {
+        const cleaned = textBody.replace(/^(po|order)\s*[:-]?\s+/i, '').trim();
         const amtMatch = cleaned.match(/(\d[\d,]*)\s*$/);
         const amount = amtMatch ? Number(amtMatch[1].replace(/,/g, '')) : 0;
         const supplier = (amtMatch ? cleaned.slice(0, amtMatch.index) : cleaned).trim() || 'General Supplier';
@@ -1515,8 +1515,8 @@ export default async function handler(req: any, res: any) {
             { id: 'open_menu', title: 'Main Menu' },
           ]
         );
-      } else if (/^(snag|issue|defect)\s*[:\-]?\s+/i.test(textBody)) {
-        const desc = textBody.replace(/^(snag|issue|defect)\s*[:\-]?\s+/i, '').trim().slice(0, 150);
+      } else if (/^(snag|issue|defect)\s*[:-]?\s+/i.test(textBody)) {
+        const desc = textBody.replace(/^(snag|issue|defect)\s*[:-]?\s+/i, '').trim().slice(0, 150);
         const siteName = registeredUser.site || 'General Site';
         const ok = await postSupabase('site_tasks', {
           site: siteName,

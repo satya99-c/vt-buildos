@@ -1846,6 +1846,46 @@ export default async function handler(req: any, res: any) {
           ]);
         }
       }
+      // Owner-only single-entry delete by exact reference (e.g. "delete WA-122062")
+      else if (/^delete\s+([A-Za-z0-9_-]{3,40})$/i.test(textBody.trim())) {
+        const refMatch = textBody.trim().match(/^delete\s+([A-Za-z0-9_-]{3,40})$/i);
+        const refToDelete = refMatch ? refMatch[1].trim() : '';
+        const senderRole = String(registeredUser.role || '').toLowerCase();
+        if (senderRole !== 'owner' && senderRole !== 'administrator' && senderRole !== 'admin') {
+          replyPayload = replyButtons(fromNumber, 'Only an Owner/Admin can delete ledger entries.', [
+            { id: 'open_menu', title: 'Main Menu' },
+          ]);
+        } else {
+          const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+          const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+          let deleted = false;
+          if (sbUrl && sbKey && refToDelete) {
+            const existing = await querySupabase(
+              `journal_entries?select=id,reference,debit&reference=eq.${encodeURIComponent(refToDelete)}&limit=1`,
+            );
+            if (existing && existing.length > 0) {
+              const delRes = await fetch(
+                `${sbUrl}/rest/v1/journal_entries?reference=eq.${encodeURIComponent(refToDelete)}`,
+                {
+                  method: 'DELETE',
+                  headers: {
+                    apikey: sbKey,
+                    Authorization: `Bearer ${sbKey}`,
+                  },
+                },
+              );
+              deleted = delRes.ok;
+            }
+          }
+          replyPayload = replyButtons(
+            fromNumber,
+            deleted
+              ? `Deleted ledger entry *${refToDelete}* from Supabase.`
+              : `No ledger entry found with reference *${refToDelete}*.`,
+            [{ id: 'menu_payment', title: 'Payments' }],
+          );
+        }
+      }
       // Fast-path payment logging for short, single-line commands only (multi-line / ambiguous messages fall through to routeIntentWithLLM)
       else if (
         !textBody.includes('\n') &&

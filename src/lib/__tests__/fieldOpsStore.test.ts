@@ -262,10 +262,10 @@ describe('fieldOpsStore', () => {
     expect(skylineMutated.approvals).toHaveLength(1);
     expect(skylineMutated.photoCount).toBe(1);
 
-    // Switch back to VT Grandeur Luxury Towers — nothing may be overwritten
-    fieldOpsActions.selectSite('VT Grandeur Luxury Towers');
+    // Switch back to Project 5 - Duplex — nothing may be overwritten
+    fieldOpsActions.selectSite('Project 5 - Duplex');
     const backToGrandeur = readPersisted();
-    expect(backToGrandeur.siteName).toBe('VT Grandeur Luxury Towers');
+    expect(backToGrandeur.siteName).toBe('Project 5 - Duplex');
     expect(backToGrandeur.workers.find((w) => w.id === grandeurWorkerId)?.status).toBe(grandeurWorkerStatus);
     expect(backToGrandeur.materials.find((m) => m.id === grandeurCement.id)?.closingStock).toBe(grandeurCementStock);
     expect(backToGrandeur.tasks).toHaveLength(grandeurTasksCount);

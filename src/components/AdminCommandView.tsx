@@ -127,7 +127,7 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
               className="vt-tactile min-h-[40px] px-3.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap"
               style={{ backgroundColor: 'var(--vt-bg)', border: '1px solid var(--vt-border)', color: 'var(--vt-ink)' }}
             >
-              Full ERP (16 Modules)
+              Full ERP
             </button>
             <button
               type="button"

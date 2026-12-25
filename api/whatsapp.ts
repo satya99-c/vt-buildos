@@ -509,6 +509,25 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
     subCategoryTotals[subKey].total += amt;
   }
 
+  // Filter matching dated journal entries so queries like "Oct 28" or "siva prasad" see the exact rows
+  const queryTokens = userText
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 2);
+  const monthMap: Record<string, string> = {
+    jan: '-01-', feb: '-02-', mar: '-03-', apr: '-04-', may: '-05-', jun: '-06-',
+    jul: '-07-', aug: '-08-', sep: '-09-', sept: '-09-', oct: '-10-', nov: '-11-', dec: '-12-',
+  };
+  const matchingPayments = (journals || [])
+    .filter((j) => {
+      const hay = `${j.entry_date || ''} ${j.account || ''} ${j.description || ''}`.toLowerCase();
+      return queryTokens.some((tok) => {
+        if (monthMap[tok] && String(j.entry_date || '').includes(monthMap[tok])) return true;
+        return hay.includes(tok);
+      });
+    })
+    .slice(0, 40);
+
   const context = JSON.stringify({
     sender: { name: user?.name, role: user?.role, assignedSite: user?.site },
     projects: projects || [],
@@ -518,6 +537,7 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
     totalSpent,
     categoryTotals,
     subCategoryTotals,
+    matchingPayments,
     recentPayments: (journals || []).slice(0, 10),
     recentPOs: pos || [],
     siteTasks: siteTasks || [],
@@ -656,11 +676,17 @@ async function buildDuesReply(): Promise<string> {
   }
 
   if (dueJournals && dueJournals.length > 0) {
-    const jTotal = dueJournals.reduce((s, j) => s + (Number(j.credit || 0) || 0), 0);
+    const extractDueAmount = (j: any): number => {
+      const credit = Number(j.credit || 0);
+      if (credit > 0) return credit;
+      const m = String(j.description || '').match(/DUE:\s*(?:Rs\.?|₹|INR)?\s*([\d,]+(?:\.\d+)?)/i);
+      return m ? Number(m[1].replace(/,/g, '')) || 0 : 0;
+    };
+    const jTotal = dueJournals.reduce((s, j) => s + extractDueAmount(j), 0);
     grandTotal += jTotal;
     parts.push(`\nLedger Dues (${dueJournals.length} entries · ${formatInr(jTotal)}):`);
     dueJournals.slice(0, 15).forEach((j) => {
-      const amt = Number(j.credit || 0) || Number(j.debit || 0);
+      const amt = extractDueAmount(j);
       parts.push(`• ${j.entry_date || ''} · ${j.description || j.account}: ${formatInr(amt)}`);
     });
   }
@@ -1820,8 +1846,14 @@ export default async function handler(req: any, res: any) {
           ]);
         }
       }
-      // Natural-language payment logging (EN / Tenglish / Telugu: e.g. "paid to mason 70000", "mastry ki 50000 pay chesam")
-      else if (/\b(paid|pay|payment|cleared|settled|released|spent|given|expense|chesam|chesanu|chesamu|icham|ichanu|ichamu|kattam|kattanu|kharchu|karchu|advance)\b/i.test(textBody) && /\d{2,}/.test(textBody.replace(/,/g, ''))) {
+      // Fast-path payment logging for short, single-line commands only (multi-line / ambiguous messages fall through to routeIntentWithLLM)
+      else if (
+        !textBody.includes('\n') &&
+        textBody.trim().length <= 80 &&
+        !/\b(check|show me|show|records?|adjust|what all|list|verify|history|ledger)\b/i.test(textBody) &&
+        /\b(paid|pay|payment|cleared|settled|released|spent|given|expense|chesam|chesanu|chesamu|icham|ichanu|ichamu|kattam|kattanu|kharchu|karchu|advance)\b/i.test(textBody) &&
+        /\d{2,}/.test(textBody.replace(/,/g, ''))
+      ) {
         const cleanText = textBody.replace(/,/g, '');
         const amtMatch = cleanText.match(/\d+(?:\.\d+)?/);
         const amount = amtMatch ? Number(amtMatch[0]) : 0;

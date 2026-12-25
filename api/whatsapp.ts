@@ -1080,20 +1080,24 @@ export default async function handler(req: any, res: any) {
         };
 
         if (guestInteractiveId === 'guest_demo_no') {
-          await saveState({ step: 'done' });
-          await sendText(
-            fromNumber,
-            "No problem at all! Whenever you're curious, explore us here:\nhttps://www.vtbuildos.in"
-          );
+          await Promise.all([
+            saveState({ step: 'done' }),
+            sendText(
+              fromNumber,
+              "No problem at all! Whenever you're curious, explore us here:\nhttps://www.vtbuildos.in"
+            ),
+          ]);
           return res.status(200).json({ status: 'guest_demo_declined' });
         }
 
         if (guestInteractiveId === 'guest_demo_yes') {
-          await saveState({ step: 'name' });
-          await sendText(
-            fromNumber,
-            "Awesome! Let's get you set up in 20 seconds ⚡\n\n*Step 1/3* · What's your *full name*?"
-          );
+          await Promise.all([
+            saveState({ step: 'name' }),
+            sendText(
+              fromNumber,
+              "Awesome! Let's get you set up in 20 seconds ⚡\n\n*Step 1/3* · What's your *full name*?"
+            ),
+          ]);
           return res.status(200).json({ status: 'guest_demo_step_name' });
         }
 
@@ -1101,11 +1105,13 @@ export default async function handler(req: any, res: any) {
         if (state.step === 'name' && guestText) {
           const fullName = guestText.slice(0, 80);
           const first = fullName.split(/\s+/)[0] || fullName;
-          await saveState({ step: 'phone', name: fullName });
-          await sendText(
-            fromNumber,
-            `Nice to meet you, *${first}*! 🙌\n\n*Step 2/3* · What's the best *phone number* to reach you?`
-          );
+          await Promise.all([
+            saveState({ step: 'phone', name: fullName }),
+            sendText(
+              fromNumber,
+              `Nice to meet you, *${first}*! 🙌\n\n*Step 2/3* · What's the best *phone number* to reach you?`
+            ),
+          ]);
           return res.status(200).json({ status: 'guest_demo_step_phone' });
         }
 
@@ -1115,11 +1121,13 @@ export default async function handler(req: any, res: any) {
             await sendText(fromNumber, 'Please enter a valid 10-digit *phone number* so our team can reach you.');
             return res.status(200).json({ status: 'guest_demo_invalid_phone' });
           }
-          await saveState({ step: 'email', name: state.name || 'WhatsApp Visitor', phone: digits.slice(-10) });
-          await sendText(
-            fromNumber,
-            "Perfect! Almost done —\n\n*Step 3/3* · What's your *email address*?"
-          );
+          await Promise.all([
+            saveState({ step: 'email', name: state.name || 'WhatsApp Visitor', phone: digits.slice(-10) }),
+            sendText(
+              fromNumber,
+              "Perfect! Almost done —\n\n*Step 3/3* · What's your *email address*?"
+            ),
+          ]);
           return res.status(200).json({ status: 'guest_demo_step_email' });
         }
 

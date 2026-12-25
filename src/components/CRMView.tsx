@@ -13,7 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useFieldOps, fieldOpsActions, ClientLead } from '../lib/fieldOpsStore';
-import { getSupabaseClient } from '../lib/supabase';
+import { getSupabase } from '../lib/supabase';
 
 export const CRMView: React.FC = () => {
   const ops = useFieldOps();
@@ -42,7 +42,7 @@ export const CRMView: React.FC = () => {
     const next: 'Pending' | 'Completed' = getStatus(l) === 'Completed' ? 'Pending' : 'Completed';
     const dbStage = next === 'Completed' ? '5. Contract Signed' : '1. New Enquiries';
     setStatusMap((prev) => ({ ...prev, [l.id]: next }));
-    const sb = getSupabaseClient();
+    const sb = getSupabase();
     if (sb) {
       await sb.from('crm_leads').update({ stage: dbStage }).eq('id', l.id);
     }
@@ -50,7 +50,7 @@ export const CRMView: React.FC = () => {
 
   const handleDeleteLead = async (id: string) => {
     setHiddenIds((prev) => [...prev, id]);
-    const sb = getSupabaseClient();
+    const sb = getSupabase();
     if (sb) {
       await sb.from('crm_leads').delete().eq('id', id);
     }

@@ -698,6 +698,33 @@ async function buildStatusReply(): Promise<string> {
   return parts.join('\n');
 }
 
+export function replyActionButtons(
+  to: string,
+  bodyText: string,
+  buttons: Array<{ id: string; title: string }>,
+) {
+  const safeBody = bodyText.length > 1020 ? `${bodyText.slice(0, 1017)}...` : bodyText;
+  return {
+    messaging_product: 'whatsapp',
+    recipient_type: 'individual',
+    to,
+    type: 'interactive',
+    interactive: {
+      type: 'button',
+      body: { text: safeBody },
+      action: {
+        buttons: buttons.slice(0, 3).map((b) => ({
+          type: 'reply',
+          reply: {
+            id: b.id,
+            title: b.title.slice(0, 20),
+          },
+        })),
+      },
+    },
+  };
+}
+
 export function replyButtons(to: string, bodyText: string, _buttons: Array<{ id: string; title: string }>) {
   // Keep replies clean without unwanted follow-up suggestion buttons
   const safeBody = bodyText.length > 1020 ? `${bodyText.slice(0, 1017)}...` : bodyText;
@@ -877,7 +904,7 @@ export default async function handler(req: any, res: any) {
           adminPhones.map(async (to) => {
             try {
               const payload = isPendingInteractive
-                ? replyButtons(to, messageBody, [
+                ? replyActionButtons(to, messageBody, [
                     { id: `wa_pickproj:${targetId}`, title: 'Approve' },
                     { id: `wa_reject:${targetId}`, title: 'Deny' },
                   ])

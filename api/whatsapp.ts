@@ -117,7 +117,7 @@ export function verifyMetaSignature(req: any, appSecret: string, rawBody?: Buffe
 }
 
 function applyCors(req: any, res: any) {
-  const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://vt-buildos.vercel.app')
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://www.vtbuildos.in,https://vtbuildos.in,https://vt-buildos.vercel.app')
     .split(',')
     .map((o: string) => o.trim())
     .filter(Boolean);
@@ -660,7 +660,7 @@ async function buildStatusReply(): Promise<string> {
     const present = workers.filter((w) => w.status && w.status !== 'A').length;
     parts.push(`• Crew on site: ${present}/${workers.length}`);
   }
-  parts.push('\nOpen dashboard:\nhttps://vt-buildos.vercel.app/?mode=command');
+  parts.push('\nOpen dashboard:\nhttps://www.vtbuildos.in/?mode=command');
   return parts.join('\n');
 }
 
@@ -705,21 +705,21 @@ function replyListMenu(to: string, userName = '') {
         button: 'Open Menu',
         sections: [
           {
-            title: 'Site Updates',
+            title: 'Site Operations',
             rows: [
-              { id: 'menu_attendance', title: 'Crew Attendance', description: 'Same as yesterday or voice roll' },
-              { id: 'menu_stock', title: 'Material Stock', description: 'Live stock quantities & LOW alerts' },
-              { id: 'menu_safety', title: 'Report Hazard', description: 'Alert owner & supervisor immediately' },
-              { id: 'menu_task', title: 'Mark Work Done', description: 'Update project progress timeline' },
+              { id: 'menu_attendance', title: 'Crew Attendance', description: 'Log or view today\'s workers' },
+              { id: 'menu_stock', title: 'Material Stock', description: 'Check stock & low alerts' },
+              { id: 'menu_task', title: 'Tasks & Snags', description: 'View open site work & issues' },
+              { id: 'menu_safety', title: 'Report Hazard', description: 'Send urgent safety alert' },
             ],
           },
           {
-            title: 'Owner & Admin',
+            title: 'Accounts & Admin',
             rows: [
-              { id: 'menu_payment', title: 'Payment Summary', description: 'Recent POs & ledger totals' },
-              { id: 'menu_pending', title: 'Pending Approvals', description: 'Approve users & assign projects' },
-              { id: 'menu_status', title: 'Site Status', description: 'Live brief, progress & crew count' },
-              { id: 'menu_gate', title: 'Open Field Studio', description: 'Open VT BuildOS web shortcut' },
+              { id: 'menu_payment', title: 'Payments & Totals', description: 'Category-wise spend & POs' },
+              { id: 'menu_status', title: 'Site Status', description: 'Live budget, progress & brief' },
+              { id: 'menu_pending', title: 'Pending Approvals', description: 'Approve users & assign sites' },
+              { id: 'menu_gate', title: 'Open Web App', description: 'www.vtbuildos.in' },
             ],
           },
         ],
@@ -1344,7 +1344,7 @@ export default async function handler(req: any, res: any) {
           const estimateMsg =
             `Hello! Here is your construction estimate link from *VT Developers*:\n\n` +
             `• Project: ${registeredUser.site || 'VT BuildOS'}\n` +
-            `• View / Download BOQ: https://vt-buildos.vercel.app/?mode=user&role=Customer\n\n` +
+            `• View / Download BOQ: https://www.vtbuildos.in/?mode=user&role=Customer\n\n` +
             `Reply here anytime for questions or site updates.`;
           const sendRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
             method: 'POST',
@@ -1782,7 +1782,7 @@ export default async function handler(req: any, res: any) {
           type: 'text',
           text: {
             preview_url: false,
-            body: 'Zero-login Field Studio (Telugu default):\nhttps://vt-buildos.vercel.app/?mode=user&role=Supervisor&lang=te',
+            body: 'Zero-login Field Studio (Telugu default):\nhttps://www.vtbuildos.in/?mode=user&role=Supervisor&lang=te',
           },
         };
       } else if (

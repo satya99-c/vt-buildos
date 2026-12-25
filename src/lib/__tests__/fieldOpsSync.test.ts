@@ -362,7 +362,15 @@ describe('fieldOpsSync', () => {
 
   it('skips remote UPDATE calls for non-UUID local demo IDs', async () => {
     mockState.configured = false;
-    fieldOpsActions.addWorker({ name: 'Local Mason', role: 'Mason', dailyWage: 700 });
+    fieldOpsActions.addWorker({
+      name: 'Local Mason',
+      role: 'Mason',
+      category: 'Skilled',
+      dailyWage: 700,
+      assignedSite: 'Project 5 - Duplex',
+      status: 'P',
+      mobile: '9999999993',
+    });
     fieldOpsActions.addMaterial({
       name: 'Local Cement',
       category: 'Cement',

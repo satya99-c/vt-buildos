@@ -35,7 +35,11 @@ describe('fieldOpsStore', () => {
     fieldOpsActions.addWorker({
       name: 'Test Mason',
       role: 'Mason',
+      category: 'Skilled',
       dailyWage: 800,
+      assignedSite: 'Project 5 - Duplex',
+      status: 'P',
+      mobile: '9999999991',
     });
     const initial = readPersisted();
     const workerId = initial.workers[0].id;
@@ -184,7 +188,15 @@ describe('fieldOpsStore', () => {
   });
 
   it('isolates workers, materials, approvals, tasks, photoCount, and auditLog across sites', () => {
-    fieldOpsActions.addWorker({ name: 'Grandeur Mason', role: 'Mason', dailyWage: 750 });
+    fieldOpsActions.addWorker({
+      name: 'Grandeur Mason',
+      role: 'Mason',
+      category: 'Skilled',
+      dailyWage: 750,
+      assignedSite: 'Project 5 - Duplex',
+      status: 'P',
+      mobile: '9999999992',
+    });
     fieldOpsActions.addMaterial({
       name: 'Grandeur Cement',
       category: 'Cement',

@@ -1236,8 +1236,60 @@ export default async function handler(req: any, res: any) {
 
       let replyPayload: Record<string, unknown>;
 
+      // Forward incoming Stock Requests to all approved Owner/Admin numbers
+      if (lower.includes('vt buildos — stock request') || lower.includes('stock request')) {
+        const senderLast10 = normalizeLast10(fromNumber);
+        const accounts = await querySupabase('user_accounts?select=phone,role,status&status=eq.approved');
+        const ownerPhones = new Set<string>();
+        for (const acc of accounts || []) {
+          const r = String(acc?.role || '').toLowerCase();
+          if (r !== 'owner' && r !== 'administrator' && r !== 'admin') continue;
+          const p = String(acc?.phone || '').replace(/\D/g, '');
+          if (p.length >= 10 && normalizeLast10(p) !== senderLast10) {
+            ownerPhones.add(p.length === 10 ? `91${p}` : p);
+          }
+        }
+        const envAdmins = (process.env.ADMIN_PHONE_NUMBERS || process.env.NOTIFY_PHONE_NUMBER || '')
+          .split(',')
+          .map((s) => s.replace(/\D/g, ''))
+          .filter((p) => p.length >= 10 && normalizeLast10(p) !== senderLast10);
+        for (const p of envAdmins) ownerPhones.add(p.length === 10 ? `91${p}` : p);
+
+        const alertText = `📦 *Stock Request Forwarded*\nFrom: ${registeredUser.name || fromNumber} (${registeredUser.role || 'Staff'})\n\n${textBody}`;
+        const targets = [...ownerPhones];
+        if (targets.length > 0) {
+          await Promise.allSettled(
+            targets.map((to) =>
+              fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${ACCESS_TOKEN}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  messaging_product: 'whatsapp',
+                  to,
+                  type: 'text',
+                  text: { body: alertText },
+                }),
+              }),
+            ),
+          );
+        }
+        replyPayload = {
+          messaging_product: 'whatsapp',
+          to: fromNumber,
+          type: 'text',
+          text: {
+            body:
+              targets.length > 0
+                ? `Stock request received and forwarded to ${targets.length} Owner/Admin number(s).`
+                : 'Stock request received. (No other approved Owner/Admin phone numbers found to forward to.)',
+          },
+        };
+      }
       // Voice note fallback when transcription is unavailable
-      if (msgType === 'audio' && !voiceTranscript) {
+      else if (msgType === 'audio' && !voiceTranscript) {
         replyPayload = replyButtons(
           fromNumber,
           'Voice note received. How should we log it?',

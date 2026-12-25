@@ -192,20 +192,40 @@ export const UserShell: React.FC<UserShellProps> = ({
     }
   };
 
+  const [showStockModal, setShowStockModal] = useState(false);
+  const [stockReqName, setStockReqName] = useState('');
+  const [stockReqQty, setStockReqQty] = useState('50');
+  const [stockReqUnit, setStockReqUnit] = useState('bags');
+  const [stockReqNote, setStockReqNote] = useState('');
+
   const handleRequestStock = () => {
     const lowest = [...materials].sort(
       (a, b) => a.closingStock - a.minSafetyLevel - (b.closingStock - b.minSafetyLevel)
     )[0];
-    const targetName = lowest?.name || 'OPC 53 Cement';
-    const targetStock = lowest?.closingStock ?? 0;
-    const targetUnit = lowest?.unit || 'bags';
-    const requestQty = lowest?.minSafetyLevel ? Math.max(1, lowest.minSafetyLevel) : 50;
+    setStockReqName(lowest?.name || '');
+    setStockReqQty(String(lowest?.minSafetyLevel ? Math.max(1, lowest.minSafetyLevel) : 50));
+    setStockReqUnit(lowest?.unit || 'bags');
+    setStockReqNote('');
+    setShowStockModal(true);
+  };
+
+  const handleSubmitStockRequest = () => {
+    const cleanName = stockReqName.trim() || 'OPC 53 Cement';
+    const qty = Math.max(1, Number(stockReqQty) || 1);
+    const unit = stockReqUnit.trim() || 'units';
+    const match = materials.find((m) => m.name.toLowerCase() === cleanName.toLowerCase());
     fieldOpsActions.submitApproval({
       kind: 'Material',
-      title: `Request: ${requestQty} ${targetUnit} ${targetName} needed`,
-      detail: `Current reserve: ${targetStock} ${targetUnit} on site.`,
+      title: `Request: ${qty} ${unit} ${cleanName} needed`,
+      detail: [
+        match ? `Current reserve: ${match.closingStock} ${match.unit} on site.` : null,
+        stockReqNote.trim() ? `Note: ${stockReqNote.trim()}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ') || 'Submitted from Field Studio.',
       from: `${role} · Field Studio`,
     });
+    setShowStockModal(false);
     notify(c.stockToast);
     speakInLanguage(c.stockToast, lang);
   };
@@ -371,6 +391,120 @@ export const UserShell: React.FC<UserShellProps> = ({
         lang={lang}
         onSubmitted={(msg) => notify(msg)}
       />
+
+      {showStockModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setShowStockModal(false)}
+          className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#0B101E] text-white p-5 space-y-3 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+              <h3 className="text-sm font-bold">Request Stock Details</h3>
+              <button
+                type="button"
+                onClick={() => setShowStockModal(false)}
+                className="text-slate-400 hover:text-white text-xs px-2 py-1 rounded-full bg-white/5 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { name: 'Cement', unit: 'Qty' },
+                { name: 'Sand', unit: 'Units' },
+                { name: 'Bricks', unit: 'Pieces' },
+                { name: '8mm Iron', unit: 'Tons' },
+                { name: '10mm Iron', unit: 'Tons' },
+                { name: '12mm Iron', unit: 'Tons' },
+                { name: '16mm Iron', unit: 'Tons' },
+                { name: '20mm Iron', unit: 'Tons' },
+                { name: '25mm Iron', unit: 'Tons' },
+              ].map((preset) => (
+                <button
+                  key={preset.name}
+                  type="button"
+                  onClick={() => {
+                    setStockReqName(preset.name);
+                    setStockReqUnit(preset.unit);
+                  }}
+                  className="px-2.5 py-1 rounded-full text-[11px] bg-white/5 hover:bg-cyan-500/20 border border-white/10 cursor-pointer"
+                >
+                  {preset.name}
+                </button>
+              ))}
+            </div>
+            <div className="space-y-2.5 text-xs">
+              <div>
+                <label className="text-slate-400 block mb-1">Material</label>
+                <input
+                  type="text"
+                  value={stockReqName}
+                  onChange={(e) => setStockReqName(e.target.value)}
+                  placeholder="e.g. UltraTech Cement"
+                  className="w-full rounded-xl bg-[#0E1424] border border-white/10 px-3 py-2 text-white focus:outline-none focus:border-cyan-500/50"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-slate-400 block mb-1">Quantity</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={stockReqQty}
+                    onChange={(e) => setStockReqQty(e.target.value)}
+                    className="w-full rounded-xl bg-[#0E1424] border border-white/10 px-3 py-2 text-white focus:outline-none focus:border-cyan-500/50"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Unit</label>
+                  <input
+                    type="text"
+                    value={stockReqUnit}
+                    onChange={(e) => setStockReqUnit(e.target.value)}
+                    placeholder="bags / tons / nos"
+                    className="w-full rounded-xl bg-[#0E1424] border border-white/10 px-3 py-2 text-white focus:outline-none focus:border-cyan-500/50"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-slate-400 block mb-1">Note (optional)</label>
+                <input
+                  type="text"
+                  value={stockReqNote}
+                  onChange={(e) => setStockReqNote(e.target.value)}
+                  placeholder="e.g. needed for 2F slab pour"
+                  className="w-full rounded-xl bg-[#0E1424] border border-white/10 px-3 py-2 text-white focus:outline-none focus:border-cyan-500/50"
+                />
+              </div>
+            </div>
+            <a
+              href={`https://wa.me/${(import.meta.env.VITE_WHATSAPP_NUMBER || '917550372193').replace(/\D/g, '')}?text=${encodeURIComponent(
+                [
+                  '*VT BuildOS — Stock Request*',
+                  `Site: ${activeSiteName}`,
+                  `Requested by: ${role}`,
+                  `Material: ${stockReqName.trim() || 'Cement'}`,
+                  `Quantity: ${Math.max(1, Number(stockReqQty) || 1)} ${stockReqUnit.trim() || 'Qty'}`,
+                  stockReqNote.trim() ? `Note: ${stockReqNote.trim()}` : null,
+                ]
+                  .filter(Boolean)
+                  .join('\n'),
+              )}`}
+              target="_blank"
+              rel="noreferrer"
+              onClick={handleSubmitStockRequest}
+              className="block w-full text-center rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs py-2.5 transition"
+            >
+              Send Stock Request
+            </a>
+          </div>
+        </div>
+      )}
 
       <WhatsAppFlexibleDrawer
         isOpen={showWhatsApp}

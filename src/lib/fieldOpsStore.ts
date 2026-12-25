@@ -366,16 +366,9 @@ const DEFAULT_PAYMENT_CLAIMS: PaymentClaim[] = [
 
 const STORAGE_KEY = 'vt_field_ops_v1';
 
-const DEFAULT_MATERIALS: InventoryItem[] = [
-  demoInventory[0], // Cement
-  demoInventory[1], // Steel 16mm
-  demoInventory[3], // River Sand
-  demoInventory[4], // Red Bricks
-].filter(Boolean);
+const DEFAULT_MATERIALS: InventoryItem[] = [];
 
-const DEFAULT_WORKERS: WorkerAttendance[] = demoWorkers.slice(0, 6).map((w) => ({
-  ...w,
-}));
+const DEFAULT_WORKERS: WorkerAttendance[] = [];
 
 export function slugifySiteId(name: string): string {
   const slug = name
@@ -387,9 +380,7 @@ export function slugifySiteId(name: string): string {
 }
 
 const DEFAULT_SITE_NAMES = [
-  'VT Grandeur Luxury Towers',
-  'VT Lakefront Smart Villas',
-  'VT Horizon Commercial Hub',
+  'Project 5 - Duplex',
 ] as const;
 
 function createIsolatedSiteBucket(siteName: string, siteId: string, seededDefault = false): SiteBucket {
@@ -403,48 +394,10 @@ function createIsolatedSiteBucket(siteName: string, siteId: string, seededDefaul
         return acc;
       }, {}),
       materials,
-      approvals: [
-        {
-          id: 'apr-seed-1',
-          kind: 'Safety',
-          title: 'Uninsulated cable flagged near 2F stairwell',
-          detail: 'Submitted from Block B inspection walk. Electrical team notified.',
-          from: 'Raju Narayana · Supervisor',
-          site: siteName,
-          createdAt: new Date(Date.now() - 18 * 60 * 1000).toISOString(),
-          urgent: true,
-          status: 'pending',
-          gpsLabel: '17.4319°N, 78.4071°E',
-        },
-        {
-          id: 'apr-seed-2',
-          kind: 'Material',
-          title: 'Request: 50 bags OPC 53 Cement for slab pour',
-          detail: 'Reserve approaches minimum safety threshold if pour starts tomorrow.',
-          from: 'Lakshmi Devi · Storekeeper',
-          site: siteName,
-          createdAt: new Date(Date.now() - 65 * 60 * 1000).toISOString(),
-          urgent: false,
-          status: 'pending',
-        },
-      ],
-      auditLog: [
-        {
-          id: 'aud-seed-1',
-          at: new Date(Date.now() - 95 * 60 * 1000).toISOString(),
-          actor: 'System',
-          action: 'Initialized daily muster from yesterday baseline',
-          site: siteName,
-          kind: 'System',
-        },
-      ],
+      approvals: [],
+      auditLog: [],
       photoCount: 0,
-      tasks: [
-        { id: 'tsk-1', title: '2nd floor column curing & water check', block: 'Block B', bucket: 'today', done: false },
-        { id: 'tsk-2', title: 'Inspect stairwell rebar tie spacing', block: 'Block A', bucket: 'today', done: false },
-        { id: 'tsk-3', title: 'Slab shuttering leveling verification', block: 'Block B', bucket: 'upcoming', done: false },
-        { id: 'tsk-4', title: 'Foundation concrete pour & slump sign-off', block: 'Block A', bucket: 'done', done: true },
-      ],
+      tasks: [],
     };
   }
 

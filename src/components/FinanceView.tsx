@@ -237,7 +237,29 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   </div>
                   <div className="text-slate-400">{check.reasons.join(' · ')}</div>
                 </div>
-                <div className="font-mono font-bold text-white">₹{claim.amount.toLocaleString('en-IN')}</div>
+                <div className="flex items-center gap-2">
+                  <div className="font-mono font-bold text-white">₹{claim.amount.toLocaleString('en-IN')}</div>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(
+                      [
+                        '*VT Developers — Payment Receipt*',
+                        `Payee: ${claim.vendorOrPayee}`,
+                        `Amount: ₹${claim.amount.toLocaleString('en-IN')}`,
+                        `Status: ${label}`,
+                        claim.utrNumber ? `UTR / Ref: ${claim.utrNumber}` : null,
+                        `Site: ${ops.siteName}`,
+                      ]
+                        .filter(Boolean)
+                        .join('\n'),
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 whitespace-nowrap transition-colors"
+                    title="Send formatted payment receipt via WhatsApp"
+                  >
+                    Send Receipt
+                  </a>
+                </div>
               </div>
             );
           })}

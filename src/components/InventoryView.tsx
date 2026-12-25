@@ -620,6 +620,44 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
 
             <div className="space-y-3 text-xs">
+              {!editingItemId && (
+                <div>
+                  <label className="text-slate-400 block mb-1.5">Quick Pick Material</label>
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
+                    {[
+                      { name: 'Cement', category: 'Cement', unit: 'Qty', min: 0, rate: 0 },
+                      { name: 'Sand', category: 'Aggregates', unit: 'Units', min: 0, rate: 0 },
+                      { name: 'Bricks', category: 'Masonry', unit: 'Pieces', min: 0, rate: 0 },
+                      { name: '8mm Iron', category: 'Steel', unit: 'Tons', min: 0, rate: 0 },
+                      { name: '10mm Iron', category: 'Steel', unit: 'Tons', min: 0, rate: 0 },
+                      { name: '12mm Iron', category: 'Steel', unit: 'Tons', min: 0, rate: 0 },
+                      { name: '16mm Iron', category: 'Steel', unit: 'Tons', min: 0, rate: 0 },
+                      { name: '20mm Iron', category: 'Steel', unit: 'Tons', min: 0, rate: 0 },
+                      { name: '25mm Iron', category: 'Steel', unit: 'Tons', min: 0, rate: 0 },
+                      { name: 'Binding Wire', category: 'Steel', unit: 'Kg', min: 0, rate: 0 },
+                      { name: '20mm Metal / Aggregate', category: 'Aggregates', unit: 'Units', min: 0, rate: 0 },
+                      { name: 'Electrical Pipes & Conduits', category: 'Electrical', unit: 'Pieces', min: 0, rate: 0 },
+                      { name: 'Plumbing PVC Pipes', category: 'Plumbing', unit: 'Pieces', min: 0, rate: 0 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.name}
+                        type="button"
+                        onClick={() => {
+                          setNewItemName(preset.name);
+                          setNewItemCat(preset.category);
+                          setNewItemUnit(preset.unit);
+                          setNewItemMin(preset.min);
+                          setNewItemRate(preset.rate);
+                        }}
+                        className="px-2.5 py-1 rounded-full bg-[#0E1424] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-500/40 text-slate-200 hover:text-cyan-200 transition cursor-pointer"
+                      >
+                        {preset.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="text-slate-400 block mb-1">Material Name</label>
                 <input

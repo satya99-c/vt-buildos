@@ -271,7 +271,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .dark-theme h1,
 .dark-theme h2,
 .dark-theme h3 {
-  font-family: 'Fraunces', Georgia, serif !important;
+  font-family: 'Fraunces', 'Noto Sans Telugu', 'Noto Sans Devanagari', Georgia, serif !important;
   font-variation-settings: "SOFT" 60, "WONK" 0;
   letter-spacing: -0.025em;
 }
@@ -379,7 +379,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 [data-theme="light"],
 .light-theme {
   color-scheme: light;
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'Inter', 'Noto Sans Telugu', 'Noto Sans Devanagari', system-ui, sans-serif;
   color: var(--vt-ink, #121210);
   background-color: var(--vt-bg, #f4f1ec);
 }
@@ -391,7 +391,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .light-theme h1,
 .light-theme h2,
 .light-theme h3 {
-  font-family: 'Fraunces', Georgia, serif !important;
+  font-family: 'Fraunces', 'Noto Sans Telugu', 'Noto Sans Devanagari', Georgia, serif !important;
   font-variation-settings: "SOFT" 60, "WONK" 0;
   letter-spacing: -0.025em;
   color: var(--vt-ink, #121210) !important;
@@ -1137,6 +1137,42 @@ select:focus-visible {
 .dark-theme .vt-accent-btn *,
 [data-theme="dark"] .vt-accent-btn * {
   color: var(--vt-accent-ink) !important;
+}
+
+/* Clean Indic OpenType shaping (prevent letter-spacing from splitting Telugu/Hindi conjuncts & matras) */
+[data-lang="te"] {
+  font-family: 'Noto Sans Telugu', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+}
+[data-lang="hi"] {
+  font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+}
+[data-lang="te"] h1,
+[data-lang="te"] h2,
+[data-lang="te"] h3,
+[data-lang="te"] .vt-display {
+  font-family: 'Noto Sans Telugu', 'Plus Jakarta Sans', system-ui, sans-serif !important;
+  letter-spacing: 0 !important;
+  line-height: 1.35;
+}
+[data-lang="hi"] h1,
+[data-lang="hi"] h2,
+[data-lang="hi"] h3,
+[data-lang="hi"] .vt-display {
+  font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, sans-serif !important;
+  letter-spacing: 0 !important;
+  line-height: 1.35;
+}
+[data-lang="te"] .font-sans,
+[data-lang="te"] .font-mono-numbers {
+  font-family: 'Noto Sans Telugu', 'Plus Jakarta Sans', system-ui, sans-serif !important;
+}
+[data-lang="hi"] .font-sans,
+[data-lang="hi"] .font-mono-numbers {
+  font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, sans-serif !important;
+}
+[data-lang="te"] *:not(.vt-num),
+[data-lang="hi"] *:not(.vt-num) {
+  letter-spacing: normal !important;
 }
 
 

@@ -23,6 +23,7 @@ import {
 import { Organization, UserProfile, Project } from '../types';
 import { getSupabaseCredentials } from '../lib/supabase';
 import { useFieldOps } from '../lib/fieldOpsStore';
+import { LANGUAGE_OPTIONS, useLanguage } from '../i18n';
 
 interface HeaderProps {
   currentOrg: Organization;
@@ -56,6 +57,7 @@ export const Header: React.FC<HeaderProps> = ({
   const { url, key } = getSupabaseCredentials();
   const isConnected = Boolean(url && key);
   const ops = useFieldOps();
+  const { lang, setLang, t } = useLanguage();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -239,7 +241,11 @@ export const Header: React.FC<HeaderProps> = ({
               setSearchQuery(e.target.value);
               setIsOpen(true);
             }}
-            placeholder={easyMode ? 'Search site, workers, cement…' : 'Search projects, materials, workers…'}
+            placeholder={
+              easyMode || lang !== 'en'
+                ? t.header.searchSimplePlaceholder
+                : 'Search projects, materials, workers…'
+            }
             className={`w-full bg-[#0E1424] border border-white/10 rounded-2xl pl-9 ${
               easyMode ? 'pr-9 py-2.5 text-sm' : 'pr-9 2xl:pr-14 py-2 text-xs'
             } text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition-all truncate`}
@@ -345,6 +351,36 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
 
+        {/* Native-script Language Switcher */}
+        <div
+          role="group"
+          aria-label={t.header.languageSwitcherLabel}
+          className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-xl sm:rounded-2xl bg-[#0E1424] border border-white/10 shrink-0"
+        >
+          {LANGUAGE_OPTIONS.map((opt) => {
+            const active = lang === opt.code;
+            return (
+              <button
+                key={opt.code}
+                type="button"
+                data-lang={opt.code}
+                aria-pressed={active}
+                onClick={() => setLang(opt.code)}
+                className={`px-2 py-1.5 rounded-lg sm:rounded-xl text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                  easyMode ? 'min-h-[38px] px-2.5' : ''
+                } ${
+                  active
+                    ? 'bg-emerald-600 text-white font-bold shadow-xs'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+                title={opt.nativeLabel}
+              >
+                {opt.shortLabel}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Easy Mode Toggle */}
         {onToggleEasyMode && (
           <button
@@ -360,7 +396,9 @@ export const Header: React.FC<HeaderProps> = ({
             } rounded-xl sm:rounded-2xl border text-xs font-semibold transition cursor-pointer whitespace-nowrap`}
           >
             <Eye className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden md:inline">{easyMode ? 'Easy Mode: ON' : 'Easy Mode'}</span>
+            <span className="hidden md:inline">
+              {easyMode ? t.header.easyModeOn : t.header.easyModeOff}
+            </span>
           </button>
         )}
 
@@ -372,17 +410,21 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Toggle Theme"
             className={`flex items-center gap-1.5 ${
               easyMode ? 'min-h-[44px] px-3.5' : 'px-2.5 sm:px-3 py-2 sm:py-1.5'
-            } rounded-xl sm:rounded-2xl bg-[#0E1424] border border-white/10 text-xs font-semibold text-slate-300 hover:text-cyan-400 hover:border-cyan-500/40 transition cursor-pointer`}
+            } rounded-xl sm:rounded-2xl bg-[#0E1424] border border-white/10 text-xs font-semibold text-slate-300 hover:text-cyan-400 hover:border-cyan-500/40 transition cursor-pointer whitespace-nowrap`}
           >
             {theme === 'light' ? (
               <>
                 <Moon className="w-3.5 h-3.5 text-cyan-600" />
-                <span className="hidden md:inline text-[11px] font-mono">Dark</span>
+                <span className={`hidden md:inline text-[11px] ${lang !== 'en' ? 'font-sans' : 'font-mono'}`}>
+                  {easyMode || lang !== 'en' ? t.header.dark : 'Dark'}
+                </span>
               </>
             ) : (
               <>
                 <Sun className="w-3.5 h-3.5 text-amber-400" />
-                <span className="hidden md:inline text-[11px] font-mono">Light</span>
+                <span className={`hidden md:inline text-[11px] ${lang !== 'en' ? 'font-sans' : 'font-mono'}`}>
+                  {easyMode || lang !== 'en' ? t.header.light : 'Light'}
+                </span>
               </>
             )}
           </button>
@@ -393,7 +435,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={onOpenAiAssistant}
             aria-label="Open BuildOS AI Assistant"
-            className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-2xl bg-[#0E1424] border border-cyan-400/30 text-cyan-300 text-xs font-semibold hover:border-cyan-400 hover:bg-[#141C30] transition cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-2xl bg-[#0E1424] border border-cyan-400/30 text-cyan-300 text-xs font-semibold hover:border-cyan-400 hover:bg-[#141C30] transition cursor-pointer whitespace-nowrap"
           >
             <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
             <span className="hidden sm:inline">BuildOS AI</span>
@@ -406,10 +448,12 @@ export const Header: React.FC<HeaderProps> = ({
           aria-label="Quick Action"
           className={`flex items-center gap-1.5 ${
             easyMode ? 'min-h-[48px] px-4 text-sm' : 'px-2.5 sm:px-4 py-2 text-xs'
-          } rounded-xl sm:rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold shadow-sm transition cursor-pointer`}
+          } rounded-xl sm:rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold shadow-sm transition cursor-pointer whitespace-nowrap`}
         >
           <Plus className="w-4 h-4 stroke-[3]" />
-          <span className="hidden sm:inline">Quick Action</span>
+          <span className="hidden sm:inline">
+            {easyMode || lang !== 'en' ? t.header.quickAction : 'Quick Action'}
+          </span>
         </button>
       </div>
     </header>

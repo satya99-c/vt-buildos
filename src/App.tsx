@@ -2,6 +2,7 @@ import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { SimpleLoginView } from './components/SimpleLoginView';
 import { AmbientCanvas } from './components/AmbientCanvas';
 import { FieldLang } from './components/VoiceAperture';
+import { LanguageProvider } from './i18n';
 import { fieldOpsActions } from './lib/fieldOpsStore';
 import {
   startFieldOpsRealtime,
@@ -419,6 +420,7 @@ export const App: React.FC = () => {
 
   const privateGateBlocked = auth.privateMode && !auth.approvedUser;
 
+  const renderWorkspace = () => {
   if (workspaceMode === 'landing' || privateGateBlocked) {
     return (
       <>
@@ -766,6 +768,13 @@ export const App: React.FC = () => {
 
       {authModal}
     </div>
+  );
+  };
+
+  return (
+    <LanguageProvider lang={fieldLang} onChangeLang={handleSelectFieldLang}>
+      {renderWorkspace()}
+    </LanguageProvider>
   );
 };
 

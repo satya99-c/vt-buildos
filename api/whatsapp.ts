@@ -664,22 +664,17 @@ async function buildStatusReply(): Promise<string> {
   return parts.join('\n');
 }
 
-export function replyButtons(to: string, bodyText: string, buttons: Array<{ id: string; title: string }>) {
+export function replyButtons(to: string, bodyText: string, _buttons: Array<{ id: string; title: string }>) {
+  // Keep replies clean without unwanted follow-up suggestion buttons
   const safeBody = bodyText.length > 1020 ? `${bodyText.slice(0, 1017)}...` : bodyText;
   return {
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
     to,
-    type: 'interactive',
-    interactive: {
-      type: 'button',
-      body: { text: safeBody },
-      action: {
-        buttons: buttons.slice(0, 3).map((b) => ({
-          type: 'reply',
-          reply: { id: b.id, title: b.title.slice(0, 20) },
-        })),
-      },
+    type: 'text',
+    text: {
+      preview_url: false,
+      body: safeBody,
     },
   };
 }
@@ -1043,7 +1038,81 @@ export default async function handler(req: any, res: any) {
         `user_accounts?select=id,name,role,phone,status,site&status=eq.approved&phone=ilike.*${last10}*&limit=1`
       );
       if (!registeredUsers || registeredUsers.length === 0) {
-        return res.status(200).json({ status: 'ignored_unregistered_number' });
+        const guestText = String(firstMsg.text?.body || '').trim();
+        const emailMatch = guestText.match(/[^\s@]+@[^\s@]+\.[^\s@]+/);
+        const sendWa = (payload: any) =>
+          fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${ACCESS_TOKEN}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+          });
+
+        if (emailMatch) {
+          const email = emailMatch[0];
+          const phoneMatch = guestText.match(/\b[6-9]\d{9}\b/);
+          const guestPhone = phoneMatch ? phoneMatch[0] : last10;
+          const guestName =
+            guestText
+              .replace(email, '')
+              .replace(guestPhone, '')
+              .replace(/[,\-|]+/g, ' ')
+              .trim()
+              .slice(0, 80) || 'WhatsApp Visitor';
+
+          await postSupabase('leads', {
+            name: guestName,
+            phone: guestPhone,
+            email,
+            location: 'WhatsApp Inbound',
+            building_type: 'VT BuildOS Demo',
+            budget: 0,
+            stage: '1. New Enquiries',
+            source: 'WhatsApp Demo',
+          });
+
+          const adminTo = String(process.env.WHATSAPP_ADMIN_PHONE || '918074842779').replace(/[^0-9]/g, '');
+          if (adminTo) {
+            await sendWa({
+              messaging_product: 'whatsapp',
+              recipient_type: 'individual',
+              to: adminTo,
+              type: 'text',
+              text: {
+                preview_url: false,
+                body: `New Demo Request (WhatsApp)\n• Name: ${guestName}\n• Phone: ${guestPhone}\n• Email: ${email}`,
+              },
+            });
+          }
+
+          await sendWa({
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to: fromNumber,
+            type: 'text',
+            text: {
+              preview_url: false,
+              body: `Thank you, ${guestName}! Your demo request has been received. Our team will contact you shortly.\n\nExplore anytime: https://www.vtbuildos.in`,
+            },
+          });
+          return res.status(200).json({ status: 'guest_demo_saved' });
+        }
+
+        // New unregistered visitor — send logo + hello + demo instructions
+        await sendWa({
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: fromNumber,
+          type: 'image',
+          image: {
+            link: 'https://www.vtbuildos.in/vt-buildos-share.png',
+            caption:
+              'Hello! Welcome to *VT BuildOS*.\n\nVisit our website:\nhttps://www.vtbuildos.in\n\nWant a free live demo? Just reply here with:\n*Name, Phone, Email*',
+          },
+        });
+        return res.status(200).json({ status: 'greeted_unregistered_number' });
       }
 
       const registeredUser = registeredUsers[0];
@@ -1792,6 +1861,23 @@ export default async function handler(req: any, res: any) {
         lower === 'menu' ||
         lower === 'help'
       ) {
+        // Send website logo right above the startup menu
+        await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${ACCESS_TOKEN}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to: fromNumber,
+            type: 'image',
+            image: {
+              link: 'https://www.vtbuildos.in/vt-buildos-share.png',
+            },
+          }),
+        });
         replyPayload = replyListMenu(fromNumber, registeredUser?.name);
       } else {
         const routed = textBody ? await routeIntentWithLLM(textBody, registeredUser) : null;

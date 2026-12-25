@@ -118,7 +118,7 @@ describe('api/whatsapp routing, truncation, and DB write fixes', () => {
   it('caps replyButtons body text at 1020 characters with ellipsis', () => {
     const longBody = 'A'.repeat(1500);
     const payload = replyButtons('919876543210', longBody, [{ id: 'ok', title: 'OK' }]);
-    const text = payload.interactive.body.text;
+    const text = payload.text.body;
     expect(text.length).toBeLessThanOrEqual(1020);
     expect(text.endsWith('...')).toBe(true);
     expect(text.length).toBe(1020);

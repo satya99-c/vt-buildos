@@ -638,13 +638,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       { name: '20mm Metal / Aggregate', category: 'Aggregates', unit: 'Units', min: 0, rate: 0 },
                       { name: 'Electrical Pipes & Conduits', category: 'Electrical', unit: 'Pieces', min: 0, rate: 0 },
                       { name: 'Plumbing PVC Pipes', category: 'Plumbing', unit: 'Pieces', min: 0, rate: 0 },
-                    ] as const).map((preset) => (
+                    ].map((preset) => (
                       <button
                         key={preset.name}
                         type="button"
                         onClick={() => {
                           setNewItemName(preset.name);
-                          setNewItemCat(preset.category);
+                          setNewItemCat(preset.category as InventoryItem['category']);
                           setNewItemUnit(preset.unit);
                           setNewItemMin(preset.min);
                           setNewItemRate(preset.rate);

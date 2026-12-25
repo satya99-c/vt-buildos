@@ -1,117 +1,63 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   HardHat,
   Sparkles,
   CheckCircle2,
   RotateCcw,
-  Mic,
-  MicOff,
   FileCheck,
 } from 'lucide-react';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
+import { FieldLang, speakInLanguage } from './VoiceAperture';
+import { VoiceActionBar } from './VoiceActionBar';
+
+function readInitialLang(): FieldLang {
+  try {
+    const saved = localStorage.getItem('vt_field_lang');
+    return saved === 'te' || saved === 'hi' ? saved : 'en';
+  } catch {
+    return 'en';
+  }
+}
 
 export const SiteOperationsView: React.FC = () => {
   const ops = useFieldOps();
   const tasks = ops.tasks;
   const loggedReports = ops.dailyReports;
+  const [lang, setLang] = useState<FieldLang>(readInitialLang);
   const [voiceInput, setVoiceInput] = useState('');
   const [isProcessingVoice, setIsProcessingVoice] = useState(false);
   const [structuredReport, setStructuredReport] = useState<any | null>(null);
   const [engineerApproved, setEngineerApproved] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
-  // Real Speech Recognition
-  const [isRecording, setIsRecording] = useState(false);
-  const [recordingSeconds, setRecordingSeconds] = useState(0);
-  const recognitionRef = useRef<any>(null);
-  const timerRef = useRef<any>(null);
-
-  // Setup Web Speech API if supported in browser
-  useEffect(() => {
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = 'en-IN'; // Indian English
-
-      recognition.onresult = (event: any) => {
-        let currentTranscript = '';
-        for (let i = 0; i < event.results.length; i++) {
-          currentTranscript += event.results[i][0].transcript + ' ';
-        }
-        setVoiceInput(currentTranscript.trim());
-      };
-
-      recognition.onerror = (event: any) => {
-        console.error('Speech recognition error:', event.error);
-        setIsRecording(false);
-        clearInterval(timerRef.current);
-      };
-
-      recognition.onend = () => {
-        setIsRecording(false);
-        clearInterval(timerRef.current);
-      };
-
-      recognitionRef.current = recognition;
-    }
-
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {
-          // ignore InvalidStateError if already stopped
-        }
-      }
-      clearInterval(timerRef.current);
-    };
-  }, []);
-
-  const toggleVoiceRecording = () => {
-    if (isRecording) {
-      // Stop recording
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-      }
-      setIsRecording(false);
-      clearInterval(timerRef.current);
-    } else {
-      // Start recording
-      setRecordingSeconds(0);
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.start();
-          setIsRecording(true);
-          timerRef.current = setInterval(() => {
-            setRecordingSeconds((prev) => prev + 1);
-          }, 1000);
-        } catch (err) {
-          console.error('Cannot start speech recognition:', err);
-          // Fallback simulation if mic denied
-          simulateSpeechRecognition();
-        }
-      } else {
-        simulateSpeechRecognition();
-      }
+  const handleSelectLang = (next: FieldLang) => {
+    setLang(next);
+    try {
+      localStorage.setItem('vt_field_lang', next);
+    } catch {
+      // ignore storage errors
     }
   };
 
-  const simulateSpeechRecognition = () => {
-    setIsRecording(true);
-    let sec = 0;
-    const sampleText = 'Completed third floor slab shuttering and reinforcement inspection. Used 45 bags cement and 1.8 tons TMT steel. Masonry team completed outer boundary wall.';
-    timerRef.current = setInterval(() => {
-      sec++;
-      setRecordingSeconds(sec);
-      setVoiceInput(sampleText.slice(0, Math.min(sampleText.length, sec * 14)));
-      if (sec >= 7) {
-        clearInterval(timerRef.current);
-        setIsRecording(false);
-      }
-    }, 500);
+  const flashSaved = (msg: string) => {
+    setSavedNotice(msg);
+    setTimeout(() => setSavedNotice((prev) => (prev === msg ? null : prev)), 2800);
+  };
+
+  const handleQuickSaveVoiceReport = (text: string) => {
+    fieldOpsActions.addDailyReport({
+      timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+      engineer: 'VT Site Engineer (Voice)',
+      site: ops.siteName,
+      transcript: text,
+      tasksExtracted: [`Voice update: ${text.slice(0, 75)}`],
+      materialsExtracted: [],
+      status: 'Approved',
+    });
+    setVoiceInput('');
+    setStructuredReport(null);
+    setEngineerApproved(false);
+    flashSaved('Report saved & confirmed');
   };
 
   const handleProcessVoiceNote = () => {
@@ -147,9 +93,11 @@ export const SiteOperationsView: React.FC = () => {
       status: 'Approved',
     });
 
+    speakInLanguage('Structured report posted to ledger.', lang);
     setStructuredReport(null);
     setVoiceInput('');
     setEngineerApproved(false);
+    flashSaved('Structured report posted');
   };
 
   return (
@@ -162,9 +110,9 @@ export const SiteOperationsView: React.FC = () => {
               <HardHat className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-xl font-extrabold text-white">Daily Site Operations & Voice AI Reporting</h1>
+              <h1 className="text-xl font-extrabold text-white">Daily Site Operations &amp; Voice AI Reporting</h1>
               <p className="text-xs text-slate-400">
-                Site execution tracking, task checklists, and AI voice-to-structured-report parser
+                Site execution tracking, task checklists, and multi-language voice reporting
               </p>
             </div>
           </div>
@@ -176,64 +124,50 @@ export const SiteOperationsView: React.FC = () => {
         </span>
       </div>
 
-      {/* AI Voice Reporting Interactive Showcase - Solid Surface, No Gradient, Text Updated */}
+      {/* AI Voice Reporting Card */}
       <div className="bg-[#0E1424] p-6 rounded-3xl border border-white/5 space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-2xl bg-[#090D16] text-cyan-300 border border-cyan-400/40">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              {/* Text updated as requested: 'AI Site Voice-to-Report Converter' */}
               <h3 className="text-sm font-bold text-white">
                 AI Site Voice-to-Report Converter
               </h3>
               <p className="text-xs text-slate-400">
-                Click the microphone to speak your daily site update or type manually
+                Tap the mic to speak in English, Telugu, or Hindi — or type below
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {isRecording && (
-              <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-mono font-bold animate-pulse">
-                <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-                <span>REC 00:{recordingSeconds < 10 ? '0' + recordingSeconds : recordingSeconds}</span>
-              </span>
-            )}
-            <span className="text-[10px] bg-[#090D16] text-cyan-300 border border-cyan-400/30 px-3 py-1 rounded-full font-mono whitespace-nowrap shrink-0">
-              Web Speech API Enabled
+          {savedNotice && (
+            <span className="px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-semibold">
+              {savedNotice}
             </span>
-          </div>
+          )}
         </div>
 
-        <div className="space-y-3">
-          <div className="relative">
-            <textarea
-              rows={3}
-              value={voiceInput}
-              onChange={(e) => setVoiceInput(e.target.value)}
-              className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-4 pr-14 text-xs text-slate-200 focus:outline-none focus:border-cyan-400 font-medium"
-              placeholder="Click the microphone or type site updates (e.g., 'Completed second floor column casting, poured 15 cum concrete, 24 workers attended Site A')..."
-            />
+        <VoiceActionBar
+          lang={lang}
+          onSelectLang={handleSelectLang}
+          transcript={voiceInput}
+          onTranscriptChange={setVoiceInput}
+          onConfirmSave={handleQuickSaveVoiceReport}
+        />
 
-            {/* Microphone Button (Bug 1 Fixed) */}
-            <button
-              onClick={toggleVoiceRecording}
-              title={isRecording ? 'Click to Stop Recording' : 'Click to Speak into Microphone'}
-              className={`absolute right-3.5 top-3.5 p-2.5 rounded-xl border transition cursor-pointer ${
-                isRecording
-                  ? 'bg-rose-500 text-slate-950 border-rose-400 shadow-lg shadow-rose-500/30 animate-pulse'
-                  : 'bg-[#0E1424] text-cyan-400 hover:text-white border-white/10 hover:border-cyan-400'
-              }`}
-            >
-              {isRecording ? <MicOff className="w-4 h-4 stroke-[2.5]" /> : <Mic className="w-4 h-4 stroke-[2.5]" />}
-            </button>
-          </div>
+        <div className="space-y-3">
+          <textarea
+            rows={3}
+            value={voiceInput}
+            onChange={(e) => setVoiceInput(e.target.value)}
+            className="w-full bg-[#090D16] border border-white/10 rounded-2xl p-4 text-xs text-slate-200 focus:outline-none focus:border-cyan-400 font-medium"
+            placeholder="Or type site updates manually (e.g., 'Completed second floor column casting, poured 15 cum concrete, 24 workers attended Site A')..."
+          />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
-              <span>● Speak in English or Telugu-English; AI extracts Tasks Completed and Material Requisitions.</span>
+              <span>● Save right away above, or convert into a structured engineer report below.</span>
             </div>
 
             <button

@@ -1039,6 +1039,9 @@ export default async function handler(req: any, res: any) {
       );
       if (!registeredUsers || registeredUsers.length === 0) {
         const guestText = String(firstMsg.text?.body || '').trim();
+        const guestInteractiveId = String(
+          firstMsg.interactive?.button_reply?.id || firstMsg.interactive?.list_reply?.id || ''
+        );
         const emailMatch = guestText.match(/[^\s@]+@[^\s@]+\.[^\s@]+/);
         const sendWa = (payload: any) =>
           fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
@@ -1050,12 +1053,41 @@ export default async function handler(req: any, res: any) {
             body: JSON.stringify(payload),
           });
 
+        if (guestInteractiveId === 'guest_demo_no') {
+          await sendWa({
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to: fromNumber,
+            type: 'text',
+            text: {
+              preview_url: false,
+              body: 'No problem! You can explore VT BuildOS anytime at:\nhttps://www.vtbuildos.in',
+            },
+          });
+          return res.status(200).json({ status: 'guest_demo_declined' });
+        }
+
+        if (guestInteractiveId === 'guest_demo_yes') {
+          await sendWa({
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to: fromNumber,
+            type: 'text',
+            text: {
+              preview_url: false,
+              body: 'Great! Please reply with your details in one message:\n\nName:\nPhone:\nEmail:',
+            },
+          });
+          return res.status(200).json({ status: 'guest_demo_form_sent' });
+        }
+
         if (emailMatch) {
           const email = emailMatch[0];
           const phoneMatch = guestText.match(/\b[6-9]\d{9}\b/);
           const guestPhone = phoneMatch ? phoneMatch[0] : last10;
           const guestName =
             guestText
+              .replace(/name\s*:|phone\s*:|email\s*:/gi, '')
               .replace(email, '')
               .replace(guestPhone, '')
               .replace(/[,\-|]+/g, ' ')
@@ -1094,13 +1126,13 @@ export default async function handler(req: any, res: any) {
             type: 'text',
             text: {
               preview_url: false,
-              body: `Thank you, ${guestName}! Your demo request has been received. Our team will contact you shortly.\n\nExplore anytime: https://www.vtbuildos.in`,
+              body: `Thank you, ${guestName}! Your details have been sent to our team. We will contact you shortly.\n\nhttps://www.vtbuildos.in`,
             },
           });
           return res.status(200).json({ status: 'guest_demo_saved' });
         }
 
-        // New unregistered visitor — send logo + hello + demo instructions
+        // New unregistered visitor — send logo + Yes/No free demo buttons
         await sendWa({
           messaging_product: 'whatsapp',
           recipient_type: 'individual',
@@ -1108,8 +1140,24 @@ export default async function handler(req: any, res: any) {
           type: 'image',
           image: {
             link: 'https://www.vtbuildos.in/vt-buildos-share.png',
-            caption:
-              'Hello! Welcome to *VT BuildOS*.\n\nVisit our website:\nhttps://www.vtbuildos.in\n\nWant a free live demo? Just reply here with:\n*Name, Phone, Email*',
+          },
+        });
+        await sendWa({
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: fromNumber,
+          type: 'interactive',
+          interactive: {
+            type: 'button',
+            body: {
+              text: 'Hello! Welcome to *VT BuildOS*.\nVisit: https://www.vtbuildos.in\n\nWant a free live demo?',
+            },
+            action: {
+              buttons: [
+                { type: 'reply', reply: { id: 'guest_demo_yes', title: 'Yes' } },
+                { type: 'reply', reply: { id: 'guest_demo_no', title: 'No' } },
+              ],
+            },
           },
         });
         return res.status(200).json({ status: 'greeted_unregistered_number' });

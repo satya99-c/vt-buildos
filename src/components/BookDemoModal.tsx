@@ -40,20 +40,20 @@ const TEXT: Record<
     eyebrow: 'Book a Live Demo',
     title: 'Request a VT BuildOS Demo',
     subtitle:
-      'Share your details below and your inquiry will be sent directly to our WhatsApp admin team.',
+      'Share your details below — our team will reach out shortly to schedule your demo.',
     nameLabel: 'Full Name *',
     namePlaceholder: 'Full Name',
     phoneLabel: 'Phone Number *',
     phonePlaceholder: 'e.g. 9198XXXXX9',
     emailLabel: 'Email Address *',
     emailPlaceholder: 'e.g. name@company.com',
-    submit: 'Submit & Send on WhatsApp',
+    submit: 'Submit',
     cancel: 'Cancel',
     invalidPhone: 'Please enter a valid phone number (at least 10 digits).',
     invalidEmail: 'Please enter a valid email address.',
-    successTitle: 'Demo Request Ready',
+    successTitle: 'Submitted!',
     successDesc:
-      'Your details have been logged in VT BuildOS and forwarded to our WhatsApp admin.',
+      'Thank you! Your demo request has been received — our team will reach out shortly.',
     openWaAgain: 'Open WhatsApp Again',
     done: 'Done',
   },
@@ -179,15 +179,14 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ lang, onClose }) =
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.success && data?.id) {
-          setServerNotice('Saved to CRM · Server WhatsApp notified');
+          setServerNotice('Submitted · Our team has been notified');
         }
       })
       .catch(() => {
-        // Non-blocking: WhatsApp deep link opens directly for instant delivery
+        // Non-blocking background alert
       });
 
-    // Open WhatsApp directly to the admin number
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    // Show clean Submitted confirmation without opening an external WhatsApp tab
     setSubmittedUrl(waUrl);
   };
 

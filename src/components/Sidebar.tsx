@@ -29,6 +29,8 @@ import {
 import { Organization, TenantId, UserRole } from '../types';
 import { useFieldOps } from '../lib/fieldOpsStore';
 import { AtelierSelect } from './AtelierSelect';
+import { SpeakButton } from './SpeakButton';
+import { useLanguage } from '../i18n';
 
 interface SidebarProps {
   currentOrg: Organization;
@@ -64,6 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
 }) => {
   const ops = useFieldOps();
+  const { lang, t } = useLanguage();
 
   useEffect(() => {
     if (!isOpenMobile || !onCloseMobile) return;
@@ -148,11 +151,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   const easyNavItems = [
-    { id: 'dashboard', label: 'Work', icon: HardHat },
-    { id: 'workforce', label: 'Workers', icon: Users2 },
-    { id: 'inventory', label: 'Materials', icon: Boxes },
-    { id: 'siteops', label: 'Photos', icon: Camera },
-    { id: 'whatsapp-sync', label: 'Help', icon: HelpCircle },
+    { id: 'dashboard', label: t.nav.work, icon: HardHat },
+    { id: 'workforce', label: t.nav.workers, icon: Users2 },
+    { id: 'inventory', label: t.nav.materials, icon: Boxes },
+    { id: 'siteops', label: t.nav.photos, icon: Camera },
+    { id: 'whatsapp-sync', label: t.nav.help, icon: HelpCircle },
   ];
 
   return (
@@ -184,7 +187,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   )}
                 </div>
                 <p className="text-[11px] text-slate-400 font-medium truncate">
-                  {easyMode ? 'Simple Site View' : 'Construction Management OS'}
+                  {easyMode ? t.nav.simpleSubtitle : 'Construction Management OS'}
                 </p>
               </div>
             </div>
@@ -245,22 +248,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectTab(item.id);
-                      onCloseMobile?.();
-                    }}
-                    className={`w-full min-h-[54px] flex items-center gap-3.5 px-4 rounded-2xl text-sm font-bold transition-all cursor-pointer border ${
-                      isActive
-                        ? 'bg-[#141C2E] text-cyan-300 border-cyan-400/50'
-                        : 'text-slate-200 border-transparent hover:bg-[#111726]'
-                    }`}
-                  >
-                    <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`} />
-                    <span>{item.label}</span>
-                  </button>
+                  <div key={item.id} className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectTab(item.id);
+                        onCloseMobile?.();
+                      }}
+                      className={`flex-1 min-w-0 min-h-[54px] flex items-center gap-3.5 px-4 rounded-2xl text-sm font-bold transition-all cursor-pointer border ${
+                        isActive
+                          ? 'bg-[#141C2E] text-cyan-300 border-cyan-400/50'
+                          : 'text-slate-200 border-transparent hover:bg-[#111726]'
+                      }`}
+                    >
+                      <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`} />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                    <SpeakButton
+                      text={item.label}
+                      label={t.audio.listenTo(item.label)}
+                      size="sm"
+                      className="w-10 h-10 rounded-xl"
+                    />
+                  </div>
                 );
               })}
             </nav>
@@ -380,7 +390,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={onToggleEasyMode}
               className="w-full min-h-[48px] px-4 rounded-xl bg-[#0E1424] border border-white/10 hover:border-cyan-400/40 text-xs font-semibold text-slate-200 hover:text-white transition cursor-pointer"
             >
-              Switch to Full ERP
+              {t.nav.switchToFullErp}
             </button>
           </div>
         )}
@@ -400,10 +410,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ) : (
                   <Moon className="w-3.5 h-3.5 text-cyan-400" />
                 )}
-                <span className="text-[11px] font-medium">{theme === 'light' ? 'Light Theme' : 'Dark Theme'}</span>
+                <span className="text-[11px] font-medium">
+                  {theme === 'light'
+                    ? lang !== 'en'
+                      ? t.nav.lightTheme
+                      : 'Light Theme'
+                    : lang !== 'en'
+                      ? t.nav.darkTheme
+                      : 'Dark Theme'}
+                </span>
               </span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-lg bg-[#141C2E] text-cyan-400 border border-white/5">
-                {theme === 'light' ? 'Switch Dark' : 'Switch Light'}
+              <span
+                className={`text-[10px] ${
+                  lang !== 'en' ? 'font-sans' : 'font-mono'
+                } px-2 py-0.5 rounded-lg bg-[#141C2E] text-cyan-400 border border-white/5`}
+              >
+                {theme === 'light'
+                  ? lang !== 'en'
+                    ? t.nav.switchDark
+                    : 'Switch Dark'
+                  : lang !== 'en'
+                    ? t.nav.switchLight
+                    : 'Switch Light'}
               </span>
             </button>
           </div>
@@ -414,7 +442,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
             <span className={easyMode ? 'text-slate-300 font-medium' : 'font-mono text-slate-300 font-medium'}>
-              {easyMode ? 'Saved on device' : 'PostgreSQL RLS Active'}
+              {easyMode ? t.nav.savedOnDevice : 'PostgreSQL RLS Active'}
             </span>
           </div>
           {!easyMode && <span className="font-mono text-cyan-400 text-[10px]">v1.0.4-prod</span>}

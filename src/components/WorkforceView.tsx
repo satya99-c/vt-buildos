@@ -8,6 +8,8 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useFieldOps, fieldOpsActions } from '../lib/fieldOpsStore';
+import { SpeakButton } from './SpeakButton';
+import { useLanguage } from '../i18n';
 
 interface WorkforceViewProps {
   autoOpenAddModal?: boolean;
@@ -19,6 +21,7 @@ export const WorkforceView: React.FC<WorkforceViewProps> = ({
   onModalConsumed,
 }) => {
   const ops = useFieldOps();
+  const { t } = useLanguage();
   const workers = ops.workers;
   const [selectedSite] = useState<string>('All');
   const [searchTerm] = useState('');
@@ -121,7 +124,7 @@ export const WorkforceView: React.FC<WorkforceViewProps> = ({
               <Users2 className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-xl font-extrabold text-white">Workforce & Site Labour Attendance</h1>
+              <h1 className="text-xl font-extrabold text-white">{t.workforce.heading === 'Workers & Wages' ? 'Workforce & Site Labour Attendance' : t.workforce.heading}</h1>
               <p className="text-xs text-slate-400">
                 Daily site allocation, muster roll, P/A/H attendance status, and automated wage settlement
               </p>
@@ -129,13 +132,20 @@ export const WorkforceView: React.FC<WorkforceViewProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold transition cursor-pointer self-start md:self-auto shadow-sm"
-        >
-          <Plus className="w-4 h-4 stroke-[3]" />
-          <span>Add Worker</span>
-        </button>
+        <div className="flex items-center gap-2 self-start md:self-auto">
+          <SpeakButton
+            text={t.workforce.wagesSpeech(presentCount, halfdayCount, totalWagesToPayToday)}
+            label={t.workforce.readWagesLabel}
+            size="md"
+          />
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold transition cursor-pointer shadow-sm"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>Add Worker</span>
+          </button>
+        </div>
       </div>
 
       {/* Date Range Selector Toolbar (Issue Fixed) */}

@@ -21,6 +21,8 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import { Project } from '../types';
+import { SpeakButton } from './SpeakButton';
+import { useLanguage } from '../i18n';
 
 interface DashboardViewProps {
   projects: Project[];
@@ -47,6 +49,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onResetData,
   onAddProject,
 }) => {
+  const { lang, t } = useLanguage();
   // Interactive state
   const [timeframe, setTimeframe] = useState<'today' | '7d' | 'month' | 'fy' | 'all'>('all');
   const [activeChartMetric, setActiveChartMetric] = useState<'progress' | 'spend' | 'manhours'>('progress');
@@ -269,13 +272,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </span>
               <span className="text-xs text-slate-400 font-medium">Executive Multi-Site Cockpit</span>
             </div>
-            <h1 className="text-2xl lg:text-3xl font-extrabold text-white tracking-tight">
-              Welcome, <span className="text-cyan-400">VT Developers</span>!
-            </h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="text-2xl lg:text-3xl font-extrabold text-white tracking-tight">
+                {lang !== 'en' ? `${t.dashboard.welcomePrefix}, ` : 'Welcome, '}
+                <span className="text-cyan-400">VT Developers</span>!
+              </h1>
+              <SpeakButton
+                text={t.dashboard.summarySpeech(
+                  'VT Developers',
+                  projects.length > 0 ? projects.length * 4 : 0,
+                  projects.length > 0 ? 106 : 0
+                )}
+                label={t.dashboard.readSummaryLabel}
+                size="md"
+              />
+            </div>
             <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-xl leading-relaxed">
-              {projects.length > 0
-                ? 'Portfolio monitoring active across all site wings. Dynamic earned value tracking (CPI/SPI), material consumption, and labour wages updating in real-time.'
-                : 'Clean operational state active. Click "⚡ Load Interactive Demo Data" above to simulate a live multi-story portfolio, or click "+ Quick Project" to add your actual site.'}
+              {lang !== 'en'
+                ? projects.length > 0
+                  ? t.dashboard.subtitleActive
+                  : t.dashboard.subtitleEmpty
+                : projects.length > 0
+                  ? 'Portfolio monitoring active across all site wings. Dynamic earned value tracking (CPI/SPI), material consumption, and labour wages updating in real-time.'
+                  : 'Clean operational state active. Click "⚡ Load Interactive Demo Data" above to simulate a live multi-story portfolio, or click "+ Quick Project" to add your actual site.'}
             </p>
           </div>
 
@@ -284,12 +303,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={onNavigateToProjects}
               className="bg-[#12192B] hover:bg-[#162035] p-3.5 rounded-2xl border border-slate-800 transition cursor-pointer group"
             >
-              <div className="text-[11px] text-slate-400 font-medium group-hover:text-cyan-300">Ongoing Activities</div>
-              <div className="text-lg font-bold text-white font-mono-numbers">
-                {projects.length > 0 ? `${projects.length * 4} Tasks` : '0 Tasks'}
+              <div className="text-[11px] text-slate-400 font-medium group-hover:text-cyan-300">
+                {lang !== 'en' ? t.dashboard.ongoingWork : 'Ongoing Activities'}
+              </div>
+              <div className="text-lg font-bold text-white font-mono-numbers mt-0.5">
+                {projects.length > 0
+                  ? `${projects.length * 4} ${lang !== 'en' ? t.dashboard.tasksUnit : 'Tasks'}`
+                  : `0 ${lang !== 'en' ? t.dashboard.tasksUnit : 'Tasks'}`}
               </div>
               <div className="text-[10px] text-slate-500">
-                {projects.length > 0 ? 'WBS Level 1-4 active' : 'Awaiting site logs'}
+                {lang !== 'en'
+                  ? t.dashboard.awaitingLogs
+                  : projects.length > 0
+                    ? 'WBS Level 1-4 active'
+                    : 'Awaiting site logs'}
               </div>
             </div>
 
@@ -297,12 +324,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={onNavigateToWorkforce}
               className="bg-[#12192B] hover:bg-[#162035] p-3.5 rounded-2xl border border-slate-800 transition cursor-pointer group"
             >
-              <div className="text-[11px] text-slate-400 font-medium group-hover:text-cyan-300">Labour Attendance</div>
-              <div className="text-lg font-bold text-white font-mono-numbers">
-                {projects.length > 0 ? '106 Active' : '0 Active'}
+              <div className="text-[11px] text-slate-400 font-medium group-hover:text-cyan-300">
+                {lang !== 'en' ? t.dashboard.workersToday : 'Labour Attendance'}
+              </div>
+              <div className="text-lg font-bold text-white font-mono-numbers mt-0.5">
+                {projects.length > 0
+                  ? `106 ${lang !== 'en' ? t.dashboard.activeUnit : 'Active'}`
+                  : `0 ${lang !== 'en' ? t.dashboard.activeUnit : 'Active'}`}
               </div>
               <div className="text-[10px] text-emerald-400">
-                {projects.length > 0 ? '94.2% Attendance' : 'Muster roll ready'}
+                {lang !== 'en'
+                  ? t.dashboard.musterReady
+                  : projects.length > 0
+                    ? '94.2% Attendance'
+                    : 'Muster roll ready'}
               </div>
             </div>
 
@@ -310,19 +345,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={onNavigateToInventory}
               className="bg-[#12192B] hover:bg-[#162035] p-3.5 rounded-2xl border border-slate-800 transition cursor-pointer group"
             >
-              <div className="text-[11px] text-slate-400 font-medium group-hover:text-cyan-300">Stock Requisitions</div>
-              <div className="text-lg font-bold text-white font-mono-numbers">
-                {projects.length > 0 ? '3 In Transit' : '0 Items'}
+              <div className="text-[11px] text-slate-400 font-medium group-hover:text-cyan-300">
+                {lang !== 'en' ? t.dashboard.materialsNeeded : 'Stock Requisitions'}
+              </div>
+              <div className="text-lg font-bold text-white font-mono-numbers mt-0.5">
+                {projects.length > 0
+                  ? lang !== 'en'
+                    ? `3 ${t.dashboard.itemsUnit}`
+                    : '3 In Transit'
+                  : `0 ${lang !== 'en' ? t.dashboard.itemsUnit : 'Items'}`}
               </div>
               <div className="text-[10px] text-amber-400">
-                {projects.length > 0 ? 'Cement & Rebar orders' : 'Clean PO queue'}
+                {lang !== 'en'
+                  ? t.dashboard.cleanPo
+                  : projects.length > 0
+                    ? 'Cement & Rebar orders'
+                    : 'Clean PO queue'}
               </div>
             </div>
 
             <div className="bg-[#12192B] p-3.5 rounded-2xl border border-slate-800">
-              <div className="text-[11px] text-slate-400 font-medium">Safety Compliance</div>
-              <div className="text-lg font-bold text-cyan-400 font-mono-numbers">100%</div>
-              <div className="text-[10px] text-emerald-400 font-medium">HSE Sign-offs Clean</div>
+              <div className="text-[11px] text-slate-400 font-medium">
+                {lang !== 'en' ? t.dashboard.safetyStatus : 'Safety Compliance'}
+              </div>
+              <div className="text-lg font-bold text-cyan-400 font-mono-numbers mt-0.5">100%</div>
+              <div className="text-[10px] text-emerald-400 font-medium">
+                {lang !== 'en' ? t.dashboard.safetyClean : 'HSE Sign-offs Clean'}
+              </div>
             </div>
           </div>
         </div>

@@ -687,8 +687,8 @@ export function replyButtons(to: string, bodyText: string, buttons: Array<{ id: 
 function replyListMenu(to: string, userName = '') {
   const firstName = String(userName || '').trim().split(/\s+/)[0];
   const greeting = firstName
-    ? `Hi ${firstName}, welcome to VT BuildOS. How can I help you?`
-    : 'Welcome to VT BuildOS. How can I help you?';
+    ? `Hi ${firstName}, how can I help you today?`
+    : 'Hi, how can I help you today?';
   return {
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
@@ -700,7 +700,7 @@ function replyListMenu(to: string, userName = '') {
       body: {
         text: greeting,
       },
-      footer: { text: 'Zero app required' },
+      footer: { text: 'vtbuildos.in' },
       action: {
         button: 'Open Menu',
         sections: [

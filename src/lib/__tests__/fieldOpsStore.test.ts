@@ -238,7 +238,7 @@ describe('fieldOpsStore', () => {
       name: 'Skyline Cement',
       category: 'Cement',
       unit: 'Qty',
-      openingStock: 30,
+      openingStock: 40,
       minSafetyLevel: 5,
       unitRate: 300,
     });

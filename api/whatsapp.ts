@@ -1042,7 +1042,7 @@ export default async function handler(req: any, res: any) {
         const guestInteractiveId = String(
           firstMsg.interactive?.button_reply?.id || firstMsg.interactive?.list_reply?.id || ''
         );
-        const emailMatch = guestText.match(/[^\s@]+@[^\s@]+\.[^\s@]+/);
+        const stateKey = `demo:${last10}`;
         const sendWa = (payload: any) =>
           fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
             method: 'POST',
@@ -1052,48 +1052,87 @@ export default async function handler(req: any, res: any) {
             },
             body: JSON.stringify(payload),
           });
-
-        if (guestInteractiveId === 'guest_demo_no') {
-          await sendWa({
+        const sendText = (to: string, body: string) =>
+          sendWa({
             messaging_product: 'whatsapp',
             recipient_type: 'individual',
-            to: fromNumber,
+            to,
             type: 'text',
-            text: {
-              preview_url: false,
-              body: 'No problem! You can explore VT BuildOS anytime at:\nhttps://www.vtbuildos.in',
-            },
+            text: { preview_url: false, body },
           });
+        const saveState = (state: Record<string, string>) =>
+          postSupabase('wa_messages', {
+            phone: stateKey,
+            role: 'assistant',
+            content: JSON.stringify(state),
+          });
+        const loadState = async (): Promise<{ step?: string; name?: string; phone?: string }> => {
+          const rows = await querySupabase(
+            `wa_messages?select=content&phone=eq.${encodeURIComponent(stateKey)}&order=created_at.desc&limit=1`
+          );
+          if (!rows || rows.length === 0) return {};
+          try {
+            return JSON.parse(String(rows[0].content || '{}'));
+          } catch {
+            return {};
+          }
+        };
+
+        if (guestInteractiveId === 'guest_demo_no') {
+          await saveState({ step: 'done' });
+          await sendText(
+            fromNumber,
+            "No problem at all! Whenever you're curious, explore us here:\nhttps://www.vtbuildos.in"
+          );
           return res.status(200).json({ status: 'guest_demo_declined' });
         }
 
         if (guestInteractiveId === 'guest_demo_yes') {
-          await sendWa({
-            messaging_product: 'whatsapp',
-            recipient_type: 'individual',
-            to: fromNumber,
-            type: 'text',
-            text: {
-              preview_url: false,
-              body: 'Great! Please reply with your details in one message:\n\nName:\nPhone:\nEmail:',
-            },
-          });
-          return res.status(200).json({ status: 'guest_demo_form_sent' });
+          await saveState({ step: 'name' });
+          await sendText(
+            fromNumber,
+            "Awesome! Let's get you set up in 20 seconds ⚡\n\n*Step 1/3* · What's your *full name*?"
+          );
+          return res.status(200).json({ status: 'guest_demo_step_name' });
         }
 
-        if (emailMatch) {
-          const email = emailMatch[0];
-          const phoneMatch = guestText.match(/\b[6-9]\d{9}\b/);
-          const guestPhone = phoneMatch ? phoneMatch[0] : last10;
-          const guestName =
-            guestText
-              .replace(/name\s*:|phone\s*:|email\s*:/gi, '')
-              .replace(email, '')
-              .replace(guestPhone, '')
-              .replace(/[,\-|]+/g, ' ')
-              .trim()
-              .slice(0, 80) || 'WhatsApp Visitor';
+        const state = await loadState();
+        if (state.step === 'name' && guestText) {
+          const fullName = guestText.slice(0, 80);
+          const first = fullName.split(/\s+/)[0] || fullName;
+          await saveState({ step: 'phone', name: fullName });
+          await sendText(
+            fromNumber,
+            `Nice to meet you, *${first}*! 🙌\n\n*Step 2/3* · What's the best *phone number* to reach you?`
+          );
+          return res.status(200).json({ status: 'guest_demo_step_phone' });
+        }
 
+        if (state.step === 'phone' && guestText) {
+          const digits = guestText.replace(/[^0-9]/g, '');
+          if (digits.length < 10) {
+            await sendText(fromNumber, 'Please enter a valid 10-digit *phone number* so our team can reach you.');
+            return res.status(200).json({ status: 'guest_demo_invalid_phone' });
+          }
+          await saveState({ step: 'email', name: state.name || 'WhatsApp Visitor', phone: digits.slice(-10) });
+          await sendText(
+            fromNumber,
+            "Perfect! Almost done —\n\n*Step 3/3* · What's your *email address*?"
+          );
+          return res.status(200).json({ status: 'guest_demo_step_email' });
+        }
+
+        if (state.step === 'email' && guestText) {
+          const emailMatch = guestText.match(/[^\s@]+@[^\s@]+\.[^\s@]+/);
+          if (!emailMatch) {
+            await sendText(fromNumber, 'Please enter a valid *email address* (e.g. name@gmail.com).');
+            return res.status(200).json({ status: 'guest_demo_invalid_email' });
+          }
+          const email = emailMatch[0];
+          const guestName = state.name || 'WhatsApp Visitor';
+          const guestPhone = state.phone || last10;
+
+          await saveState({ step: 'done' });
           await postSupabase('leads', {
             name: guestName,
             phone: guestPhone,
@@ -1107,41 +1146,20 @@ export default async function handler(req: any, res: any) {
 
           const adminTo = String(process.env.WHATSAPP_ADMIN_PHONE || '918074842779').replace(/[^0-9]/g, '');
           if (adminTo) {
-            await sendWa({
-              messaging_product: 'whatsapp',
-              recipient_type: 'individual',
-              to: adminTo,
-              type: 'text',
-              text: {
-                preview_url: false,
-                body: `New Demo Request (WhatsApp)\n• Name: ${guestName}\n• Phone: ${guestPhone}\n• Email: ${email}`,
-              },
-            });
+            await sendText(
+              adminTo,
+              `🔔 *New Demo Request (WhatsApp)*\n• Name: ${guestName}\n• Phone: ${guestPhone}\n• Email: ${email}`
+            );
           }
 
-          await sendWa({
-            messaging_product: 'whatsapp',
-            recipient_type: 'individual',
-            to: fromNumber,
-            type: 'text',
-            text: {
-              preview_url: false,
-              body: `Thank you, ${guestName}! Your details have been sent to our team. We will contact you shortly.\n\nhttps://www.vtbuildos.in`,
-            },
-          });
+          await sendText(
+            fromNumber,
+            `You're all set, *${guestName}*! 🎉\nYour details have been sent to our team — we'll reach out shortly to schedule your free demo.\n\nExplore anytime: https://www.vtbuildos.in`
+          );
           return res.status(200).json({ status: 'guest_demo_saved' });
         }
 
-        // New unregistered visitor — send logo + Yes/No free demo buttons
-        await sendWa({
-          messaging_product: 'whatsapp',
-          recipient_type: 'individual',
-          to: fromNumber,
-          type: 'image',
-          image: {
-            link: 'https://www.vtbuildos.in/vt-buildos-share.png',
-          },
-        });
+        // Single WhatsApp card with logo image inside header + Yes/No buttons
         await sendWa({
           messaging_product: 'whatsapp',
           recipient_type: 'individual',
@@ -1149,8 +1167,12 @@ export default async function handler(req: any, res: any) {
           type: 'interactive',
           interactive: {
             type: 'button',
+            header: {
+              type: 'image',
+              image: { link: 'https://www.vtbuildos.in/vt-buildos-share.png' },
+            },
             body: {
-              text: 'Hello! Welcome to *VT BuildOS*.\nVisit: https://www.vtbuildos.in\n\nWant a free live demo?',
+              text: 'Hello 😊 Welcome to *VT BuildOS*!\nBuild smarter — track sites, payments, stock & crews right on WhatsApp.\n\nWant a *free live demo*?',
             },
             action: {
               buttons: [

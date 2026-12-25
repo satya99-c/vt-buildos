@@ -23,8 +23,8 @@ export function resetAccessNotifyCooldownForTests(): void {
   accessNotifyCooldown.clear();
 }
 
-function trackMessageId(id: string): boolean {
-  if (!id) return true;
+export function trackMessageId(id: string): boolean {
+  if (!id) return false;
   if (processedMessageIds.has(id)) return true;
   if (processedMessageIds.size >= MAX_DEDUPE_CACHE) {
     const oldest = processedMessageIds.values().next().value;
@@ -32,6 +32,22 @@ function trackMessageId(id: string): boolean {
   }
   processedMessageIds.add(id);
   return false;
+}
+
+export function normalizeLast10(phone: unknown): string {
+  return String(phone || '').replace(/[^0-9]/g, '').slice(-10);
+}
+
+export function extractIndianPhone10(text: string): string | null {
+  const match = text.match(/(?:^|[^\d])(?:\+?91[\s-]?)?([6-9]\d{4}[\s-]?\d{5})(?!\d)/);
+  if (!match) return null;
+  return match[1].replace(/\D/g, '');
+}
+
+export function extractStockQuantity(text: string): number {
+  const cleaned = text.replace(/\b(?:site|block|floor|tower|flat|phase|plot)\s*#?\s*\d+\b/gi, ' ');
+  const qtyMatch = cleaned.match(/\d+(?:\.\d+)?/);
+  return qtyMatch ? Number(qtyMatch[0]) : 0;
 }
 
 function safeCompareStrings(a: string, b: string): boolean {
@@ -463,6 +479,7 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
   const apiKey = process.env.LLM_API_KEY || '';
   if (!baseUrl || !apiKey) return null;
 
+  const memoryPhone10 = normalizeLast10(user?.phone);
   const [projects, materials, workers, journals, pos, siteTasks, recentTurns] = await Promise.all([
     querySupabase('projects?select=name,status,progress,budget,spent&limit=10'),
     querySupabase('materials?select=name,closing_stock,unit,min_safety_level&limit=10'),
@@ -470,8 +487,8 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
     querySupabase('journal_entries?select=entry_date,account,description,debit,credit&order=entry_date.desc,created_at.desc&limit=500'),
     querySupabase('purchase_orders?select=po_number,supplier,amount,status&order=created_at.desc&limit=5'),
     querySupabase('site_tasks?select=site,title,status,created_by&order=created_at.desc&limit=15'),
-    user?.phone
-      ? querySupabase(`wa_messages?select=role,content&phone=eq.${encodeURIComponent(String(user.phone).slice(-10))}&order=created_at.desc&limit=5`)
+    memoryPhone10.length === 10
+      ? querySupabase(`wa_messages?select=role,content&phone=eq.${encodeURIComponent(memoryPhone10)}&order=created_at.desc&limit=5`)
       : Promise.resolve([]),
   ]);
 
@@ -539,10 +556,9 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
     const data = await resp.json();
     const answer = data?.choices?.[0]?.message?.content;
     const trimmed = typeof answer === 'string' && answer.trim() ? answer.trim().slice(0, 950) : null;
-    if (trimmed && user?.phone) {
-      const p10 = String(user.phone).slice(-10);
-      void postSupabase('wa_messages', { phone: p10, role: 'user', content: userText.slice(0, 500) });
-      void postSupabase('wa_messages', { phone: p10, role: 'assistant', content: trimmed });
+    if (trimmed && memoryPhone10.length === 10) {
+      await postSupabase('wa_messages', { phone: memoryPhone10, role: 'user', content: userText.slice(0, 500) });
+      await postSupabase('wa_messages', { phone: memoryPhone10, role: 'assistant', content: trimmed });
     }
     return trimmed;
   } catch (err) {
@@ -1322,13 +1338,13 @@ export default async function handler(req: any, res: any) {
       // End-to-end Action 1: Share Estimate / BOQ to Customer via WhatsApp
       // e.g. "send estimate to 9876543210" or "share boq 9876543210"
       else if (/\b(send|share)\b/i.test(textBody) && /\b(estimate|boq|quote|quotation)\b/i.test(textBody)) {
-        const phoneMatch = textBody.replace(/[^0-9]/g, '').slice(-10);
-        if (phoneMatch.length === 10) {
+        const phoneMatch = extractIndianPhone10(textBody);
+        if (phoneMatch) {
           const customerTo = `91${phoneMatch}`;
           const estimateMsg =
             `Hello! Here is your construction estimate link from *VT Developers*:\n\n` +
             `• Project: ${registeredUser.site || 'VT BuildOS'}\n` +
-            `• View / Download BOQ: https://vt-buildos.vercel.app/?mode=admin&tab=boq\n\n` +
+            `• View / Download BOQ: https://vt-buildos.vercel.app/?mode=user&role=Customer\n\n` +
             `Reply here anytime for questions or site updates.`;
           const sendRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
             method: 'POST',
@@ -1370,8 +1386,7 @@ export default async function handler(req: any, res: any) {
       // End-to-end Action 2: Add / Use Stock directly in Supabase
       // e.g. "add 50 cement", "received 20 steel", "used 10 cement"
       else if (/\b(add|received|came|used|out)\b/i.test(textBody) && /\d+/.test(textBody) && /\b(cement|steel|sand|brick|bricks|aggregate)\b/i.test(textBody)) {
-        const qtyMatch = textBody.match(/\d+(?:\.\d+)?/);
-        const qty = qtyMatch ? Number(qtyMatch[0]) : 0;
+        const qty = extractStockQuantity(textBody);
         const matMatch = textBody.toLowerCase().match(/(cement|steel|sand|brick|aggregate)/);
         const matKw = matMatch ? matMatch[1] : '';
         const isOut = /\b(used|out)\b/i.test(textBody);

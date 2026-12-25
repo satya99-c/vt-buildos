@@ -224,9 +224,27 @@ describe('fieldOpsStore', () => {
     expect(skylineInitial.tasks).toHaveLength(0);
     expect(skylineInitial.approvals).toHaveLength(0);
 
-    // Mutate attendance, cement stock, tasks, and photo approvals on Skyline Block B
-    fieldOpsActions.setWorkerStatus(skylineInitial.workers[0].id, 'A', 'Supervisor');
-    fieldOpsActions.stepMaterial(skylineInitial.materials[0].id, 25, 'Supervisor');
+    // Seed and mutate attendance, cement stock, tasks, and photo approvals on Skyline Block B
+    fieldOpsActions.addWorker({
+      name: 'Skyline Mason',
+      role: 'Mason',
+      category: 'Skilled',
+      dailyWage: 800,
+      assignedSite: 'Skyline Block B',
+      status: 'P',
+      mobile: '9999999994',
+    });
+    fieldOpsActions.addMaterial({
+      name: 'Skyline Cement',
+      category: 'Cement',
+      unit: 'Qty',
+      openingStock: 30,
+      minSafetyLevel: 5,
+      unitRate: 300,
+    });
+    const skylineSeeded = readPersisted();
+    fieldOpsActions.setWorkerStatus(skylineSeeded.workers[0].id, 'A', 'Supervisor');
+    fieldOpsActions.stepMaterial(skylineSeeded.materials[0].id, 25, 'Supervisor');
     fieldOpsActions.addTask({ title: 'Pour Block B footing', block: 'B1', bucket: 'today' }, 'Supervisor');
     fieldOpsActions.submitApproval({
       kind: 'Photo',

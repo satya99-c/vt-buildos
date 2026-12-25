@@ -1,7 +1,14 @@
 import crypto from 'node:crypto';
 import { Readable } from 'node:stream';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import handler, { patchSupabase, replyButtons } from '../whatsapp';
+import handler, {
+  extractIndianPhone10,
+  extractStockQuantity,
+  normalizeLast10,
+  patchSupabase,
+  replyButtons,
+  trackMessageId,
+} from '../whatsapp';
 
 function sign(payload: string, secret: string): string {
   return 'sha256=' + crypto.createHmac('sha256', secret).update(payload).digest('hex');
@@ -312,5 +319,101 @@ describe('api/whatsapp routing, truncation, and DB write fixes', () => {
     expect(res.getStatus()).toBe(200);
     expect(calls.some((c) => c.url.includes('/rest/v1/journal_entries'))).toBe(false);
     expect(calls.some((c) => c.url.includes('/rest/v1/purchase_orders'))).toBe(false);
+  });
+
+  it('trackMessageId does not drop empty IDs and deduplicates non-empty IDs', () => {
+    expect(trackMessageId('')).toBe(false);
+    const id = `wamid-dedupe-${Date.now()}`;
+    expect(trackMessageId(id)).toBe(false);
+    expect(trackMessageId(id)).toBe(true);
+  });
+
+  it('normalizes formatted phone numbers to last 10 digits', () => {
+    expect(normalizeLast10('+91 98765 43210')).toBe('9876543210');
+    expect(normalizeLast10('+91-98765-43210')).toBe('9876543210');
+  });
+
+  it('extracts standalone Indian 10-digit mobile numbers and ignores plot/sqft digits', () => {
+    expect(extractIndianPhone10('send 2400 sqft estimate to +91 98765 43210')).toBe('9876543210');
+    expect(extractIndianPhone10('send 2400 sqft estimate for plot 40x60')).toBeNull();
+  });
+
+  it('strips site/block/floor prefixes before extracting stock quantities', () => {
+    expect(extractStockQuantity('site 2 received 50 cement')).toBe(50);
+    expect(extractStockQuantity('block 3 floor 2 used 12.5 steel')).toBe(12.5);
+  });
+
+  it('sends customer portal URL on estimate share and patches +50 for "site 2 received 50 cement"', async () => {
+    const calls: Array<{ url: string; method: string; body?: string }> = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = String(init?.method || 'GET');
+      const body = init?.body ? String(init.body) : undefined;
+      calls.push({ url, method, body });
+
+      if (url.includes('user_accounts?')) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: 'u-3',
+              name: 'Supervisor',
+              role: 'Supervisor',
+              phone: '919876543213',
+              status: 'approved',
+              site: 'Alpha Towers',
+            },
+          ]),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      if (url.includes('/rest/v1/materials') && method === 'GET') {
+        return new Response(
+          JSON.stringify([{ id: 'mat-1', name: 'OPC Cement', purchased: 100, issued: 20, closing_stock: 80, unit: 'bags' }]),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      if (url.includes('/rest/v1/materials') && method === 'PATCH') {
+        return new Response(JSON.stringify([{ id: 'mat-1' }]), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('graph.facebook.com')) {
+        return new Response(JSON.stringify({ messages: [{ id: 'out-4' }] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    const estRes = makeMockRes();
+    await handler(
+      makeSignedPost(
+        makeInboundText('wamid-est-1', '919876543213', 'send 2400 sqft estimate to 9876543210'),
+        'test-wa-secret'
+      ),
+      estRes
+    );
+    expect(estRes.getStatus()).toBe(200);
+    const estSend = calls.find(
+      (c) => c.url.includes('graph.facebook.com') && c.body?.includes('"to":"919876543210"')
+    );
+    expect(estSend).toBeDefined();
+    expect(estSend!.body).toContain('https://vt-buildos.vercel.app/?mode=user&role=Customer');
+    expect(estSend!.body).not.toContain('mode=admin');
+
+    const stockRes = makeMockRes();
+    await handler(
+      makeSignedPost(
+        makeInboundText('wamid-stock-site2', '919876543213', 'site 2 received 50 cement'),
+        'test-wa-secret'
+      ),
+      stockRes
+    );
+    expect(stockRes.getStatus()).toBe(200);
+    const matPatch = calls.find((c) => c.url.includes('/rest/v1/materials') && c.method === 'PATCH');
+    expect(matPatch).toBeDefined();
+    expect(JSON.parse(matPatch!.body || '{}')).toEqual({ purchased: 150 });
   });
 });

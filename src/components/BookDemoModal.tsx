@@ -54,7 +54,7 @@ const TEXT: Record<
     successTitle: 'Submitted!',
     successDesc:
       'Thank you! Your demo request has been received — our team will reach out shortly.',
-    openWaAgain: 'Open WhatsApp Again',
+    openWaAgain: 'Open WhatsApp',
     done: 'Done',
   },
   te: {

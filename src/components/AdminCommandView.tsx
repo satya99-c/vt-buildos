@@ -6,6 +6,7 @@ import { AdminAccessPanel } from './AdminAccessPanel';
 import { AtelierSelect } from './AtelierSelect';
 import { SimpleMoneyBoard } from './SimpleMoneyBoard';
 import { AdminOpsHealthBar } from './AdminOpsHealthBar';
+import { SiteSwitcher } from './SiteSwitcher';
 import { WhatsAppFlexibleDrawer } from './WhatsAppFlexibleDrawer';
 
 interface AdminCommandViewProps {
@@ -74,7 +75,7 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
     <div className="min-h-screen vt-arch-grid pb-16">
       <div className="max-w-6xl mx-auto px-4 sm:px-8 py-5 sm:py-7 space-y-6">
         {/* Editorial Command Header */}
-        <header className="vt-surface rounded-2xl px-4 sm:px-6 py-3.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-4">
+        <header className="relative z-30 vt-surface rounded-2xl px-4 sm:px-6 py-3.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
@@ -97,10 +98,14 @@ export const AdminCommandView: React.FC<AdminCommandViewProps> = ({
                   Owner Brief
                 </span>
               </div>
-              <div className="flex items-center gap-2 mt-1 text-xs truncate" style={{ color: 'var(--vt-muted)' }}>
-                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: 'var(--vt-ok)' }} />
-                <span className="truncate">{ops.siteName} · Live Field Sync</span>
-              </div>
+              <SiteSwitcher
+                activeSiteId={ops.activeSiteId}
+                activeSiteName={ops.siteName}
+                sites={ops.sites}
+                onSelectSite={fieldOpsActions.selectSite}
+                onCreateSite={fieldOpsActions.createSite}
+                suffixLabel=" · Live Field Sync"
+              />
             </div>
           </div>
 

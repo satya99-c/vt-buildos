@@ -3,12 +3,16 @@ import { Sun, Moon } from 'lucide-react';
 import { UserRole } from '../../types';
 import { FieldLang } from '../VoiceAperture';
 import { FieldStudioCopy } from '../../data/i18n/fieldStudioCopy';
+import type { SiteRecord } from '../../lib/fieldOpsStore';
+import { SiteSwitcher } from '../SiteSwitcher';
 
 export type FieldSectionId = 'overview' | 'crew' | 'materials' | 'deliveries' | 'tasks';
 
 interface FieldTopBarProps {
   role: UserRole;
+  activeSiteId: string;
   activeSiteName: string;
+  sites: SiteRecord[];
   isOnline: boolean;
   theme: 'dark' | 'light';
   lang: FieldLang;
@@ -16,6 +20,8 @@ interface FieldTopBarProps {
   siteGateLocked: boolean;
   pendingCount: number;
   fieldSection: FieldSectionId;
+  onSelectSite: (siteIdOrName: string) => void;
+  onCreateSite: (name: string) => SiteRecord | null;
   onToggleTheme: () => void;
   onSelectLang: (lang: FieldLang) => void;
   onOpenWhatsApp: () => void;
@@ -34,7 +40,9 @@ const SECTION_TABS: ReadonlyArray<{ id: FieldSectionId; en: string; te: string; 
 
 export const FieldTopBar: React.FC<FieldTopBarProps> = ({
   role,
+  activeSiteId,
   activeSiteName,
+  sites,
   isOnline,
   theme,
   lang,
@@ -42,6 +50,8 @@ export const FieldTopBar: React.FC<FieldTopBarProps> = ({
   siteGateLocked,
   pendingCount,
   fieldSection,
+  onSelectSite,
+  onCreateSite,
   onToggleTheme,
   onSelectLang,
   onOpenWhatsApp,
@@ -51,7 +61,7 @@ export const FieldTopBar: React.FC<FieldTopBarProps> = ({
 }) => (
   <>
     {/* Minimal Editorial Top Bar — zero admin dropdowns or jargon */}
-    <header className="vt-surface rounded-2xl px-3.5 sm:px-6 py-3 sm:py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-4">
+    <header className="relative z-30 vt-surface rounded-2xl px-3.5 sm:px-6 py-3 sm:py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-4">
       <div className="flex items-center justify-between lg:justify-start gap-3 min-w-0">
         <div className="flex items-center gap-3 min-w-0">
           <div
@@ -75,16 +85,17 @@ export const FieldTopBar: React.FC<FieldTopBarProps> = ({
                 {role}
               </span>
             </div>
-            <div className="flex items-center gap-1.5 mt-1 text-[11px] sm:text-xs truncate" style={{ color: 'var(--vt-muted)' }}>
-              <span
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{ backgroundColor: isOnline ? 'var(--vt-ok)' : 'var(--vt-warn)' }}
-              />
-              <span className="truncate">
-                {activeSiteName}
-                {!isOnline ? ' · Offline' : ''}
-              </span>
-            </div>
+            <SiteSwitcher
+              compact
+              locked={siteGateLocked}
+              statusOnline={isOnline}
+              activeSiteId={activeSiteId}
+              activeSiteName={activeSiteName}
+              sites={sites}
+              onSelectSite={onSelectSite}
+              onCreateSite={onCreateSite}
+              suffixLabel={!isOnline ? ' · Offline' : undefined}
+            />
           </div>
         </div>
 

@@ -1846,6 +1846,36 @@ export default async function handler(req: any, res: any) {
           ]);
         }
       }
+      // Admin-only exact-phrase bulk cleanup keeping only Project 5 - Duplex (P005)
+      else if (textBody.trim() === 'CONFIRM CLEANUP KEEP P005') {
+        const senderRole = String(registeredUser.role || '').toLowerCase();
+        if (senderRole !== 'administrator' && senderRole !== 'admin') {
+          replyPayload = replyButtons(fromNumber, 'Only an Admin can run bulk cleanup.', [
+            { id: 'open_menu', title: 'Main Menu' },
+          ]);
+        } else {
+          const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+          const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+          let ok = false;
+          if (sbUrl && sbKey) {
+            const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+            const [r1, r2, r3, r4] = await Promise.all([
+              fetch(`${sbUrl}/rest/v1/projects?code=neq.P005`, { method: 'DELETE', headers }),
+              fetch(`${sbUrl}/rest/v1/journal_entries?project=neq.${encodeURIComponent('Project 5 - Duplex')}`, { method: 'DELETE', headers }),
+              fetch(`${sbUrl}/rest/v1/journal_entries?project=is.null`, { method: 'DELETE', headers }),
+              fetch(`${sbUrl}/rest/v1/journal_entries?reference=eq.WA-122062`, { method: 'DELETE', headers }),
+            ]);
+            ok = r1.ok && r2.ok && r3.ok && r4.ok;
+          }
+          replyPayload = replyButtons(
+            fromNumber,
+            ok
+              ? 'Cleanup complete! Kept only Project 5 - Duplex (P005) and removed WA-122062.'
+              : 'Cleanup failed or Supabase service key is not configured.',
+            [{ id: 'menu_payment', title: 'Payments' }],
+          );
+        }
+      }
       // Owner-only single-entry delete by exact reference (e.g. "delete WA-122062")
       else if (/^delete\s+([A-Za-z0-9_-]{3,40})$/i.test(textBody.trim())) {
         const refMatch = textBody.trim().match(/^delete\s+([A-Za-z0-9_-]{3,40})$/i);

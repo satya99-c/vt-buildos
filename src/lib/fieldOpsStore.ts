@@ -3,6 +3,14 @@ import { WorkerAttendance, InventoryItem, UserRole, JournalEntry, PurchaseOrder 
 import { demoWorkers, demoInventory, initialJournalEntries, initialPurchaseOrders } from '../data/mockData';
 import { enqueueMutation, flushOfflineQueue } from './offlineQueue';
 import { PaymentClaim, validatePaymentClaim } from './paymentGuard';
+import {
+  pushOptimisticMutation,
+  registerFieldOpsSyncBridge,
+  replayQueuedSupabaseMutation,
+  syncFromSupabase,
+  type ReconcilableEntity,
+  type RemoteHydrationPayload,
+} from './fieldOpsSync';
 
 export type ApprovalKind = 'Safety' | 'Delivery' | 'Material' | 'Photo' | 'Attendance' | 'Voice' | 'Demo' | 'Payment';
 
@@ -752,7 +760,7 @@ if (typeof window !== 'undefined') {
   });
 
   window.addEventListener('online', () => {
-    void flushOfflineQueue(async () => true).then((synced) => {
+    void flushOfflineQueue(replayQueuedSupabaseMutation).then((synced) => {
       if (synced > 0) {
         state = {
           ...state,
@@ -763,6 +771,7 @@ if (typeof window !== 'undefined') {
         };
         emit();
       }
+      void syncFromSupabase();
     });
   });
 }
@@ -785,6 +794,72 @@ function makeAudit(actor: string, action: string, kind: AuditEntry['kind'], site
 }
 
 export const fieldOpsActions = {
+  hydrateFromRemote(payload: RemoteHydrationPayload) {
+    const next: FieldOpsState = { ...state };
+    if (Array.isArray(payload.workers)) {
+      next.workers = payload.workers;
+      next.yesterdaySnapshot = buildSnapshotFromWorkers(payload.workers);
+    }
+    if (Array.isArray(payload.materials)) next.materials = payload.materials;
+    if (Array.isArray(payload.approvals)) next.approvals = payload.approvals;
+    if (Array.isArray(payload.tasks)) next.tasks = payload.tasks;
+    if (Array.isArray(payload.leads)) next.leads = payload.leads;
+    if (Array.isArray(payload.journalEntries)) next.journalEntries = payload.journalEntries;
+    if (Array.isArray(payload.purchaseOrders)) next.purchaseOrders = payload.purchaseOrders;
+    if (Array.isArray(payload.boqProposals)) next.boqProposals = payload.boqProposals;
+    state = next;
+    emit();
+  },
+
+  reconcileRemoteId(entity: ReconcilableEntity, tempId: string, realId: string) {
+    if (!tempId || !realId || tempId === realId) return;
+    let changed = false;
+    const next: FieldOpsState = { ...state };
+    const swap = <T extends { id: string }>(items: T[]): T[] => {
+      if (!items.some((item) => item.id === tempId)) return items;
+      changed = true;
+      return items.map((item) => (item.id === tempId ? { ...item, id: realId } : item));
+    };
+
+    switch (entity) {
+      case 'worker':
+        next.workers = swap(state.workers);
+        if (changed && Object.prototype.hasOwnProperty.call(state.yesterdaySnapshot, tempId)) {
+          const snap = { ...state.yesterdaySnapshot };
+          snap[realId] = snap[tempId];
+          delete snap[tempId];
+          next.yesterdaySnapshot = snap;
+        }
+        break;
+      case 'material':
+        next.materials = swap(state.materials);
+        break;
+      case 'approval':
+        next.approvals = swap(state.approvals);
+        break;
+      case 'task':
+        next.tasks = swap(state.tasks);
+        break;
+      case 'lead':
+        next.leads = swap(state.leads);
+        break;
+      case 'journal':
+        next.journalEntries = swap(state.journalEntries);
+        break;
+      case 'po':
+        next.purchaseOrders = swap(state.purchaseOrders);
+        break;
+      case 'boq':
+        next.boqProposals = swap(state.boqProposals);
+        break;
+    }
+
+    if (changed) {
+      state = next;
+      emit();
+    }
+  },
+
   selectSite(siteIdOrName: string): SiteRecord | null {
     const trimmed = siteIdOrName.trim();
     if (!trimmed) return null;
@@ -798,6 +873,7 @@ export const fieldOpsActions = {
       const bucket = synced.siteData[matched.id] ?? createIsolatedSiteBucket(matched.name, matched.id, false);
       state = projectSiteBucket(synced, matched, bucket);
       emit();
+      void syncFromSupabase(matched.name);
       return matched;
     }
     return fieldOpsActions.createSite(trimmed);
@@ -862,6 +938,15 @@ export const fieldOpsActions = {
         : state.auditLog,
     };
     queueIfOffline('/api/field/attendance', { workerId, status, actor, site: state.siteName });
+    if (target) {
+      void pushOptimisticMutation({
+        type: 'worker_status',
+        workerId: target.id,
+        status,
+        toPayToday: target.toPayToday,
+        site: state.siteName,
+      });
+    }
     emit();
   },
 
@@ -947,6 +1032,15 @@ export const fieldOpsActions = {
         : state.auditLog,
     };
     queueIfOffline('/api/field/materials', { materialId, delta: effectiveDelta, actor, site: state.siteName });
+    if (mat) {
+      void pushOptimisticMutation({
+        type: 'material_stock',
+        materialId: mat.id,
+        purchased: mat.purchased,
+        issued: mat.issued,
+        site: state.siteName,
+      });
+    }
     emit();
   },
 
@@ -985,16 +1079,32 @@ export const fieldOpsActions = {
       urgent: Boolean(input.urgent),
       site: state.siteName,
     });
+    void pushOptimisticMutation({
+      type: 'approval_insert',
+      tempId: item.id,
+      approval: {
+        kind: item.kind,
+        title: item.title,
+        detail: item.detail,
+        from: item.from,
+        site: item.site,
+        urgent: item.urgent,
+        status: item.status,
+        photoDataUrl: item.photoDataUrl,
+        gpsLabel: item.gpsLabel,
+      },
+    });
     emit();
   },
 
   decideApproval(id: string, decision: 'approved' | 'returned', note = '', actor = 'Owner / Admin') {
     const target = state.approvals.find((a) => a.id === id);
     if (!target) return;
+    const trimmedNote = note.trim() || undefined;
     state = {
       ...state,
       approvals: state.approvals.map((a) =>
-        a.id === id ? { ...a, status: decision, decisionNote: note.trim() || undefined } : a
+        a.id === id ? { ...a, status: decision, decisionNote: trimmedNote } : a
       ),
       auditLog: [
         makeAudit(
@@ -1006,6 +1116,12 @@ export const fieldOpsActions = {
         ...state.auditLog,
       ].slice(0, 60),
     };
+    void pushOptimisticMutation({
+      type: 'approval_decide',
+      id,
+      status: decision,
+      decisionNote: trimmedNote,
+    });
     emit();
   },
 
@@ -1032,6 +1148,17 @@ export const fieldOpsActions = {
         ...state.auditLog,
       ].slice(0, 60),
     };
+    void pushOptimisticMutation({
+      type: 'task_insert',
+      tempId: newTask.id,
+      site: state.siteName,
+      task: {
+        title: newTask.title,
+        block: newTask.block,
+        bucket: newTask.bucket,
+        createdBy: newTask.createdBy,
+      },
+    });
     emit();
   },
 
@@ -1063,6 +1190,11 @@ export const fieldOpsActions = {
         ...state.auditLog,
       ].slice(0, 60),
     };
+    void pushOptimisticMutation({
+      type: 'task_status',
+      id: taskId,
+      status: nextDone ? 'done' : 'open',
+    });
     emit();
   },
 
@@ -1166,6 +1298,11 @@ export const fieldOpsActions = {
       auditLog: [makeAudit(lead.source === 'Book a Demo' ? 'Demo Form' : 'Owner / Admin', `Added CRM lead: ${lead.name}`, 'Demo'), ...state.auditLog].slice(0, 60),
     };
     emit();
+    void pushOptimisticMutation({
+      type: 'lead_insert',
+      tempId: newLead.id,
+      lead,
+    });
     return newLead;
   },
 
@@ -1288,6 +1425,18 @@ export const fieldOpsActions = {
         ].slice(0, 60),
       };
       queueIfOffline('/api/field/ledger', { reference: entry.reference, debit: entry.debit, credit: entry.credit, account: entry.account, site: state.siteName });
+      void pushOptimisticMutation({
+        type: 'journal_insert',
+        tempId: entry.id,
+        entry: {
+          reference: entry.reference || '',
+          account: entry.account || '',
+          description: entry.description,
+          debit: entry.debit,
+          credit: entry.credit,
+          project: state.siteName,
+        },
+      });
       emit();
       return { ok: true, level: check.level, entry };
     }
@@ -1314,6 +1463,18 @@ export const fieldOpsActions = {
       ].slice(0, 60),
     };
     queueIfOffline('/api/field/ledger', { reference: entry.reference, debit: entry.debit, credit: entry.credit, account: entry.account, site: state.siteName });
+    void pushOptimisticMutation({
+      type: 'journal_insert',
+      tempId: entry.id,
+      entry: {
+        reference: entry.reference || '',
+        account: entry.account || '',
+        description: entry.description,
+        debit: entry.debit,
+        credit: entry.credit,
+        project: state.siteName,
+      },
+    });
     emit();
     return { ok: true, level: 'verified', entry };
   },
@@ -1336,6 +1497,20 @@ export const fieldOpsActions = {
       auditLog: [makeAudit(actor, `Added worker ${worker.name} (${worker.role}, ₹${worker.dailyWage}/day)`, 'Attendance'), ...state.auditLog].slice(0, 60),
     };
     queueIfOffline('/api/field/workers', { name: worker.name, role: worker.role, dailyWage: worker.dailyWage, site: worker.assignedSite });
+    void pushOptimisticMutation({
+      type: 'worker_insert',
+      tempId: worker.id,
+      worker: {
+        name: worker.name,
+        role: worker.role,
+        category: worker.category,
+        dailyWage: worker.dailyWage,
+        assignedSite: worker.assignedSite,
+        status: worker.status,
+        toPayToday: worker.toPayToday,
+        mobile: worker.mobile,
+      },
+    });
     emit();
     return worker;
   },
@@ -1363,6 +1538,21 @@ export const fieldOpsActions = {
       auditLog: [makeAudit(actor, `Added material ${item.name} (${opening} ${item.unit})`, 'Material'), ...state.auditLog].slice(0, 60),
     };
     queueIfOffline('/api/field/materials/create', { name: item.name, category: item.category, openingStock: opening, site: state.siteName });
+    void pushOptimisticMutation({
+      type: 'material_insert',
+      tempId: item.id,
+      material: {
+        name: item.name,
+        category: item.category,
+        unit: item.unit,
+        openingStock: item.openingStock,
+        purchased: item.purchased,
+        issued: item.issued,
+        minSafetyLevel: item.minSafetyLevel,
+        unitRate: item.unitRate,
+        lastUpdated: item.lastUpdated,
+      },
+    });
     emit();
     return item;
   },
@@ -1466,6 +1656,22 @@ export const fieldOpsActions = {
       auditLog: [makeAudit(actor, `Created ${po.poNumber} for ${po.supplier} (₹${po.amount.toLocaleString('en-IN')})`, 'Material'), ...state.auditLog].slice(0, 60),
     };
     queueIfOffline('/api/field/procurement', { poNumber: po.poNumber, supplier: po.supplier, amount: po.amount, status: po.status, site: state.siteName });
+    void pushOptimisticMutation({
+      type: 'po_insert',
+      tempId: po.id,
+      po: {
+        poNumber: po.poNumber || '',
+        supplier: po.supplier,
+        item: po.item || '',
+        quantity: po.quantity,
+        unit: po.unit,
+        amount: po.amount ?? po.totalAmount ?? 0,
+        orderDate: po.orderDate,
+        deliveryDate: po.deliveryDate,
+        status: po.status,
+        paymentDue: po.paymentDue,
+      },
+    });
     emit();
     return po;
   },
@@ -1479,6 +1685,11 @@ export const fieldOpsActions = {
       auditLog: [makeAudit(actor, `Updated ${target.poNumber} status → ${status}`, 'Material'), ...state.auditLog].slice(0, 60),
     };
     queueIfOffline('/api/field/procurement/status', { poNumber: target.poNumber, status, site: state.siteName });
+    void pushOptimisticMutation({
+      type: 'po_status',
+      id: poId,
+      status,
+    });
     emit();
   },
 
@@ -1635,6 +1846,33 @@ export const fieldOpsActions = {
       ].slice(0, 60),
     };
     queueIfOffline('/api/field/boq', { refCode: proposal.refCode, projectName: proposal.projectName, grandTotal: proposal.grandTotal });
+    void pushOptimisticMutation({
+      type: 'boq_insert',
+      tempId: proposal.id,
+      proposal: {
+        refCode: proposal.refCode,
+        clientName: proposal.clientName,
+        projectName: proposal.projectName,
+        plotWidth: proposal.plotWidth,
+        plotLength: proposal.plotLength,
+        floors: proposal.floors,
+        builtUpPerFloor: proposal.builtUpPerFloor,
+        finishQuality: proposal.finishQuality,
+        contractorMarginPct: proposal.contractorMarginPct,
+        totalBuiltUpArea: proposal.totalBuiltUpArea,
+        grandTotal: proposal.grandTotal,
+        ratePerSqFt: proposal.ratePerSqFt,
+        linkedProjectId: proposal.linkedProjectId,
+        useGovtNorms: proposal.useGovtNorms,
+        buildingType: proposal.buildingType,
+        floorsAboveGround: proposal.floorsAboveGround,
+        roadWidthM: proposal.roadWidthM,
+        hasStilt: proposal.hasStilt,
+        customSetbacks: proposal.customSetbacks,
+        customFloorAreas: proposal.customFloorAreas,
+        customRates: proposal.customRates,
+      },
+    });
     emit();
     return proposal;
   },
@@ -1686,6 +1924,12 @@ export const fieldOpsActions = {
     emit();
   },
 };
+
+registerFieldOpsSyncBridge({
+  getActiveSiteName: () => state.siteName,
+  hydrateFromRemote: (payload) => fieldOpsActions.hydrateFromRemote(payload),
+  reconcileRemoteId: (entity, tempId, realId) => fieldOpsActions.reconcileRemoteId(entity, tempId, realId),
+});
 
 export function useFieldOps(): FieldOpsState {
   return useSyncExternalStore(

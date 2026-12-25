@@ -10,6 +10,11 @@ import {
   QueuedMutation,
 } from '../lib/offlineQueue';
 import { fieldOpsActions, useFieldOps } from '../lib/fieldOpsStore';
+import {
+  replayQueuedSupabaseMutation,
+  syncFromSupabase,
+  useFieldOpsSyncStatus,
+} from '../lib/fieldOpsSync';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 
 function triggerDownload(filename: string, content: string, mime: string) {
@@ -31,6 +36,7 @@ function csvCell(value: unknown): string {
 
 export const AdminOpsHealthBar: React.FC = () => {
   const ops = useFieldOps();
+  const syncStatus = useFieldOpsSyncStatus();
   const { url, key } = getSupabaseCredentials();
   const dbConnected = Boolean(url && key);
   const [queued, setQueued] = useState<number>(() => getQueuedCount());
@@ -135,12 +141,38 @@ export const AdminOpsHealthBar: React.FC = () => {
       return;
     }
     setSyncing(true);
-    const synced = await flushOfflineQueue(async () => true);
+    const synced = await flushOfflineQueue(replayQueuedSupabaseMutation);
+    const pullRes = dbConnected ? await syncFromSupabase() : null;
     setSyncing(false);
     setQueued(getQueuedCount());
     setQueueItems(getQueuedItems());
-    flashNotice(synced > 0 ? `Synced ${synced} queued update${synced === 1 ? '' : 's'}` : 'Outbox is clear');
+    if (pullRes && !pullRes.ok && pullRes.reason === 'error') {
+      flashNotice(pullRes.error || 'Sync failed — check Supabase setup');
+    } else if (pullRes?.error) {
+      flashNotice(`Synced with warning: ${pullRes.error}`);
+    } else if (synced > 0) {
+      flashNotice(`Synced ${synced} queued update${synced === 1 ? '' : 's'}`);
+    } else if (dbConnected) {
+      flashNotice('Supabase synced');
+    } else {
+      flashNotice('Outbox is clear');
+    }
   };
+
+  const dbStatusLabel = !dbConnected
+    ? 'Local Store (Demo)'
+    : syncStatus.mode === 'syncing'
+      ? 'Syncing…'
+      : syncStatus.mode === 'error'
+        ? 'Sync Error'
+        : syncStatus.realtimeConnected
+          ? 'Supabase Live · Realtime'
+          : 'Supabase Live';
+
+  const dbDotColor =
+    !dbConnected || syncStatus.mode === 'error' || syncStatus.mode === 'offline'
+      ? 'var(--vt-warn)'
+      : 'var(--vt-ok)';
 
   return (
     <>
@@ -153,9 +185,13 @@ export const AdminOpsHealthBar: React.FC = () => {
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: isOnline ? 'var(--vt-ok)' : 'var(--vt-warn)' }} />
             <span>{isOnline ? 'Online' : 'Offline Mode'}</span>
           </span>
-          <span className="flex items-center gap-1.5" style={{ color: 'var(--vt-ink)' }}>
-            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: dbConnected ? 'var(--vt-ok)' : 'var(--vt-warn)' }} />
-            <span>{dbConnected ? 'Supabase Live' : 'Local Store (Demo)'}</span>
+          <span
+            className="flex items-center gap-1.5"
+            style={{ color: 'var(--vt-ink)' }}
+            title={syncStatus.lastError || undefined}
+          >
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: dbDotColor }} />
+            <span>{dbStatusLabel}</span>
           </span>
           <button
             type="button"
@@ -168,6 +204,20 @@ export const AdminOpsHealthBar: React.FC = () => {
           >
             Outbox: {queued} pending
           </button>
+          {dbConnected && (
+            <button
+              type="button"
+              onClick={() => void handleRetrySync()}
+              disabled={syncing || syncStatus.mode === 'syncing'}
+              className="vt-tactile px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer border inline-flex items-center gap-1.5 disabled:opacity-60"
+              style={{ backgroundColor: 'var(--vt-bg)', borderColor: 'var(--vt-border)', color: 'var(--vt-ink)' }}
+            >
+              <RefreshCw
+                className={`w-3 h-3 ${syncing || syncStatus.mode === 'syncing' ? 'animate-spin' : ''}`}
+              />
+              <span>Sync Now</span>
+            </button>
+          )}
           {notice && (
             <span className="text-[11px] font-medium" style={{ color: 'var(--vt-ok)' }}>
               {notice}

@@ -1061,18 +1061,19 @@ export default async function handler(req: any, res: any) {
             text: { preview_url: false, body },
           });
         const saveState = (state: Record<string, string>) =>
-          postSupabase('wa_messages', {
-            phone: stateKey,
-            role: 'assistant',
-            content: JSON.stringify(state),
+          postSupabase('site_tasks', {
+            site: 'DEMO_SESSION',
+            title: JSON.stringify(state),
+            status: 'session',
+            created_by: stateKey,
           });
         const loadState = async (): Promise<{ step?: string; name?: string; phone?: string }> => {
           const rows = await querySupabase(
-            `wa_messages?select=content&phone=eq.${encodeURIComponent(stateKey)}&order=created_at.desc&limit=1`
+            `site_tasks?select=title&site=eq.DEMO_SESSION&created_by=eq.${encodeURIComponent(stateKey)}&order=created_at.desc&limit=1`
           );
           if (!rows || rows.length === 0) return {};
           try {
-            return JSON.parse(String(rows[0].content || '{}'));
+            return JSON.parse(String(rows[0].title || '{}'));
           } catch {
             return {};
           }

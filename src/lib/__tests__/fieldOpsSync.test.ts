@@ -361,6 +361,16 @@ describe('fieldOpsSync', () => {
   });
 
   it('skips remote UPDATE calls for non-UUID local demo IDs', async () => {
+    mockState.configured = false;
+    fieldOpsActions.addWorker({ name: 'Local Mason', role: 'Mason', dailyWage: 700 });
+    fieldOpsActions.addMaterial({
+      name: 'Local Cement',
+      category: 'Cement',
+      unit: 'Qty',
+      openingStock: 25,
+      minSafetyLevel: 5,
+      unitRate: 300,
+    });
     mockState.configured = true;
     const initial = readPersisted();
     fieldOpsActions.setWorkerStatus(initial.workers[0].id, 'H', 'Supervisor');

@@ -32,6 +32,11 @@ describe('fieldOpsStore', () => {
   });
 
   it('records attendance and updates approval status cleanly', () => {
+    fieldOpsActions.addWorker({
+      name: 'Test Mason',
+      role: 'Mason',
+      dailyWage: 800,
+    });
     const initial = readPersisted();
     const workerId = initial.workers[0].id;
     fieldOpsActions.setWorkerStatus(workerId, 'H', 'Supervisor');
@@ -41,7 +46,13 @@ describe('fieldOpsStore', () => {
     expect(updatedWorker?.status).toBe('H');
     expect(updatedWorker?.toPayToday).toBe(Math.round(initial.workers[0].dailyWage / 2));
 
-    const pending = afterAtt.approvals.find((a) => a.status === 'pending');
+    fieldOpsActions.submitApproval({
+      kind: 'Material',
+      title: 'Test approval request',
+      detail: 'Test detail',
+      from: 'Supervisor',
+    });
+    const pending = readPersisted().approvals.find((a) => a.status === 'pending');
     expect(pending).toBeDefined();
     fieldOpsActions.decideApproval(pending!.id, 'approved', 'Looks good', 'Owner');
     const afterDecide = readPersisted();
@@ -107,6 +118,14 @@ describe('fieldOpsStore', () => {
   });
 
   it('clamps stepMaterial closingStock to 0 without throwing and assigns unique IDs in batch addTeamMember', () => {
+    fieldOpsActions.addMaterial({
+      name: 'Test Cement',
+      category: 'Cement',
+      unit: 'Qty',
+      openingStock: 20,
+      minSafetyLevel: 5,
+      unitRate: 300,
+    });
     const initial = readPersisted();
     const mat = initial.materials[0];
     expect(() => fieldOpsActions.stepMaterial(mat.id, -(mat.closingStock + 999), 'Supervisor')).not.toThrow();
@@ -165,6 +184,15 @@ describe('fieldOpsStore', () => {
   });
 
   it('isolates workers, materials, approvals, tasks, photoCount, and auditLog across sites', () => {
+    fieldOpsActions.addWorker({ name: 'Grandeur Mason', role: 'Mason', dailyWage: 750 });
+    fieldOpsActions.addMaterial({
+      name: 'Grandeur Cement',
+      category: 'Cement',
+      unit: 'Qty',
+      openingStock: 40,
+      minSafetyLevel: 10,
+      unitRate: 320,
+    });
     const initialGrandeur = readPersisted();
     const grandeurWorkerId = initialGrandeur.workers[0].id;
     const grandeurWorkerStatus = initialGrandeur.workers[0].status;
@@ -286,8 +314,8 @@ describe('fieldOpsStore', () => {
     const beforeCount = readPersisted().sites.length;
 
     // Matching seeded site by slug does not create a duplicate
-    const lakefront = fieldOpsActions.selectSite('vt-lakefront-smart-villas');
-    expect(lakefront?.name).toBe('VT Lakefront Smart Villas');
+    const p5 = fieldOpsActions.selectSite('project-5-duplex');
+    expect(p5?.name).toBe('Project 5 - Duplex');
     expect(readPersisted().sites).toHaveLength(beforeCount);
 
     // Unknown QR site name creates and selects an isolated bucket

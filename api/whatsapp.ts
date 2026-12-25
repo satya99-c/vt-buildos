@@ -885,16 +885,14 @@ export default async function handler(req: any, res: any) {
 
         const adminTo = String(process.env.WHATSAPP_ADMIN_PHONE || '918074842779').replace(/[^0-9]/g, '');
 
-        // Persist to Supabase so Admin sees demo requests from any device
-        await postSupabase('leads', {
+        // Persist to Supabase crm_leads so Admin sees demo requests from any device
+        await postSupabase('crm_leads', {
           name: cleanName,
           phone: cleanPhone,
           email: cleanEmail,
+          requirement: 'VT BuildOS Demo (Web)',
           location: 'Inbound Web Enquiry',
-          building_type: 'VT BuildOS Demo',
-          budget: 0,
-          stage: '1. New Enquiries',
-          source: 'Book a Demo',
+          stage: 'Initial Inquiry',
         });
 
         if (!ACCESS_TOKEN || !PHONE_NUMBER_ID || !adminTo) {
@@ -1142,15 +1140,13 @@ export default async function handler(req: any, res: any) {
           const guestPhone = state.phone || last10;
 
           await saveState({ step: 'done' });
-          await postSupabase('leads', {
+          await postSupabase('crm_leads', {
             name: guestName,
             phone: guestPhone,
             email,
+            requirement: 'VT BuildOS Demo (WhatsApp)',
             location: 'WhatsApp Inbound',
-            building_type: 'VT BuildOS Demo',
-            budget: 0,
-            stage: '1. New Enquiries',
-            source: 'WhatsApp Demo',
+            stage: 'Initial Inquiry',
           });
 
           const adminTo = String(process.env.WHATSAPP_ADMIN_PHONE || '918074842779').replace(/[^0-9]/g, '');

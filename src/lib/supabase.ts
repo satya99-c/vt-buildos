@@ -394,6 +394,60 @@ export async function dbInsertMaterial(m: Omit<InventoryItem, 'id' | 'closingSto
   };
 }
 
+export async function dbUpdateMaterialStock(
+  id: string,
+  purchased: number,
+  issued: number
+): Promise<DbResult<InventoryItem>> {
+  const table = 'materials';
+  const supabase = getSupabase();
+  if (!supabase) return notConfiguredResult(table);
+
+  try {
+    // Never send closing_stock — it is a GENERATED ALWAYS stored column in PostgreSQL.
+    const { data, error } = await supabase
+      .from(table)
+      .update({
+        purchased,
+        issued,
+        last_updated: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) {
+      const dbErr = formatSupabaseError(error, table);
+      recordSupabaseError(dbErr);
+      return { ok: false, data: null, error: dbErr };
+    }
+
+    const row = data as Record<string, unknown>;
+    recordSupabaseError(null);
+    return {
+      ok: true,
+      error: null,
+      data: {
+        id: String(row.id ?? id),
+        name: String(row.name ?? ''),
+        category: (row.category as InventoryItem['category']) ?? 'Cement',
+        unit: String(row.unit ?? ''),
+        openingStock: Number(row.opening_stock ?? 0),
+        purchased: Number(row.purchased ?? purchased),
+        issued: Number(row.issued ?? issued),
+        closingStock: Number(row.closing_stock ?? Number(row.opening_stock ?? 0) + purchased - issued),
+        minSafetyLevel: Number(row.min_safety_level ?? 0),
+        unitRate: Number(row.unit_rate ?? 0),
+        lastUpdated: row.last_updated ? new Date(String(row.last_updated)).toLocaleTimeString() : 'Just now',
+      },
+    };
+  } catch (err) {
+    const dbErr = formatSupabaseError(err, table);
+    recordSupabaseError(dbErr);
+    return { ok: false, data: null, error: dbErr };
+  }
+}
+
 // Test Connection
 export async function testSupabaseConnection(url: string, key: string): Promise<{ success: boolean; message: string }> {
   try {

@@ -110,6 +110,7 @@ import {
   dbUpdateApprovalDecision,
   dbUpdateBoqEstimate,
   dbUpdateLeadStage,
+  dbUpdateMaterialStock,
   dbUpdatePurchaseOrderStatus,
   dbUpdateSiteTaskStatus,
   dbUpdateVerifiedPaymentStatus,
@@ -758,5 +759,37 @@ describe('supabase typed CRUD & error surfacing', () => {
       routedEntity: 'material',
     });
     expect(inserted.ok).toBe(true);
+  });
+
+  it('updates material stock without sending generated closing_stock column', async () => {
+    nextResponse = {
+      data: {
+        id: 'mat-uuid-1',
+        name: 'OPC 53 Cement',
+        category: 'Cement',
+        unit: 'Bags',
+        opening_stock: 100,
+        purchased: 50,
+        issued: 20,
+        closing_stock: 130,
+        min_safety_level: 30,
+        unit_rate: 390,
+        last_updated: '2026-12-25T00:00:00Z',
+      },
+      error: null,
+    };
+
+    const res = await dbUpdateMaterialStock('mat-uuid-1', 50, 20);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.purchased).toBe(50);
+      expect(res.data.issued).toBe(20);
+      expect(res.data.closingStock).toBe(130);
+    }
+    const updPayload = calls[0].payload as Record<string, unknown>;
+    expect(updPayload.purchased).toBe(50);
+    expect(updPayload.issued).toBe(20);
+    expect(typeof updPayload.last_updated).toBe('string');
+    expect(updPayload).not.toHaveProperty('closing_stock');
   });
 });

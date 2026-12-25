@@ -4,6 +4,11 @@ import { AmbientCanvas } from './components/AmbientCanvas';
 import { FieldLang } from './components/VoiceAperture';
 import { fieldOpsActions } from './lib/fieldOpsStore';
 import {
+  startFieldOpsRealtime,
+  stopFieldOpsRealtime,
+  syncFromSupabase,
+} from './lib/fieldOpsSync';
+import {
   useAuthStatus,
   getAuthSnapshot,
   isPrivateGateActive,
@@ -331,7 +336,12 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    refreshProjectsFromDb();
+    void refreshProjectsFromDb();
+    void syncFromSupabase();
+    startFieldOpsRealtime();
+    return () => {
+      stopFieldOpsRealtime();
+    };
   }, []);
 
   const currentOrg = organizations.find((o) => o.id === currentOrgId) || organizations[0];
@@ -701,7 +711,10 @@ export const App: React.FC = () => {
           onClose={() => setIsSupabaseModalOpen(false)}
           onConnectionChange={() => {
             syncSupabaseAuthListener();
+            stopFieldOpsRealtime();
+            startFieldOpsRealtime();
             void refreshProjectsFromDb();
+            void syncFromSupabase();
           }}
         />
       </Suspense>

@@ -885,15 +885,8 @@ export default async function handler(req: any, res: any) {
 
         const adminTo = String(process.env.WHATSAPP_ADMIN_PHONE || '918074842779').replace(/[^0-9]/g, '');
 
-        // Persist to Supabase crm_leads so Admin sees demo requests from any device
-        await postSupabase('crm_leads', {
-          name: cleanName,
-          phone: cleanPhone,
-          email: cleanEmail,
-          requirement: 'VT BuildOS Demo (Web)',
-          location: 'Inbound Web Enquiry',
-          stage: 'Initial Inquiry',
-        });
+        // Note: BookDemoModal.tsx already saves Web demo requests to Supabase crm_leads via fieldOpsActions.addLead().
+        // Only dispatch the WhatsApp alert here to avoid creating duplicate rows.
 
         if (!ACCESS_TOKEN || !PHONE_NUMBER_ID || !adminTo) {
           return res.status(200).json({

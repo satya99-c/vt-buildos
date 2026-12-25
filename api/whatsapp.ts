@@ -897,10 +897,10 @@ export default async function handler(req: any, res: any) {
         }
 
         const demoMsg = [
-          'New VT BuildOS Demo Request',
-          `Name: ${cleanName}`,
-          `Phone: ${cleanPhone}`,
-          `Email: ${cleanEmail}`,
+          '🔔 *New Demo Request (Website)*',
+          `• Name: ${cleanName}`,
+          `• Phone: ${cleanPhone}`,
+          `• Email: ${cleanEmail}`,
         ].join('\n');
 
         const metaRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {

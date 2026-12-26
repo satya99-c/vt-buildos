@@ -5,6 +5,7 @@ import handler, {
   categorizePayment,
   config,
   readRawBody,
+  replyActionButtons,
   verifyMetaSignature,
 } from '../whatsapp';
 
@@ -113,5 +114,18 @@ describe('api/whatsapp webhook security & payment categorization', () => {
     expect(categorizePayment('Watchman salary')).toBe('Watchman / Security');
     expect(categorizePayment('JCB rent')).toBe('Transport & Machinery');
     expect(categorizePayment('Tea and snacks')).toBe('Site Expense');
+  });
+
+  it('replyActionButtons returns interactive WhatsApp button payload (max 3 buttons, 20-char titles)', () => {
+    const payload = replyActionButtons('918074842779', 'New Access Request', [
+      { id: 'approve_1', title: 'Approve' },
+      { id: 'reject_1', title: 'Reject' },
+    ]);
+    expect(payload.type).toBe('interactive');
+    expect(payload.interactive.type).toBe('button');
+    expect(payload.interactive.action.buttons).toEqual([
+      { type: 'reply', reply: { id: 'approve_1', title: 'Approve' } },
+      { type: 'reply', reply: { id: 'reject_1', title: 'Reject' } },
+    ]);
   });
 });

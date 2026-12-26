@@ -32,6 +32,15 @@ describe('fieldOpsStore', () => {
   });
 
   it('records attendance and updates approval status cleanly', () => {
+    fieldOpsActions.addWorker({
+      name: 'Test Mason',
+      role: 'Mason',
+      category: 'Skilled',
+      dailyWage: 800,
+      assignedSite: 'Project 5 - Duplex',
+      status: 'P',
+      mobile: '9999999991',
+    });
     const initial = readPersisted();
     const workerId = initial.workers[0].id;
     fieldOpsActions.setWorkerStatus(workerId, 'H', 'Supervisor');
@@ -41,7 +50,13 @@ describe('fieldOpsStore', () => {
     expect(updatedWorker?.status).toBe('H');
     expect(updatedWorker?.toPayToday).toBe(Math.round(initial.workers[0].dailyWage / 2));
 
-    const pending = afterAtt.approvals.find((a) => a.status === 'pending');
+    fieldOpsActions.submitApproval({
+      kind: 'Material',
+      title: 'Test approval request',
+      detail: 'Test detail',
+      from: 'Supervisor',
+    });
+    const pending = readPersisted().approvals.find((a) => a.status === 'pending');
     expect(pending).toBeDefined();
     fieldOpsActions.decideApproval(pending!.id, 'approved', 'Looks good', 'Owner');
     const afterDecide = readPersisted();
@@ -107,6 +122,14 @@ describe('fieldOpsStore', () => {
   });
 
   it('clamps stepMaterial closingStock to 0 without throwing and assigns unique IDs in batch addTeamMember', () => {
+    fieldOpsActions.addMaterial({
+      name: 'Test Cement',
+      category: 'Cement',
+      unit: 'Qty',
+      openingStock: 20,
+      minSafetyLevel: 5,
+      unitRate: 300,
+    });
     const initial = readPersisted();
     const mat = initial.materials[0];
     expect(() => fieldOpsActions.stepMaterial(mat.id, -(mat.closingStock + 999), 'Supervisor')).not.toThrow();
@@ -165,6 +188,23 @@ describe('fieldOpsStore', () => {
   });
 
   it('isolates workers, materials, approvals, tasks, photoCount, and auditLog across sites', () => {
+    fieldOpsActions.addWorker({
+      name: 'Grandeur Mason',
+      role: 'Mason',
+      category: 'Skilled',
+      dailyWage: 750,
+      assignedSite: 'Project 5 - Duplex',
+      status: 'P',
+      mobile: '9999999992',
+    });
+    fieldOpsActions.addMaterial({
+      name: 'Grandeur Cement',
+      category: 'Cement',
+      unit: 'Qty',
+      openingStock: 40,
+      minSafetyLevel: 10,
+      unitRate: 320,
+    });
     const initialGrandeur = readPersisted();
     const grandeurWorkerId = initialGrandeur.workers[0].id;
     const grandeurWorkerStatus = initialGrandeur.workers[0].status;
@@ -184,9 +224,27 @@ describe('fieldOpsStore', () => {
     expect(skylineInitial.tasks).toHaveLength(0);
     expect(skylineInitial.approvals).toHaveLength(0);
 
-    // Mutate attendance, cement stock, tasks, and photo approvals on Skyline Block B
-    fieldOpsActions.setWorkerStatus(skylineInitial.workers[0].id, 'A', 'Supervisor');
-    fieldOpsActions.stepMaterial(skylineInitial.materials[0].id, 25, 'Supervisor');
+    // Seed and mutate attendance, cement stock, tasks, and photo approvals on Skyline Block B
+    fieldOpsActions.addWorker({
+      name: 'Skyline Mason',
+      role: 'Mason',
+      category: 'Skilled',
+      dailyWage: 800,
+      assignedSite: 'Skyline Block B',
+      status: 'P',
+      mobile: '9999999994',
+    });
+    fieldOpsActions.addMaterial({
+      name: 'Skyline Cement',
+      category: 'Cement',
+      unit: 'Qty',
+      openingStock: 40,
+      minSafetyLevel: 5,
+      unitRate: 300,
+    });
+    const skylineSeeded = readPersisted();
+    fieldOpsActions.setWorkerStatus(skylineSeeded.workers[0].id, 'A', 'Supervisor');
+    fieldOpsActions.stepMaterial(skylineSeeded.materials[0].id, 25, 'Supervisor');
     fieldOpsActions.addTask({ title: 'Pour Block B footing', block: 'B1', bucket: 'today' }, 'Supervisor');
     fieldOpsActions.submitApproval({
       kind: 'Photo',
@@ -204,10 +262,10 @@ describe('fieldOpsStore', () => {
     expect(skylineMutated.approvals).toHaveLength(1);
     expect(skylineMutated.photoCount).toBe(1);
 
-    // Switch back to VT Grandeur Luxury Towers — nothing may be overwritten
-    fieldOpsActions.selectSite('VT Grandeur Luxury Towers');
+    // Switch back to Project 5 - Duplex — nothing may be overwritten
+    fieldOpsActions.selectSite('Project 5 - Duplex');
     const backToGrandeur = readPersisted();
-    expect(backToGrandeur.siteName).toBe('VT Grandeur Luxury Towers');
+    expect(backToGrandeur.siteName).toBe('Project 5 - Duplex');
     expect(backToGrandeur.workers.find((w) => w.id === grandeurWorkerId)?.status).toBe(grandeurWorkerStatus);
     expect(backToGrandeur.materials.find((m) => m.id === grandeurCement.id)?.closingStock).toBe(grandeurCementStock);
     expect(backToGrandeur.tasks).toHaveLength(grandeurTasksCount);
@@ -286,8 +344,8 @@ describe('fieldOpsStore', () => {
     const beforeCount = readPersisted().sites.length;
 
     // Matching seeded site by slug does not create a duplicate
-    const lakefront = fieldOpsActions.selectSite('vt-lakefront-smart-villas');
-    expect(lakefront?.name).toBe('VT Lakefront Smart Villas');
+    const p5 = fieldOpsActions.selectSite('project-5-duplex');
+    expect(p5?.name).toBe('Project 5 - Duplex');
     expect(readPersisted().sites).toHaveLength(beforeCount);
 
     // Unknown QR site name creates and selects an isolated bucket

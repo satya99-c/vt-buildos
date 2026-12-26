@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "seed:p5": "node scripts/seed-p5.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

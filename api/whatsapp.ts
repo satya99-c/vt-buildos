@@ -50,6 +50,110 @@ export function extractStockQuantity(text: string): number {
   return qtyMatch ? Number(qtyMatch[0]) : 0;
 }
 
+export function isStrictAdminRole(role: unknown): boolean {
+  const r = String(role || '').trim().toLowerCase();
+  return r === 'administrator' || r === 'admin';
+}
+
+export function isOwnerOrAdminRole(role: unknown): boolean {
+  const r = String(role || '').trim().toLowerCase();
+  return r === 'owner' || r === 'administrator' || r === 'admin';
+}
+
+export function sanitizeIlikeToken(input: string): string {
+  return String(input || '')
+    .replace(/[,()*%]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+}
+
+function applyAmountMultiplier(num: number, suffix?: string): number {
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  const s = (suffix || '').toLowerCase();
+  if (s === 'k') return Math.round(num * 1000);
+  if (s === 'l' || s === 'lac' || s === 'lacs' || s === 'lakh' || s === 'lakhs') return Math.round(num * 100000);
+  if (s === 'cr' || s === 'crore' || s === 'crores') return Math.round(num * 10000000);
+  return num;
+}
+
+export function extractPaymentAmount(text: string): number {
+  // Normalize commas inside numbers (e.g. 18,000 -> 18000)
+  let cleaned = String(text || '').replace(/(\d),(?=\d)/g, '$1');
+
+  // Strip site/project/block/floor/flat/plot/phase/tower/unit/ref codes and Indian mobile numbers
+  cleaned = cleaned
+    .replace(/(?:^|[^\d])(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g, ' ')
+    .replace(/\b(?:site|project|block|floor|flat|plot|phase|tower|unit|ref|po|txn|wa)\s*[-#:]?\s*[a-z]*\d+\b/gi, ' ')
+    .replace(/\bp0*\d+\b/gi, ' ');
+
+  // Strip ISO dates, slash/dash dates, month+day/day+month dates, and contextual standalone years
+  const monthPat = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+  cleaned = cleaned
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
+    .replace(/\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/g, ' ')
+    .replace(new RegExp(`\\b\\d{1,2}\\s+${monthPat}(?:\\s+\\d{2,4})?\\b`, 'gi'), ' ')
+    .replace(new RegExp(`\\b${monthPat}\\s+\\d{1,2}(?:\\s+\\d{2,4})?\\b`, 'gi'), ' ')
+    .replace(/\b(?:in|on|from|since|year|for)\s+(20[23]\d)\b/gi, ' ');
+
+  // Strip quantity + unit phrases (e.g. "50 cement bags", "12.5 tons", "6 masons")
+  cleaned = cleaned.replace(
+    /\b\d+(?:\.\d+)?\s*(?:bags?|bastas?|bastalu|tons?|mt|kg|kgs|rods?|bars?|pieces?|pcs|trips?|loads?|tippers?|tractors?|bricks?|itukalu|mm|sqft|sq\.?\s*ft|feet|ft|liters?|litres?|hrs?|hours?|days?|masons?|helpers?|workers?|coolies?|laborers?|labourers?)\b/gi,
+    ' '
+  );
+
+  // Priority 1: explicit currency prefix or suffix
+  const prefixMatch = cleaned.match(/(?:rs\.?|₹|inr)\s*(\d+(?:\.\d+)?)\s*(k|lac|lacs|lakh|lakhs|cr|crore|crores|l\b)?/i);
+  if (prefixMatch) {
+    return applyAmountMultiplier(Number(prefixMatch[1]), prefixMatch[2]);
+  }
+  const suffixMatch = cleaned.match(/(\d+(?:\.\d+)?)\s*(?:\/-|\s*(?:rs\.?|₹|inr|rupees?))\b/i);
+  if (suffixMatch) {
+    return applyAmountMultiplier(Number(suffixMatch[1]));
+  }
+
+  // Priority 2: explicit shorthand multiplier (e.g. 25k, 1.5L, 2 lakh)
+  const shorthandMatch = cleaned.match(/\b(\d+(?:\.\d+)?)\s*(k|lac|lacs|lakh|lakhs|cr|crore|crores|l)\b/i);
+  if (shorthandMatch) {
+    return applyAmountMultiplier(Number(shorthandMatch[1]), shorthandMatch[2]);
+  }
+
+  // Priority 3: largest remaining plain number >= 1
+  const plainNums = Array.from(cleaned.matchAll(/\b\d+(?:\.\d+)?\b/g))
+    .map((m) => Number(m[0]))
+    .filter((n) => Number.isFinite(n) && n >= 1);
+  return plainNums.length > 0 ? Math.max(...plainNums) : 0;
+}
+
+export function formatWhatsAppPaymentReceipt(opts: {
+  reference: string;
+  date: string;
+  amount: number;
+  project: string;
+  category: string;
+  receiver: string;
+  dueBalance?: number;
+}): string {
+  const lines = [
+    '*VT Developers — Payment Receipt*',
+    `• Ref / UTR: ${opts.reference}`,
+    `• Date: ${opts.date}`,
+    `• Receiver / Note: ${opts.receiver}`,
+    `• Project: ${opts.project}`,
+    `• Category: ${opts.category}`,
+    `• Amount Paid: ${formatInr(opts.amount)}`,
+  ];
+  if (opts.dueBalance !== undefined && Number.isFinite(opts.dueBalance)) {
+    lines.push(
+      opts.dueBalance <= 0
+        ? '• Due Balance: ₹0 (Settled)'
+        : `• Due Balance: ${formatInr(opts.dueBalance)}`
+    );
+  }
+  lines.push('', 'Verified via VT BuildOS · www.vtbuildos.in');
+  return lines.join('\n');
+}
+
 function safeCompareStrings(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
   const bufB = Buffer.from(b);
@@ -117,7 +221,7 @@ export function verifyMetaSignature(req: any, appSecret: string, rawBody?: Buffe
 }
 
 function applyCors(req: any, res: any) {
-  const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://vt-buildos.vercel.app')
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://www.vtbuildos.in,https://vtbuildos.in,https://vt-buildos.vercel.app')
     .split(',')
     .map((o: string) => o.trim())
     .filter(Boolean);
@@ -191,12 +295,13 @@ function extractPaymentFilter(text: string): string {
 }
 
 async function buildPaymentReply(filterKeyword = ''): Promise<string> {
-  if (filterKeyword) {
+  const safeFilter = sanitizeIlikeToken(filterKeyword);
+  if (safeFilter) {
     const matched = await querySupabase(
-      `journal_entries?select=reference,account,description,debit,credit,entry_date&or=(description.ilike.*${encodeURIComponent(filterKeyword)}*,account.ilike.*${encodeURIComponent(filterKeyword)}*)&order=entry_date.desc,created_at.desc&limit=50`
+      `journal_entries?select=reference,account,description,debit,credit,entry_date&or=(description.ilike.*${encodeURIComponent(safeFilter)}*,account.ilike.*${encodeURIComponent(safeFilter)}*)&order=entry_date.desc,created_at.desc&limit=50`
     );
     if (!matched || matched.length === 0) {
-      return `No payments found matching "${filterKeyword}".`;
+      return `No payments found matching "${safeFilter}".`;
     }
     const total = matched.reduce((s, j) => s + Number(j.debit || 0) + Number(j.credit || 0), 0);
     const lines = matched.slice(0, 15).map((j) => {
@@ -204,7 +309,7 @@ async function buildPaymentReply(filterKeyword = ''): Promise<string> {
       return `• ${j.entry_date || ''} · ${j.description || j.account}: ${formatInr(amt)} [${j.account || 'Site Expense'}]`;
     });
     const suffix = matched.length > 15 ? `\n…and ${matched.length - 15} more entries.` : '';
-    return `VT BuildOS · Payments (${filterKeyword})\nTotal (${matched.length} txns): ${formatInr(total)}\n\n${lines.join('\n')}${suffix}`;
+    return `VT BuildOS · Payments (${safeFilter})\nTotal (${matched.length} txns): ${formatInr(total)}\n\n${lines.join('\n')}${suffix}`;
   }
   const [pos, journals] = await Promise.all([
     querySupabase('purchase_orders?select=po_number,supplier,item,amount,status,payment_due&order=created_at.desc&limit=5'),
@@ -228,16 +333,21 @@ async function buildPaymentReply(filterKeyword = ''): Promise<string> {
       byCat[cat].count += 1;
       byCat[cat].total += Number(j.debit || 0);
     }
-    const catLines = Object.entries(byCat)
-      .sort((a, b) => b[1].total - a[1].total)
+    const sortedCats = Object.entries(byCat).sort((a, b) => b[1].total - a[1].total);
+    const catLines = sortedCats
+      .slice(0, 8)
       .map(([c, v]) => `• ${c} (${v.count}): ${formatInr(v.total)}`);
+    if (sortedCats.length > 8) {
+      catLines.push(`• …and ${sortedCats.length - 8} more categories`);
+    }
     parts.push(`\nTotal (${journals.length} txns): Dr ${formatInr(totalDebit)} / Cr ${formatInr(totalCredit)}`);
     parts.push('\nBy Category:\n' + catLines.join('\n'));
     parts.push('\nLatest 5 Transactions:');
     journals.slice(0, 5).forEach((j) => {
       const amt = Number(j.debit || 0) || Number(j.credit || 0);
       const kind = Number(j.debit || 0) > 0 ? 'Dr' : 'Cr';
-      parts.push(`• ${j.description || j.account || 'Entry'}: ${formatInr(amt)} (${kind})`);
+      const label = String(j.description || j.account || 'Entry').slice(0, 42);
+      parts.push(`• ${label}: ${formatInr(amt)} (${kind})`);
     });
   }
   if ((!pos || pos.length === 0) && (!journals || journals.length === 0)) {
@@ -509,6 +619,25 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
     subCategoryTotals[subKey].total += amt;
   }
 
+  // Filter matching dated journal entries so queries like "Oct 28" or "siva prasad" see the exact rows
+  const queryTokens = userText
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 2);
+  const monthMap: Record<string, string> = {
+    jan: '-01-', feb: '-02-', mar: '-03-', apr: '-04-', may: '-05-', jun: '-06-',
+    jul: '-07-', aug: '-08-', sep: '-09-', sept: '-09-', oct: '-10-', nov: '-11-', dec: '-12-',
+  };
+  const matchingPayments = (journals || [])
+    .filter((j) => {
+      const hay = `${j.entry_date || ''} ${j.account || ''} ${j.description || ''}`.toLowerCase();
+      return queryTokens.some((tok) => {
+        if (monthMap[tok] && String(j.entry_date || '').includes(monthMap[tok])) return true;
+        return hay.includes(tok);
+      });
+    })
+    .slice(0, 40);
+
   const context = JSON.stringify({
     sender: { name: user?.name, role: user?.role, assignedSite: user?.site },
     projects: projects || [],
@@ -518,6 +647,7 @@ async function askBuildOSAgent(userText: string, user: any): Promise<string | nu
     totalSpent,
     categoryTotals,
     subCategoryTotals,
+    matchingPayments,
     recentPayments: (journals || []).slice(0, 10),
     recentPOs: pos || [],
     siteTasks: siteTasks || [],
@@ -638,6 +768,49 @@ async function routeIntentWithLLM(
   }
 }
 
+async function buildDuesReply(): Promise<string> {
+  const [pos, dueJournals] = await Promise.all([
+    querySupabase('purchase_orders?select=po_number,supplier,amount,status,payment_due&status=neq.Paid&order=created_at.desc&limit=20'),
+    querySupabase('journal_entries?select=reference,account,description,debit,credit,entry_date&or=(credit.gt.0,description.ilike.*DUE*)&order=entry_date.desc&limit=50'),
+  ]);
+  const parts: string[] = ['VT BuildOS · Pending Dues'];
+  let grandTotal = 0;
+
+  if (pos && pos.length > 0) {
+    const poTotal = pos.reduce((s, p) => s + Number(p.amount || 0), 0);
+    grandTotal += poTotal;
+    parts.push(`\nUnpaid Purchase Orders (${formatInr(poTotal)}):`);
+    pos.forEach((p) => {
+      parts.push(`• ${p.po_number || 'PO'} · ${p.supplier || 'Supplier'}: ${formatInr(p.amount)} (${p.status || 'Pending'})`);
+    });
+  }
+
+  if (dueJournals && dueJournals.length > 0) {
+    const extractDueAmount = (j: any): number => {
+      const credit = Number(j.credit || 0);
+      if (credit > 0) return credit;
+      const m = String(j.description || '').match(/DUE:\s*(?:Rs\.?|₹|INR)?\s*([\d,]+(?:\.\d+)?)/i);
+      return m ? Number(m[1].replace(/,/g, '')) || 0 : 0;
+    };
+    const positiveDueJournals = dueJournals.filter((j) => extractDueAmount(j) > 0);
+    if (positiveDueJournals.length > 0) {
+      const jTotal = positiveDueJournals.reduce((s, j) => s + extractDueAmount(j), 0);
+      grandTotal += jTotal;
+      parts.push(`\nLedger Dues (${positiveDueJournals.length} entries · ${formatInr(jTotal)}):`);
+      positiveDueJournals.slice(0, 15).forEach((j) => {
+        const amt = extractDueAmount(j);
+        parts.push(`• ${j.entry_date || ''} · ${j.description || j.account}: ${formatInr(amt)}`);
+      });
+    }
+  }
+
+  if (grandTotal === 0 && (!pos || pos.length === 0)) {
+    return 'VT BuildOS · Pending Dues\n\nNo pending dues found! All recorded payments are settled.';
+  }
+  parts.push(`\nTotal Outstanding Due: *${formatInr(grandTotal)}*`);
+  return parts.join('\n');
+}
+
 async function buildTasksReply(): Promise<string> {
   const rows = await querySupabase('site_tasks?select=site,title,status,created_by&status=eq.open&order=created_at.desc&limit=15');
   if (!rows || rows.length === 0) return 'No open site tasks right now. Text "task: <work>" to add one.';
@@ -660,11 +833,15 @@ async function buildStatusReply(): Promise<string> {
     const present = workers.filter((w) => w.status && w.status !== 'A').length;
     parts.push(`• Crew on site: ${present}/${workers.length}`);
   }
-  parts.push('\nOpen dashboard:\nhttps://vt-buildos.vercel.app/?mode=command');
+  parts.push('\nOpen dashboard:\nhttps://www.vtbuildos.in/?mode=command');
   return parts.join('\n');
 }
 
-export function replyButtons(to: string, bodyText: string, buttons: Array<{ id: string; title: string }>) {
+export function replyActionButtons(
+  to: string,
+  bodyText: string,
+  buttons: Array<{ id: string; title: string }>,
+) {
   const safeBody = bodyText.length > 1020 ? `${bodyText.slice(0, 1017)}...` : bodyText;
   return {
     messaging_product: 'whatsapp',
@@ -677,9 +854,27 @@ export function replyButtons(to: string, bodyText: string, buttons: Array<{ id: 
       action: {
         buttons: buttons.slice(0, 3).map((b) => ({
           type: 'reply',
-          reply: { id: b.id, title: b.title.slice(0, 20) },
+          reply: {
+            id: b.id,
+            title: b.title.slice(0, 20),
+          },
         })),
       },
+    },
+  };
+}
+
+export function replyButtons(to: string, bodyText: string, _buttons: Array<{ id: string; title: string }>) {
+  // Keep replies clean without unwanted follow-up suggestion buttons
+  const safeBody = bodyText.length > 1020 ? `${bodyText.slice(0, 1017)}...` : bodyText;
+  return {
+    messaging_product: 'whatsapp',
+    recipient_type: 'individual',
+    to,
+    type: 'text',
+    text: {
+      preview_url: false,
+      body: safeBody,
     },
   };
 }
@@ -705,21 +900,21 @@ function replyListMenu(to: string, userName = '') {
         button: 'Open Menu',
         sections: [
           {
-            title: 'Site Updates',
+            title: 'Site Operations',
             rows: [
-              { id: 'menu_attendance', title: 'Crew Attendance', description: 'Same as yesterday or voice roll' },
-              { id: 'menu_stock', title: 'Material Stock', description: 'Live stock quantities & LOW alerts' },
-              { id: 'menu_safety', title: 'Report Hazard', description: 'Alert owner & supervisor immediately' },
-              { id: 'menu_task', title: 'Mark Work Done', description: 'Update project progress timeline' },
+              { id: 'menu_attendance', title: 'Crew Attendance', description: 'Log or view today\'s workers' },
+              { id: 'menu_stock', title: 'Material Stock', description: 'Check stock & low alerts' },
+              { id: 'menu_task', title: 'Tasks & Snags', description: 'View open site work & issues' },
+              { id: 'menu_safety', title: 'Report Hazard', description: 'Send urgent safety alert' },
             ],
           },
           {
-            title: 'Owner & Admin',
+            title: 'Accounts & Admin',
             rows: [
-              { id: 'menu_payment', title: 'Payment Summary', description: 'Recent POs & ledger totals' },
-              { id: 'menu_pending', title: 'Pending Approvals', description: 'Approve users & assign projects' },
-              { id: 'menu_status', title: 'Site Status', description: 'Live brief, progress & crew count' },
-              { id: 'menu_gate', title: 'Open Field Studio', description: 'Open VT BuildOS web shortcut' },
+              { id: 'menu_payment', title: 'Payments & Totals', description: 'Category-wise spend & POs' },
+              { id: 'menu_status', title: 'Site Status', description: 'Live budget, progress & brief' },
+              { id: 'menu_pending', title: 'Pending Approvals', description: 'Approve users & assign sites' },
+              { id: 'menu_gate', title: 'Open Web App', description: 'www.vtbuildos.in' },
             ],
           },
         ],
@@ -811,7 +1006,7 @@ export default async function handler(req: any, res: any) {
         }
 
         const admins = await querySupabase(
-          'user_accounts?select=phone&role=eq.Owner&status=eq.approved&limit=5'
+          'user_accounts?select=phone&role=in.(Owner,Administrator,Admin)&status=eq.approved&limit=10'
         );
         const adminPhones = Array.from(
           new Set(
@@ -848,7 +1043,7 @@ export default async function handler(req: any, res: any) {
           adminPhones.map(async (to) => {
             try {
               const payload = isPendingInteractive
-                ? replyButtons(to, messageBody, [
+                ? replyActionButtons(to, messageBody, [
                     { id: `wa_pickproj:${targetId}`, title: 'Approve' },
                     { id: `wa_reject:${targetId}`, title: 'Deny' },
                   ])
@@ -890,17 +1085,8 @@ export default async function handler(req: any, res: any) {
 
         const adminTo = String(process.env.WHATSAPP_ADMIN_PHONE || '918074842779').replace(/[^0-9]/g, '');
 
-        // Persist to Supabase so Admin sees demo requests from any device
-        await postSupabase('leads', {
-          name: cleanName,
-          phone: cleanPhone,
-          email: cleanEmail,
-          location: 'Inbound Web Enquiry',
-          building_type: 'VT BuildOS Demo',
-          budget: 0,
-          stage: '1. New Enquiries',
-          source: 'Book a Demo',
-        });
+        // Note: BookDemoModal.tsx already saves Web demo requests to Supabase crm_leads via fieldOpsActions.addLead().
+        // Only dispatch the WhatsApp alert here to avoid creating duplicate rows.
 
         if (!ACCESS_TOKEN || !PHONE_NUMBER_ID || !adminTo) {
           return res.status(200).json({
@@ -911,10 +1097,10 @@ export default async function handler(req: any, res: any) {
         }
 
         const demoMsg = [
-          'New VT BuildOS Demo Request',
-          `Name: ${cleanName}`,
-          `Phone: ${cleanPhone}`,
-          `Email: ${cleanEmail}`,
+          '🔔 *New Demo Request (Website)*',
+          `• Name: ${cleanName}`,
+          `• Phone: ${cleanPhone}`,
+          `• Email: ${cleanEmail}`,
         ].join('\n');
 
         const metaRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
@@ -1043,11 +1229,162 @@ export default async function handler(req: any, res: any) {
         `user_accounts?select=id,name,role,phone,status,site&status=eq.approved&phone=ilike.*${last10}*&limit=1`
       );
       if (!registeredUsers || registeredUsers.length === 0) {
-        return res.status(200).json({ status: 'ignored_unregistered_number' });
+        const guestText = String(firstMsg.text?.body || '').trim();
+        const guestInteractiveId = String(
+          firstMsg.interactive?.button_reply?.id || firstMsg.interactive?.list_reply?.id || ''
+        );
+        const stateKey = `demo:${last10}`;
+        const sendWa = (payload: any) =>
+          fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${ACCESS_TOKEN}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+          });
+        const sendText = (to: string, body: string) =>
+          sendWa({
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to,
+            type: 'text',
+            text: { preview_url: false, body },
+          });
+        const saveState = (state: Record<string, string>) =>
+          postSupabase('site_tasks', {
+            site: 'DEMO_SESSION',
+            title: JSON.stringify(state),
+            status: 'done',
+            created_by: stateKey,
+          });
+        const loadState = async (): Promise<{ step?: string; name?: string; phone?: string }> => {
+          const rows = await querySupabase(
+            `site_tasks?select=title&site=eq.DEMO_SESSION&created_by=eq.${encodeURIComponent(stateKey)}&order=created_at.desc&limit=1`
+          );
+          if (!rows || rows.length === 0) return {};
+          try {
+            return JSON.parse(String(rows[0].title || '{}'));
+          } catch {
+            return {};
+          }
+        };
+
+        if (guestInteractiveId === 'guest_demo_no') {
+          await Promise.all([
+            saveState({ step: 'done' }),
+            sendText(
+              fromNumber,
+              "No problem at all! Whenever you're curious, explore us here:\nhttps://www.vtbuildos.in"
+            ),
+          ]);
+          return res.status(200).json({ status: 'guest_demo_declined' });
+        }
+
+        if (guestInteractiveId === 'guest_demo_yes') {
+          await Promise.all([
+            saveState({ step: 'name' }),
+            sendText(
+              fromNumber,
+              "Awesome! Let's get you set up in 20 seconds ⚡\n\n*Step 1/3* · What's your *full name*?"
+            ),
+          ]);
+          return res.status(200).json({ status: 'guest_demo_step_name' });
+        }
+
+        const state = await loadState();
+        if (state.step === 'name' && guestText) {
+          const fullName = guestText.slice(0, 80);
+          const first = fullName.split(/\s+/)[0] || fullName;
+          await Promise.all([
+            saveState({ step: 'phone', name: fullName }),
+            sendText(
+              fromNumber,
+              `Nice to meet you, *${first}*! 🙌\n\n*Step 2/3* · What's the best *phone number* to reach you?`
+            ),
+          ]);
+          return res.status(200).json({ status: 'guest_demo_step_phone' });
+        }
+
+        if (state.step === 'phone' && guestText) {
+          const digits = guestText.replace(/[^0-9]/g, '');
+          if (digits.length < 10) {
+            await sendText(fromNumber, 'Please enter a valid 10-digit *phone number* so our team can reach you.');
+            return res.status(200).json({ status: 'guest_demo_invalid_phone' });
+          }
+          await Promise.all([
+            saveState({ step: 'email', name: state.name || 'WhatsApp Visitor', phone: digits.slice(-10) }),
+            sendText(
+              fromNumber,
+              "Perfect! Almost done —\n\n*Step 3/3* · What's your *email address*?"
+            ),
+          ]);
+          return res.status(200).json({ status: 'guest_demo_step_email' });
+        }
+
+        if (state.step === 'email' && guestText) {
+          const emailMatch = guestText.match(/[^\s@]+@[^\s@]+\.[^\s@]+/);
+          if (!emailMatch) {
+            await sendText(fromNumber, 'Please enter a valid *email address* (e.g. name@gmail.com).');
+            return res.status(200).json({ status: 'guest_demo_invalid_email' });
+          }
+          const email = emailMatch[0];
+          const guestName = state.name || 'WhatsApp Visitor';
+          const guestPhone = state.phone || last10;
+
+          await saveState({ step: 'done' });
+          await postSupabase('crm_leads', {
+            name: guestName,
+            phone: guestPhone,
+            email,
+            requirement: 'VT BuildOS Demo (WhatsApp)',
+            location: 'WhatsApp Inbound',
+            stage: 'Initial Inquiry',
+          });
+
+          const adminTo = String(process.env.WHATSAPP_ADMIN_PHONE || '918074842779').replace(/[^0-9]/g, '');
+          if (adminTo) {
+            await sendText(
+              adminTo,
+              `🔔 *New Demo Request (WhatsApp)*\n• Name: ${guestName}\n• Phone: ${guestPhone}\n• Email: ${email}`
+            );
+          }
+
+          await sendText(
+            fromNumber,
+            `You're all set, *${guestName}*! 🎉\nYour details have been sent to our team — we'll reach out shortly to schedule your free demo.\n\nExplore anytime: https://www.vtbuildos.in`
+          );
+          return res.status(200).json({ status: 'guest_demo_saved' });
+        }
+
+        // Single WhatsApp card with logo image inside header + Yes/No buttons
+        await sendWa({
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: fromNumber,
+          type: 'interactive',
+          interactive: {
+            type: 'button',
+            header: {
+              type: 'image',
+              image: { link: 'https://www.vtbuildos.in/vt-buildos-share.png' },
+            },
+            body: {
+              text: 'Hello 😊 Welcome to *VT BuildOS*!\nBuild smarter — track sites, payments, stock & crews right on WhatsApp.\n\nWant a *free demo*?',
+            },
+            action: {
+              buttons: [
+                { type: 'reply', reply: { id: 'guest_demo_yes', title: 'Yes' } },
+                { type: 'reply', reply: { id: 'guest_demo_no', title: 'No' } },
+              ],
+            },
+          },
+        });
+        return res.status(200).json({ status: 'greeted_unregistered_number' });
       }
 
       const registeredUser = registeredUsers[0];
-      const isAdminSender = String(registeredUser.role || '').toLowerCase() === 'owner';
+      const isAdminSender = isOwnerOrAdminRole(registeredUser.role);
       const msgType = String(firstMsg.type || '');
       const interactiveId = String(
         firstMsg.interactive?.button_reply?.id || firstMsg.interactive?.list_reply?.id || ''
@@ -1065,9 +1402,60 @@ export default async function handler(req: any, res: any) {
 
       let replyPayload: Record<string, unknown>;
 
+      // Forward incoming Stock Requests to all approved Owner/Admin numbers
+      if (lower.includes('vt buildos — stock request') || lower.includes('stock request')) {
+        const senderLast10 = normalizeLast10(fromNumber);
+        const accounts = await querySupabase('user_accounts?select=phone,role,status&status=eq.approved');
+        const ownerPhones = new Set<string>();
+        for (const acc of accounts || []) {
+          if (!isOwnerOrAdminRole(acc?.role)) continue;
+          const p = String(acc?.phone || '').replace(/\D/g, '');
+          if (p.length >= 10 && normalizeLast10(p) !== senderLast10) {
+            ownerPhones.add(p.length === 10 ? `91${p}` : p);
+          }
+        }
+        const envAdmins = (process.env.ADMIN_PHONE_NUMBERS || process.env.NOTIFY_PHONE_NUMBER || '')
+          .split(',')
+          .map((s) => s.replace(/\D/g, ''))
+          .filter((p) => p.length >= 10 && normalizeLast10(p) !== senderLast10);
+        for (const p of envAdmins) ownerPhones.add(p.length === 10 ? `91${p}` : p);
+
+        const alertText = `📦 *Stock Request Forwarded*\nFrom: ${registeredUser.name || fromNumber} (${registeredUser.role || 'Staff'})\n\n${textBody}`;
+        const targets = [...ownerPhones];
+        if (targets.length > 0) {
+          await Promise.allSettled(
+            targets.map((to) =>
+              fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${ACCESS_TOKEN}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  messaging_product: 'whatsapp',
+                  to,
+                  type: 'text',
+                  text: { body: alertText },
+                }),
+              }),
+            ),
+          );
+        }
+        replyPayload = {
+          messaging_product: 'whatsapp',
+          to: fromNumber,
+          type: 'text',
+          text: {
+            body:
+              targets.length > 0
+                ? `Stock request received and forwarded to ${targets.length} Owner/Admin number(s).`
+                : 'Stock request received. (No other approved Owner/Admin phone numbers found to forward to.)',
+          },
+        };
+      }
       // Voice note fallback when transcription is unavailable
-      if (msgType === 'audio' && !voiceTranscript) {
-        replyPayload = replyButtons(
+      else if (msgType === 'audio' && !voiceTranscript) {
+        replyPayload = replyActionButtons(
           fromNumber,
           'Voice note received. How should we log it?',
           [
@@ -1163,7 +1551,7 @@ export default async function handler(req: any, res: any) {
             ]
           );
         } else {
-          replyPayload = replyButtons(
+          replyPayload = replyActionButtons(
             fromNumber,
             caption
               ? `Photo received ("${caption.slice(0, 60)}"). Tag it for the site ledger:`
@@ -1189,6 +1577,31 @@ export default async function handler(req: any, res: any) {
             { id: 'open_menu', title: 'All Options' },
           ]
         );
+      }
+      // Explicit denial for non-admin senders attempting approval / PO-approval commands
+      else if (
+        !isAdminSender &&
+        (interactiveId.startsWith('wa_pickproj:') ||
+          interactiveId.startsWith('wa_assign:') ||
+          interactiveId.startsWith('wa_reject:') ||
+          interactiveId === 'menu_pending' ||
+          lower.trim() === 'pending' ||
+          lower.trim() === 'requests' ||
+          lower.includes('pending request') ||
+          /^approve\s+po\s+/i.test(textBody) ||
+          /^approve\s+/i.test(textBody) ||
+          /^reject\s+/i.test(textBody))
+      ) {
+        replyPayload = {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: fromNumber,
+          type: 'text',
+          text: {
+            preview_url: false,
+            body: 'Only an Owner or Admin can approve or manage access requests and POs.',
+          },
+        };
       }
       // Admin-only interactive tap-to-approve flow (zero copying/typing)
       else if (isAdminSender && interactiveId.startsWith('wa_pickproj:')) {
@@ -1344,7 +1757,7 @@ export default async function handler(req: any, res: any) {
           const estimateMsg =
             `Hello! Here is your construction estimate link from *VT Developers*:\n\n` +
             `• Project: ${registeredUser.site || 'VT BuildOS'}\n` +
-            `• View / Download BOQ: https://vt-buildos.vercel.app/?mode=user&role=Customer\n\n` +
+            `• View / Download BOQ: https://www.vtbuildos.in/?mode=user&role=Customer\n\n` +
             `Reply here anytime for questions or site updates.`;
           const sendRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
             method: 'POST',
@@ -1383,9 +1796,94 @@ export default async function handler(req: any, res: any) {
           };
         }
       }
+      // End-to-end Action 1B: View or Send Payment Receipt by Reference
+      // e.g. "receipt WA-123456" or "send receipt WA-123456 to 9876543210"
+      else if (/^(?:send\s+|share\s+)?receipt\s+([A-Za-z0-9_-]{3,40})(?:\s+.*)?$/i.test(textBody.trim())) {
+        const refMatch = textBody.trim().match(/^(?:send\s+|share\s+)?receipt\s+([A-Za-z0-9_-]{3,40})(?:\s+.*)?$/i);
+        const ref = refMatch ? refMatch[1].trim() : '';
+        const rows = ref
+          ? await querySupabase(
+              `journal_entries?select=reference,entry_date,account,description,debit,credit,project&reference=eq.${encodeURIComponent(ref)}&limit=1`
+            )
+          : null;
+        if (!rows || rows.length === 0) {
+          replyPayload = replyButtons(
+            fromNumber,
+            `No payment entry found with reference *${ref}*.`,
+            [
+              { id: 'menu_payment', title: 'Payments' },
+              { id: 'open_menu', title: 'Main Menu' },
+            ]
+          );
+        } else {
+          const row = rows[0];
+          const debit = Number(row.debit || 0);
+          const credit = Number(row.credit || 0);
+          const amount = debit > 0 ? debit : credit;
+          const desc = String(row.description || '');
+          const dueMatch = desc.match(/DUE:\s*(?:Rs\.?|₹|INR)?\s*([\d,]+(?:\.\d+)?)/i);
+          const dueBalance =
+            debit > 0 && credit > 0
+              ? credit
+              : dueMatch
+                ? Number(dueMatch[1].replace(/,/g, '')) || 0
+                : undefined;
+          const receiptText = formatWhatsAppPaymentReceipt({
+            reference: String(row.reference || ref),
+            date: String(row.entry_date || new Date().toISOString().slice(0, 10)),
+            amount,
+            project: String(row.project || registeredUser.site || 'VT BuildOS Site'),
+            category: String(row.account || 'Site Expense'),
+            receiver: desc || String(row.account || 'Payee'),
+            dueBalance,
+          });
+          const phoneMatch = extractIndianPhone10(textBody);
+          if (phoneMatch) {
+            const receiverTo = `91${phoneMatch}`;
+            const sendRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${ACCESS_TOKEN}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                messaging_product: 'whatsapp',
+                recipient_type: 'individual',
+                to: receiverTo,
+                type: 'text',
+                text: { preview_url: false, body: receiptText },
+              }),
+            });
+            replyPayload = replyButtons(
+              fromNumber,
+              sendRes.ok
+                ? `Payment receipt for *${ref}* sent to +91 ${phoneMatch} on WhatsApp.`
+                : `Could not send receipt for *${ref}* to +91 ${phoneMatch} (Meta status ${sendRes.status}).`,
+              [
+                { id: 'menu_payment', title: 'Payments' },
+                { id: 'open_menu', title: 'Main Menu' },
+              ]
+            );
+          } else {
+            replyPayload = replyButtons(
+              fromNumber,
+              `${receiptText}\n\nTip: Reply "send receipt ${ref} to <10-digit phone>" to send directly.`,
+              [
+                { id: 'menu_payment', title: 'Payments' },
+                { id: 'open_menu', title: 'Main Menu' },
+              ]
+            );
+          }
+        }
+      }
       // End-to-end Action 2: Add / Use Stock directly in Supabase
       // e.g. "add 50 cement", "received 20 steel", "used 10 cement"
-      else if (/\b(add|received|came|used|out)\b/i.test(textBody) && /\d+/.test(textBody) && /\b(cement|steel|sand|brick|bricks|aggregate)\b/i.test(textBody)) {
+      else if (
+        /\b(add|received|came|used|out)\b/i.test(textBody) &&
+        /\d+/.test(textBody) &&
+        /\b(cement|steel|sand|brick|bricks|aggregate)\b/i.test(textBody) &&
+        !/\b(paid|pay|payment|rs\.?|₹|inr|cost|bill|expense|spent|advance)\b/i.test(textBody)
+      ) {
         const qty = extractStockQuantity(textBody);
         const matMatch = textBody.toLowerCase().match(/(cement|steel|sand|brick|aggregate)/);
         const matKw = matMatch ? matMatch[1] : '';
@@ -1440,6 +1938,21 @@ export default async function handler(req: any, res: any) {
           ]
         );
       } else if (
+        lower === 'due' ||
+        lower === 'dues' ||
+        lower.includes('pending due') ||
+        lower.includes('pending payment') ||
+        lower.includes('balance due') ||
+        lower.includes('entha due') ||
+        lower.includes('baki') ||
+        lower.includes('unpaid')
+      ) {
+        const duesText = await buildDuesReply();
+        replyPayload = replyButtons(fromNumber, duesText, [
+          { id: 'menu_payment', title: 'Payments' },
+          { id: 'open_menu', title: 'Main Menu' },
+        ]);
+      } else if (
         interactiveId === 'menu_task' ||
         lower === 'tasks' ||
         lower === 'todo' ||
@@ -1466,55 +1979,75 @@ export default async function handler(req: any, res: any) {
           { id: 'open_menu', title: 'Main Menu' },
         ]);
       } else if (/^(done|completed)\s+/i.test(textBody)) {
-        const kw = textBody.replace(/^(done|completed)\s+/i, '').trim();
-        const matches = kw
-          ? await querySupabase(`site_tasks?select=id,title&status=eq.open&title=ilike.*${encodeURIComponent(kw)}*&limit=1`)
-          : null;
-        if (matches && matches.length > 0) {
-          const ok = await patchSupabase(`site_tasks?id=eq.${encodeURIComponent(matches[0].id)}`, {
-            status: 'done',
-            completed_at: new Date().toISOString(),
-          });
-          replyPayload = replyButtons(
-            fromNumber,
-            ok ? `Marked Done:\n• ${matches[0].title}` : 'Could not update task.',
-            [
-              { id: 'menu_task', title: 'Open Tasks' },
-              { id: 'open_menu', title: 'Main Menu' },
-            ]
-          );
-        } else {
-          replyPayload = replyButtons(fromNumber, `No open task found matching "${kw}".`, [
+        const kw = sanitizeIlikeToken(textBody.replace(/^(done|completed)\s+/i, ''));
+        if (!kw) {
+          replyPayload = replyButtons(fromNumber, 'Include a task keyword to mark done.\nExample: done curing', [
             { id: 'menu_task', title: 'Open Tasks' },
             { id: 'open_menu', title: 'Main Menu' },
           ]);
+        } else {
+          const matches = await querySupabase(
+            `site_tasks?select=id,title&status=eq.open&title=ilike.*${encodeURIComponent(kw)}*&limit=1`
+          );
+          if (matches && matches.length > 0) {
+            const ok = await patchSupabase(`site_tasks?id=eq.${encodeURIComponent(matches[0].id)}`, {
+              status: 'done',
+              completed_at: new Date().toISOString(),
+            });
+            replyPayload = replyButtons(
+              fromNumber,
+              ok ? `Marked Done:\n• ${matches[0].title}` : 'Could not update task.',
+              [
+                { id: 'menu_task', title: 'Open Tasks' },
+                { id: 'open_menu', title: 'Main Menu' },
+              ]
+            );
+          } else {
+            replyPayload = replyButtons(fromNumber, `No open task found matching "${kw}".`, [
+              { id: 'menu_task', title: 'Open Tasks' },
+              { id: 'open_menu', title: 'Main Menu' },
+            ]);
+          }
         }
       }
       // Explicit write commands must run before generic payment/stock/keyword routes
       else if (/^(po|order)\s*[:-]?\s+/i.test(textBody) && /\d/.test(textBody)) {
         const cleaned = textBody.replace(/^(po|order)\s*[:-]?\s+/i, '').trim();
-        const amtMatch = cleaned.match(/(\d[\d,]*)\s*$/);
-        const amount = amtMatch ? Number(amtMatch[1].replace(/,/g, '')) : 0;
-        const supplier = (amtMatch ? cleaned.slice(0, amtMatch.index) : cleaned).trim() || 'General Supplier';
-        const poNumber = `PO-${Date.now().toString().slice(-5)}`;
-        const ok = await postSupabase('purchase_orders', {
-          po_number: poNumber,
-          supplier,
-          item: supplier,
-          amount,
-          status: 'Pending',
-        });
-        replyPayload = replyButtons(
-          fromNumber,
-          ok
-            ? `PO Created: *${poNumber}*\n• Supplier/Item: ${supplier}\n• Amount: ₹${amount.toLocaleString('en-IN')}\n• Status: Pending\n\nAdmin can reply "approve po ${poNumber}".`
-            : 'Could not create PO. Please try again.',
-          [
-            { id: 'menu_payment', title: 'Payments' },
-            { id: 'menu_stock', title: 'Stock Check' },
-            { id: 'open_menu', title: 'Main Menu' },
-          ]
-        );
+        const amtMatch = cleaned.match(/(?:rs\.?|₹|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|lac|lacs|lakh|lakhs|cr|crore|crores|l)?\s*(?:\/-)?$/i);
+        const amount = amtMatch
+          ? applyAmountMultiplier(Number(amtMatch[1].replace(/,/g, '')), amtMatch[2])
+          : 0;
+        if (amount <= 0) {
+          replyPayload = replyButtons(
+            fromNumber,
+            'Include the PO amount at the end.\nExample: po: 50 cement 18000',
+            [
+              { id: 'menu_payment', title: 'Payments' },
+              { id: 'open_menu', title: 'Main Menu' },
+            ]
+          );
+        } else {
+          const supplier = (amtMatch ? cleaned.slice(0, amtMatch.index) : cleaned).trim() || 'General Supplier';
+          const poNumber = `PO-${Date.now().toString().slice(-5)}`;
+          const ok = await postSupabase('purchase_orders', {
+            po_number: poNumber,
+            supplier,
+            item: supplier,
+            amount,
+            status: 'Pending',
+          });
+          replyPayload = replyButtons(
+            fromNumber,
+            ok
+              ? `PO Created: *${poNumber}*\n• Supplier/Item: ${supplier}\n• Amount: ₹${amount.toLocaleString('en-IN')}\n• Status: Pending\n\nAdmin can reply "approve po ${poNumber}".`
+              : 'Could not create PO. Please try again.',
+            [
+              { id: 'menu_payment', title: 'Payments' },
+              { id: 'menu_stock', title: 'Stock Check' },
+              { id: 'open_menu', title: 'Main Menu' },
+            ]
+          );
+        }
       } else if (/^(snag|issue|defect)\s*[:-]?\s+/i.test(textBody)) {
         const desc = textBody.replace(/^(snag|issue|defect)\s*[:-]?\s+/i, '').trim().slice(0, 150);
         const siteName = registeredUser.site || 'General Site';
@@ -1533,9 +2066,19 @@ export default async function handler(req: any, res: any) {
             { id: 'open_menu', title: 'Main Menu' },
           ]
         );
-      } else if (/progress\s*(?:is|to|=|:)?\s*(\d{1,3})\s*%?/i.test(textBody)) {
+      } else if (
+        !textBody.trim().endsWith('?') &&
+        !/\b(what|how|check|show)\b/i.test(textBody) &&
+        /progress\s*(?:is|to|=|:)?\s*(\d{1,3})\s*%?/i.test(textBody)
+      ) {
         const pct = Math.min(100, Math.max(0, Number(textBody.match(/progress\s*(?:is|to|=|:)?\s*(\d{1,3})\s*%?/i)?.[1] || 0)));
-        const projRows = await querySupabase('projects?select=id,name&limit=1');
+        const userSite = registeredUser.site && registeredUser.site !== 'Unassigned' ? sanitizeIlikeToken(registeredUser.site) : '';
+        let projRows = userSite
+          ? await querySupabase(`projects?select=id,name&name=ilike.*${encodeURIComponent(userSite)}*&limit=1`)
+          : null;
+        if (!projRows || projRows.length === 0) {
+          projRows = await querySupabase('projects?select=id,name&order=created_at.desc&limit=1');
+        }
         const target = projRows && projRows[0];
         if (target?.id) {
           const ok = await patchSupabase(`projects?id=eq.${encodeURIComponent(target.id)}`, {
@@ -1555,39 +2098,148 @@ export default async function handler(req: any, res: any) {
           ]);
         }
       }
-      // Natural-language payment logging (EN / Tenglish / Telugu: e.g. "paid to mason 70000", "mastry ki 50000 pay chesam")
-      else if (/\b(paid|pay|payment|cleared|settled|released|spent|given|expense|chesam|chesanu|chesamu|icham|ichanu|ichamu|kattam|kattanu|kharchu|karchu|advance)\b/i.test(textBody) && /\d{2,}/.test(textBody.replace(/,/g, ''))) {
-        const cleanText = textBody.replace(/,/g, '');
-        const amtMatch = cleanText.match(/\d+(?:\.\d+)?/);
-        const amount = amtMatch ? Number(amtMatch[0]) : 0;
-        if (amount > 0) {
-          const ref = `WA-${Date.now().toString().slice(-6)}`;
-          const category = categorizePayment(textBody);
-          const ok = await postSupabase('journal_entries', {
-            entry_date: new Date().toISOString().slice(0, 10),
-            reference: ref,
-            account: category,
-            description: textBody.trim().slice(0, 160),
-            debit: amount,
-            credit: 0,
-            project: registeredUser.site || 'General Site',
-          });
+      // Admin-only exact-phrase bulk cleanup keeping only Project 5 - Duplex (P005)
+      else if (textBody.trim() === 'CONFIRM CLEANUP KEEP P005') {
+        if (!isStrictAdminRole(registeredUser.role)) {
+          replyPayload = replyButtons(fromNumber, 'Only an Admin can run bulk cleanup.', [
+            { id: 'open_menu', title: 'Main Menu' },
+          ]);
+        } else {
+          const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+          const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+          let ok = false;
+          if (sbUrl && sbKey) {
+            const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+            const [r1, r2, r3, r4] = await Promise.all([
+              fetch(`${sbUrl}/rest/v1/projects?code=neq.P005`, { method: 'DELETE', headers }),
+              fetch(`${sbUrl}/rest/v1/journal_entries?project=neq.${encodeURIComponent('Project 5 - Duplex')}`, { method: 'DELETE', headers }),
+              fetch(`${sbUrl}/rest/v1/journal_entries?project=is.null`, { method: 'DELETE', headers }),
+              fetch(`${sbUrl}/rest/v1/journal_entries?reference=eq.WA-122062`, { method: 'DELETE', headers }),
+            ]);
+            ok = r1.ok && r2.ok && r3.ok && r4.ok;
+          }
           replyPayload = replyButtons(
             fromNumber,
             ok
-              ? `Payment Logged: ${formatInr(amount)}\n• Category: ${category}\n• Note: ${textBody.trim()}\n• Ref: ${ref}\n• Saved to Supabase ledger.`
-              : `Could not save payment of ${formatInr(amount)}. Please try again.`,
-            [
-              { id: 'menu_payment', title: 'Payments' },
-              { id: 'menu_status', title: 'Site Status' },
-              { id: 'open_menu', title: 'Main Menu' },
-            ]
+              ? 'Cleanup complete! Kept only Project 5 - Duplex (P005) and removed WA-122062.'
+              : 'Cleanup failed or Supabase service key is not configured.',
+            [{ id: 'menu_payment', title: 'Payments' }],
           );
-        } else {
-          replyPayload = replyListMenu(fromNumber, registeredUser?.name);
         }
+      }
+      // Admin-only single-entry delete by exact reference (e.g. "delete WA-122062")
+      else if (/^delete\s+([A-Za-z0-9_-]{3,40})$/i.test(textBody.trim())) {
+        const refMatch = textBody.trim().match(/^delete\s+([A-Za-z0-9_-]{3,40})$/i);
+        const refToDelete = refMatch ? refMatch[1].trim() : '';
+        if (!isStrictAdminRole(registeredUser.role)) {
+          replyPayload = replyButtons(fromNumber, 'Only an Admin can delete ledger entries.', [
+            { id: 'open_menu', title: 'Main Menu' },
+          ]);
+        } else {
+          const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+          const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+          let deleted = false;
+          if (sbUrl && sbKey && refToDelete) {
+            const existing = await querySupabase(
+              `journal_entries?select=id,reference,debit&reference=eq.${encodeURIComponent(refToDelete)}&limit=1`,
+            );
+            if (existing && existing.length > 0) {
+              const delRes = await fetch(
+                `${sbUrl}/rest/v1/journal_entries?reference=eq.${encodeURIComponent(refToDelete)}`,
+                {
+                  method: 'DELETE',
+                  headers: {
+                    apikey: sbKey,
+                    Authorization: `Bearer ${sbKey}`,
+                  },
+                },
+              );
+              deleted = delRes.ok;
+            }
+          }
+          replyPayload = replyButtons(
+            fromNumber,
+            deleted
+              ? `Deleted ledger entry *${refToDelete}* from Supabase.`
+              : `No ledger entry found with reference *${refToDelete}*.`,
+            [{ id: 'menu_payment', title: 'Payments' }],
+          );
+        }
+      }
+      // Fast-path payment logging for short, single-line commands only (multi-line / ambiguous messages fall through to routeIntentWithLLM)
+      else if (
+        !textBody.includes('\n') &&
+        textBody.trim().length <= 80 &&
+        !textBody.trim().endsWith('?') &&
+        !/\b(check|show|records?|adjust|what|which|when|who|how\s+much|entha|total|summary|list|verify|history|ledger|due|dues|baki|unpaid|pending|status|report)\b/i.test(textBody) &&
+        /\b(paid|pay|payment|cleared|settled|released|spent|given|expense|chesam|chesanu|chesamu|icham|ichanu|ichamu|kattam|kattanu|kharchu|karchu|advance)\b/i.test(textBody) &&
+        /\d/.test(textBody) &&
+        extractPaymentAmount(textBody) > 0
+      ) {
+        const amount = extractPaymentAmount(textBody);
+        const ref = `WA-${Date.now().toString().slice(-6)}`;
+        const category = categorizePayment(textBody);
+        const entryDate = new Date().toISOString().slice(0, 10);
+        const projectName = registeredUser.site || 'General Site';
+        const ok = await postSupabase('journal_entries', {
+          entry_date: entryDate,
+          reference: ref,
+          account: category,
+          description: textBody.trim().slice(0, 160),
+          debit: amount,
+          credit: 0,
+          project: projectName,
+        });
+        let receiptNote = `\n• Tip: Reply "send receipt ${ref} to <10-digit phone>"`;
+        if (ok) {
+          const receiverPhone10 = extractIndianPhone10(textBody);
+          if (receiverPhone10) {
+            const receiptText = formatWhatsAppPaymentReceipt({
+              reference: ref,
+              date: entryDate,
+              amount,
+              project: projectName,
+              category,
+              receiver: textBody.trim().slice(0, 120),
+            });
+            try {
+              const sendRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${ACCESS_TOKEN}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  messaging_product: 'whatsapp',
+                  recipient_type: 'individual',
+                  to: `91${receiverPhone10}`,
+                  type: 'text',
+                  text: { preview_url: false, body: receiptText },
+                }),
+              });
+              receiptNote = sendRes.ok
+                ? `\n• Receipt sent to +91 ${receiverPhone10}`
+                : `\n• Receipt dispatch failed (Meta status ${sendRes.status})`;
+            } catch {
+              receiptNote = `\n• Receipt dispatch failed for +91 ${receiverPhone10}`;
+            }
+          }
+        }
+        replyPayload = replyButtons(
+          fromNumber,
+          ok
+            ? `Payment Logged: ${formatInr(amount)}\n• Category: ${category}\n• Note: ${textBody.trim()}\n• Ref: ${ref}\n• Saved to Supabase ledger.${receiptNote}`
+            : `Could not save payment of ${formatInr(amount)}. Please try again.`,
+          [
+            { id: 'menu_payment', title: 'Payments' },
+            { id: 'menu_status', title: 'Site Status' },
+            { id: 'open_menu', title: 'Main Menu' },
+          ]
+        );
       } else if (
         /\d/.test(textBody) &&
+        !textBody.trim().endsWith('?') &&
+        !/\b(how\s+many|entha\s+mandi|check|show|list|who|what|records?|history|report|paid|payment|expense|due|dues|baki|unpaid)\b/i.test(textBody) &&
         (lower.includes('came') ||
           lower.includes('present') ||
           lower.includes('vacharu') ||
@@ -1625,7 +2277,7 @@ export default async function handler(req: any, res: any) {
       }
       // Direct button / list reply routing
       else if (interactiveId === 'menu_attendance' || lower.includes('attendance') || lower.includes('crew')) {
-        replyPayload = replyButtons(
+        replyPayload = replyActionButtons(
           fromNumber,
           'Crew Roll Call: reply with one voice note (e.g. "All came except Raju half") or tap below:',
           [
@@ -1634,9 +2286,29 @@ export default async function handler(req: any, res: any) {
           ]
         );
       } else if (interactiveId === 'confirm_same_yesterday' || interactiveId === 'confirm_voice_roll') {
+        const siteName =
+          registeredUser.site && registeredUser.site !== 'Unassigned'
+            ? registeredUser.site
+            : 'Project 5 - Duplex';
+        const today = new Date().toISOString().slice(0, 10);
+        const note =
+          interactiveId === 'confirm_same_yesterday'
+            ? 'Same as yesterday (confirmed via WhatsApp)'
+            : 'Voice attendance note (confirmed via WhatsApp)';
+        const ok = await postSupabase('journal_entries', {
+          entry_date: today,
+          reference: `WA-ATT-${Date.now().toString().slice(-6)}`,
+          account: 'Attendance Log',
+          description: `${siteName}: ${note}`,
+          debit: 0,
+          credit: 0,
+          project: siteName,
+        });
         replyPayload = replyButtons(
           fromNumber,
-          'Attendance queued for Owner review. Anything else to log?',
+          ok
+            ? `Attendance Logged (${siteName} · ${today}):\n• ${note}`
+            : 'Could not save attendance. Please try again.',
           [
             { id: 'menu_stock', title: 'Log Material' },
             { id: 'menu_safety', title: 'Report Hazard' },
@@ -1646,13 +2318,14 @@ export default async function handler(req: any, res: any) {
       } else if (
         interactiveId === 'menu_stock' ||
         interactiveId === 'confirm_voice_stock' ||
-        lower.includes('cement') ||
-        lower.includes('steel') ||
-        lower.includes('sand') ||
-        lower.includes('brick') ||
         lower.includes('stock') ||
         lower.includes('inventory') ||
-        lower.includes('material')
+        ((lower.includes('cement') ||
+          lower.includes('steel') ||
+          lower.includes('sand') ||
+          lower.includes('brick') ||
+          lower.includes('material')) &&
+          !/\b(payment|payments|paid|pay|transaction|transactions|txn|expense|expenses|spent|cost|bill|bills|ledger|balance|money|fuel|diesel|petrol|watchman|security|po)\b/i.test(lower))
       ) {
         const stockText = await buildStockReply();
         replyPayload = replyButtons(
@@ -1666,20 +2339,7 @@ export default async function handler(req: any, res: any) {
         );
       } else if (
         interactiveId === 'menu_payment' ||
-        lower.includes('payment') ||
-        lower.includes('transaction') ||
-        lower.includes('txn') ||
-        lower.includes('expense') ||
-        lower.includes('fuel') ||
-        lower.includes('diesel') ||
-        lower.includes('petrol') ||
-        lower.includes('watchman') ||
-        lower.includes('security') ||
-        lower.includes('pay') ||
-        lower.includes('money') ||
-        lower.includes('ledger') ||
-        lower.includes('balance') ||
-        /\bpo\b/.test(lower)
+        /\b(payment|payments|paid|pay|transaction|transactions|txn|expense|expenses|spent|cost|bill|bills|ledger|balance|money|fuel|diesel|petrol|watchman|security|po)\b/i.test(lower)
       ) {
         const filterKw = interactiveId === 'menu_payment' ? '' : extractPaymentFilter(textBody);
         const paymentText = await buildPaymentReply(filterKw);
@@ -1693,9 +2353,24 @@ export default async function handler(req: any, res: any) {
           ]
         );
       } else if (interactiveId === 'photo_stock') {
+        const siteName =
+          registeredUser.site && registeredUser.site !== 'Unassigned'
+            ? registeredUser.site
+            : 'Project 5 - Duplex';
+        const ok = await postSupabase('journal_entries', {
+          entry_date: new Date().toISOString().slice(0, 10),
+          reference: `WA-DLV-${Date.now().toString().slice(-6)}`,
+          account: 'Materials',
+          description: 'Delivery / Bill photo tagged via WhatsApp',
+          debit: 0,
+          credit: 0,
+          project: siteName,
+        });
         replyPayload = replyButtons(
           fromNumber,
-          'Delivery / Bill photo tagged for review.\nSend stock details anytime (e.g. "add 50 cement").',
+          ok
+            ? `Delivery / Bill photo logged (${siteName}).\nSend stock details anytime (e.g. "add 50 cement").`
+            : 'Could not save Delivery / Bill photo tag. Please try again.',
           [
             { id: 'menu_stock', title: 'Stock Check' },
             { id: 'menu_payment', title: 'Payments' },
@@ -1703,16 +2378,31 @@ export default async function handler(req: any, res: any) {
           ]
         );
       } else if (interactiveId === 'photo_progress') {
+        const siteName =
+          registeredUser.site && registeredUser.site !== 'Unassigned'
+            ? registeredUser.site
+            : 'Project 5 - Duplex';
+        const ok = await postSupabase('journal_entries', {
+          entry_date: new Date().toISOString().slice(0, 10),
+          reference: `WA-PRG-${Date.now().toString().slice(-6)}`,
+          account: 'Site Progress',
+          description: 'Site progress photo tagged via WhatsApp',
+          debit: 0,
+          credit: 0,
+          project: siteName,
+        });
         replyPayload = replyButtons(
           fromNumber,
-          'Site Progress photo saved to journal.\nNeed anything else?',
+          ok
+            ? `Site Progress photo saved to journal (${siteName}).\nNeed anything else?`
+            : 'Could not save Site Progress photo tag. Please try again.',
           [
             { id: 'menu_status', title: 'Site Status' },
             { id: 'menu_attendance', title: 'Crew Roll' },
             { id: 'open_menu', title: 'Main Menu' },
           ]
         );
-      } else if (interactiveId === 'menu_safety' || interactiveId === 'photo_safety' || interactiveId === 'confirm_voice_safety' || lower.includes('danger') || lower.includes('hazard')) {
+      } else if (interactiveId === 'menu_safety') {
         replyPayload = {
           messaging_product: 'whatsapp',
           recipient_type: 'individual',
@@ -1720,7 +2410,76 @@ export default async function handler(req: any, res: any) {
           type: 'text',
           text: {
             preview_url: false,
-            body: 'Priority safety alert routed to the Owner Command Inbox. Send a quick photo if safe to do so.',
+            body: 'Describe the safety hazard or send a quick photo if safe to do so (e.g. "hazard: loose scaffold on floor 3").',
+          },
+        };
+      } else if (interactiveId === 'photo_safety' || interactiveId === 'confirm_voice_safety' || lower.includes('danger') || lower.includes('hazard')) {
+        const siteName =
+          registeredUser.site && registeredUser.site !== 'Unassigned'
+            ? registeredUser.site
+            : 'Project 5 - Duplex';
+        const detail =
+          interactiveId === 'photo_safety'
+            ? 'Safety hazard photo tagged via WhatsApp'
+            : interactiveId === 'confirm_voice_safety'
+              ? 'Safety hazard voice note flagged via WhatsApp'
+              : textBody.trim().slice(0, 140) || 'Safety hazard reported via WhatsApp';
+        const ok = await postSupabase('site_tasks', {
+          site: siteName,
+          title: `[SAFETY] ${detail}`.slice(0, 160),
+          status: 'open',
+          created_by: registeredUser.name || 'WhatsApp',
+        });
+
+        const senderLast10 = normalizeLast10(fromNumber);
+        const accounts = await querySupabase('user_accounts?select=phone,role,status&status=eq.approved');
+        const alertPhones = new Set<string>();
+        for (const acc of accounts || []) {
+          if (!isOwnerOrAdminRole(acc?.role)) continue;
+          const p = String(acc?.phone || '').replace(/\D/g, '');
+          if (p.length >= 10 && normalizeLast10(p) !== senderLast10) {
+            alertPhones.add(p.length === 10 ? `91${p}` : p);
+          }
+        }
+        const envAdmins = (process.env.ADMIN_PHONE_NUMBERS || process.env.NOTIFY_PHONE_NUMBER || '')
+          .split(',')
+          .map((s) => s.replace(/\D/g, ''))
+          .filter((p) => p.length >= 10 && normalizeLast10(p) !== senderLast10);
+        for (const p of envAdmins) alertPhones.add(p.length === 10 ? `91${p}` : p);
+
+        const alertTargets = [...alertPhones];
+        if (alertTargets.length > 0) {
+          const alertMsg = `⚠️ *Safety Alert (${siteName})*\nFrom: ${registeredUser.name || fromNumber}\n• ${detail}`;
+          await Promise.allSettled(
+            alertTargets.map((to) =>
+              fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${ACCESS_TOKEN}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  messaging_product: 'whatsapp',
+                  recipient_type: 'individual',
+                  to,
+                  type: 'text',
+                  text: { preview_url: false, body: alertMsg },
+                }),
+              }),
+            ),
+          );
+        }
+
+        replyPayload = {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: fromNumber,
+          type: 'text',
+          text: {
+            preview_url: false,
+            body: ok
+              ? `Safety alert logged for ${siteName} and routed to Owner/Admin${alertTargets.length > 0 ? ` (${alertTargets.length} notified)` : ''}. Send a quick photo if safe to do so.`
+              : 'Safety alert could not be saved. Please call your Site Owner immediately if urgent.',
           },
         };
       } else if (lower.includes('project') || lower.includes('site')) {
@@ -1782,7 +2541,7 @@ export default async function handler(req: any, res: any) {
           type: 'text',
           text: {
             preview_url: false,
-            body: 'Zero-login Field Studio (Telugu default):\nhttps://vt-buildos.vercel.app/?mode=user&role=Supervisor&lang=te',
+            body: 'Zero-login Field Studio (Telugu default):\nhttps://www.vtbuildos.in/?mode=user&role=Supervisor&lang=te',
           },
         };
       } else if (
@@ -1792,6 +2551,23 @@ export default async function handler(req: any, res: any) {
         lower === 'menu' ||
         lower === 'help'
       ) {
+        // Send website logo right above the startup menu
+        await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${ACCESS_TOKEN}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to: fromNumber,
+            type: 'image',
+            image: {
+              link: 'https://www.vtbuildos.in/vt-buildos-share.png',
+            },
+          }),
+        });
         replyPayload = replyListMenu(fromNumber, registeredUser?.name);
       } else {
         const routed = textBody ? await routeIntentWithLLM(textBody, registeredUser) : null;

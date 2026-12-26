@@ -10,8 +10,10 @@ import {
   MapPin,
   X,
   UserPlus,
+  Trash2,
 } from 'lucide-react';
 import { useFieldOps, fieldOpsActions, ClientLead } from '../lib/fieldOpsStore';
+import { getSupabase } from '../lib/supabase';
 
 export const CRMView: React.FC = () => {
   const ops = useFieldOps();
@@ -26,6 +28,35 @@ export const CRMView: React.FC = () => {
   const [leadBuildingType, setLeadBuildingType] = useState('Luxury Residential Villa');
   const [leadBudget, setLeadBudget] = useState<number>(0);
   const [leadStage, setLeadStage] = useState<ClientLead['stage']>('1. New Enquiries');
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [statusMap, setStatusMap] = useState<Record<string, 'Pending' | 'Completed'>>({});
+
+  const getStatus = (l: ClientLead): 'Pending' | 'Completed' => {
+    if (statusMap[l.id]) return statusMap[l.id];
+    return String(l.stage || '').toLowerCase() === 'completed' || String(l.stage || '').includes('5. Contract')
+      ? 'Completed'
+      : 'Pending';
+  };
+
+  const handleToggleStatus = async (l: ClientLead) => {
+    const next: 'Pending' | 'Completed' = getStatus(l) === 'Completed' ? 'Pending' : 'Completed';
+    const dbStage = next === 'Completed' ? '5. Contract Signed' : '1. New Enquiries';
+    setStatusMap((prev) => ({ ...prev, [l.id]: next }));
+    const sb = getSupabase();
+    if (sb) {
+      await sb.from('crm_leads').update({ stage: dbStage }).eq('id', l.id);
+    }
+  };
+
+  const handleDeleteLead = async (id: string) => {
+    setHiddenIds((prev) => [...prev, id]);
+    const sb = getSupabase();
+    if (sb) {
+      await sb.from('crm_leads').delete().eq('id', id);
+    }
+  };
+
+  const visibleLeads = leads.filter((l) => !hiddenIds.includes(l.id));
 
   const handleAddLead = () => {
     if (!leadName.trim()) return;
@@ -134,11 +165,15 @@ export const CRMView: React.FC = () => {
                   <th className="p-4">Project Scope</th>
                   <th className="p-4 text-right font-mono">Est. Budget</th>
                   <th className="p-4 text-center">Pipeline Stage</th>
+                  <th className="p-4 text-center">Status</th>
                   <th className="p-4 text-right font-mono">Date</th>
+                  <th className="p-4 text-center">Delete</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5 font-medium">
-                {leads.map((l) => (
+                {visibleLeads.map((l) => {
+                  const st = getStatus(l);
+                  return (
                   <tr key={l.id} className="hover:bg-white/[0.02] transition">
                     <td className="p-4 font-mono text-cyan-400 font-bold">{l.id}</td>
                     <td className="p-4 text-white font-bold">{l.name}</td>
@@ -161,9 +196,33 @@ export const CRMView: React.FC = () => {
                         {l.stage}
                       </span>
                     </td>
+                    <td className="p-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleStatus(l)}
+                        className={`px-3 py-1 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+                          st === 'Completed'
+                            ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                            : 'bg-amber-500/15 text-amber-600 border-amber-500/30'
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    </td>
                     <td className="p-4 text-right font-mono text-slate-400">{l.dateAdded}</td>
+                    <td className="p-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteLead(l.id)}
+                        title="Delete lead"
+                        className="p-1.5 rounded-lg border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

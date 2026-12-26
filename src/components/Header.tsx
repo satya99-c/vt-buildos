@@ -334,22 +334,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         )}
 
-        {/* Supabase Connection Button / Badge */}
-        {!easyMode && (
-          <button
-            onClick={onOpenSupabaseModal}
-            aria-label={isConnected ? 'Database Live' : 'Connect Database'}
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-2xl border text-xs font-semibold transition cursor-pointer ${
-              isConnected
-                ? 'bg-[#102422] border-emerald-500/40 text-emerald-300 hover:bg-[#14302d]'
-                : 'bg-[#261E14] border-amber-500/40 text-amber-300 hover:bg-[#332819]'
-            }`}
-          >
-            <Database className={`w-3.5 h-3.5 ${isConnected ? 'text-emerald-400' : 'text-amber-400'}`} />
-            <span className="w-1.5 h-1.5 rounded-full bg-current hidden sm:inline-block"></span>
-            <span className="hidden sm:inline">{isConnected ? 'Database Live' : 'Connect DB'}</span>
-          </button>
-        )}
+        {/* Database Live badge removed to keep top bar clean and give search full width */}
 
         {/* Native-script Language Switcher */}
         <div

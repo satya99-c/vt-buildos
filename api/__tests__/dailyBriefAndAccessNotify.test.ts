@@ -198,7 +198,7 @@ describe('api/whatsapp access_notify hardening', () => {
           { status: 200 }
         );
       }
-      if (url.includes('role=eq.Owner')) {
+      if (url.includes('role=in.(Owner,Administrator,Admin)')) {
         return new Response(JSON.stringify([{ phone: '919111222333' }]), { status: 200 });
       }
       if (url.includes('graph.facebook.com')) {

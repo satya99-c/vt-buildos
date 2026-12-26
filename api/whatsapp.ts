@@ -81,8 +81,9 @@ export function extractPaymentAmount(text: string): number {
   // Normalize commas inside numbers (e.g. 18,000 -> 18000)
   let cleaned = String(text || '').replace(/(\d),(?=\d)/g, '$1');
 
-  // Strip site/project/block/floor/flat/plot/phase/tower/unit/ref codes
+  // Strip site/project/block/floor/flat/plot/phase/tower/unit/ref codes and Indian mobile numbers
   cleaned = cleaned
+    .replace(/(?:^|[^\d])(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g, ' ')
     .replace(/\b(?:site|project|block|floor|flat|plot|phase|tower|unit|ref|po|txn|wa)\s*[-#:]?\s*[a-z]*\d+\b/gi, ' ')
     .replace(/\bp0*\d+\b/gi, ' ');
 
@@ -122,6 +123,35 @@ export function extractPaymentAmount(text: string): number {
     .map((m) => Number(m[0]))
     .filter((n) => Number.isFinite(n) && n >= 1);
   return plainNums.length > 0 ? Math.max(...plainNums) : 0;
+}
+
+export function formatWhatsAppPaymentReceipt(opts: {
+  reference: string;
+  date: string;
+  amount: number;
+  project: string;
+  category: string;
+  receiver: string;
+  dueBalance?: number;
+}): string {
+  const lines = [
+    '*VT Developers — Payment Receipt*',
+    `• Ref / UTR: ${opts.reference}`,
+    `• Date: ${opts.date}`,
+    `• Receiver / Note: ${opts.receiver}`,
+    `• Project: ${opts.project}`,
+    `• Category: ${opts.category}`,
+    `• Amount Paid: ${formatInr(opts.amount)}`,
+  ];
+  if (opts.dueBalance !== undefined && Number.isFinite(opts.dueBalance)) {
+    lines.push(
+      opts.dueBalance <= 0
+        ? '• Due Balance: ₹0 (Settled)'
+        : `• Due Balance: ${formatInr(opts.dueBalance)}`
+    );
+  }
+  lines.push('', 'Verified via VT BuildOS · www.vtbuildos.in');
+  return lines.join('\n');
 }
 
 function safeCompareStrings(a: string, b: string): boolean {
@@ -1766,6 +1796,86 @@ export default async function handler(req: any, res: any) {
           };
         }
       }
+      // End-to-end Action 1B: View or Send Payment Receipt by Reference
+      // e.g. "receipt WA-123456" or "send receipt WA-123456 to 9876543210"
+      else if (/^(?:send\s+|share\s+)?receipt\s+([A-Za-z0-9_-]{3,40})(?:\s+.*)?$/i.test(textBody.trim())) {
+        const refMatch = textBody.trim().match(/^(?:send\s+|share\s+)?receipt\s+([A-Za-z0-9_-]{3,40})(?:\s+.*)?$/i);
+        const ref = refMatch ? refMatch[1].trim() : '';
+        const rows = ref
+          ? await querySupabase(
+              `journal_entries?select=reference,entry_date,account,description,debit,credit,project&reference=eq.${encodeURIComponent(ref)}&limit=1`
+            )
+          : null;
+        if (!rows || rows.length === 0) {
+          replyPayload = replyButtons(
+            fromNumber,
+            `No payment entry found with reference *${ref}*.`,
+            [
+              { id: 'menu_payment', title: 'Payments' },
+              { id: 'open_menu', title: 'Main Menu' },
+            ]
+          );
+        } else {
+          const row = rows[0];
+          const debit = Number(row.debit || 0);
+          const credit = Number(row.credit || 0);
+          const amount = debit > 0 ? debit : credit;
+          const desc = String(row.description || '');
+          const dueMatch = desc.match(/DUE:\s*(?:Rs\.?|₹|INR)?\s*([\d,]+(?:\.\d+)?)/i);
+          const dueBalance =
+            debit > 0 && credit > 0
+              ? credit
+              : dueMatch
+                ? Number(dueMatch[1].replace(/,/g, '')) || 0
+                : undefined;
+          const receiptText = formatWhatsAppPaymentReceipt({
+            reference: String(row.reference || ref),
+            date: String(row.entry_date || new Date().toISOString().slice(0, 10)),
+            amount,
+            project: String(row.project || registeredUser.site || 'VT BuildOS Site'),
+            category: String(row.account || 'Site Expense'),
+            receiver: desc || String(row.account || 'Payee'),
+            dueBalance,
+          });
+          const phoneMatch = extractIndianPhone10(textBody);
+          if (phoneMatch) {
+            const receiverTo = `91${phoneMatch}`;
+            const sendRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${ACCESS_TOKEN}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                messaging_product: 'whatsapp',
+                recipient_type: 'individual',
+                to: receiverTo,
+                type: 'text',
+                text: { preview_url: false, body: receiptText },
+              }),
+            });
+            replyPayload = replyButtons(
+              fromNumber,
+              sendRes.ok
+                ? `Payment receipt for *${ref}* sent to +91 ${phoneMatch} on WhatsApp.`
+                : `Could not send receipt for *${ref}* to +91 ${phoneMatch} (Meta status ${sendRes.status}).`,
+              [
+                { id: 'menu_payment', title: 'Payments' },
+                { id: 'open_menu', title: 'Main Menu' },
+              ]
+            );
+          } else {
+            replyPayload = replyButtons(
+              fromNumber,
+              `${receiptText}\n\nTip: Reply "send receipt ${ref} to <10-digit phone>" to send directly.`,
+              [
+                { id: 'menu_payment', title: 'Payments' },
+                { id: 'open_menu', title: 'Main Menu' },
+              ]
+            );
+          }
+        }
+      }
       // End-to-end Action 2: Add / Use Stock directly in Supabase
       // e.g. "add 50 cement", "received 20 steel", "used 10 cement"
       else if (
@@ -2069,19 +2179,56 @@ export default async function handler(req: any, res: any) {
         const amount = extractPaymentAmount(textBody);
         const ref = `WA-${Date.now().toString().slice(-6)}`;
         const category = categorizePayment(textBody);
+        const entryDate = new Date().toISOString().slice(0, 10);
+        const projectName = registeredUser.site || 'General Site';
         const ok = await postSupabase('journal_entries', {
-          entry_date: new Date().toISOString().slice(0, 10),
+          entry_date: entryDate,
           reference: ref,
           account: category,
           description: textBody.trim().slice(0, 160),
           debit: amount,
           credit: 0,
-          project: registeredUser.site || 'General Site',
+          project: projectName,
         });
+        let receiptNote = `\n• Tip: Reply "send receipt ${ref} to <10-digit phone>"`;
+        if (ok) {
+          const receiverPhone10 = extractIndianPhone10(textBody);
+          if (receiverPhone10) {
+            const receiptText = formatWhatsAppPaymentReceipt({
+              reference: ref,
+              date: entryDate,
+              amount,
+              project: projectName,
+              category,
+              receiver: textBody.trim().slice(0, 120),
+            });
+            try {
+              const sendRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${ACCESS_TOKEN}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  messaging_product: 'whatsapp',
+                  recipient_type: 'individual',
+                  to: `91${receiverPhone10}`,
+                  type: 'text',
+                  text: { preview_url: false, body: receiptText },
+                }),
+              });
+              receiptNote = sendRes.ok
+                ? `\n• Receipt sent to +91 ${receiverPhone10}`
+                : `\n• Receipt dispatch failed (Meta status ${sendRes.status})`;
+            } catch {
+              receiptNote = `\n• Receipt dispatch failed for +91 ${receiverPhone10}`;
+            }
+          }
+        }
         replyPayload = replyButtons(
           fromNumber,
           ok
-            ? `Payment Logged: ${formatInr(amount)}\n• Category: ${category}\n• Note: ${textBody.trim()}\n• Ref: ${ref}\n• Saved to Supabase ledger.`
+            ? `Payment Logged: ${formatInr(amount)}\n• Category: ${category}\n• Note: ${textBody.trim()}\n• Ref: ${ref}\n• Saved to Supabase ledger.${receiptNote}`
             : `Could not save payment of ${formatInr(amount)}. Please try again.`,
           [
             { id: 'menu_payment', title: 'Payments' },

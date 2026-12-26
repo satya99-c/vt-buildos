@@ -9,6 +9,11 @@ import {
 } from 'lucide-react';
 import { useFieldOps, fieldOpsActions, KNOWN_BANK_UTRS } from '../lib/fieldOpsStore';
 import { validatePaymentClaim } from '../lib/paymentGuard';
+import {
+  extractDueBalanceFromText,
+  type PaymentReceiptData,
+} from '../lib/paymentReceipt';
+import { PaymentReceiptModal } from './PaymentReceiptModal';
 
 interface FinanceViewProps {
   autoOpenCreateModal?: boolean;
@@ -47,10 +52,21 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [description, setDescription] = useState('');
   const [voucherRef, setVoucherRef] = useState('');
   const [utrNumber, setUtrNumber] = useState('');
+  const [receiverName, setReceiverName] = useState('');
+  const [receiverPhone, setReceiverPhone] = useState('');
+  const [remainingDue, setRemainingDue] = useState<number>(0);
   const [hasOrderRef, setHasOrderRef] = useState(true);
   const [hasProof, setHasProof] = useState(true);
   const [formError, setFormError] = useState('');
-  const [bannerNotice, setBannerNotice] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
+  const [receiptMetaByRef, setReceiptMetaByRef] = useState<
+    Record<string, { receiverName?: string; receiverPhone?: string; dueBalance?: number; utrNumber?: string }>
+  >({});
+  const [activeReceipt, setActiveReceipt] = useState<PaymentReceiptData | null>(null);
+  const [bannerNotice, setBannerNotice] = useState<{
+    tone: 'ok' | 'warn';
+    text: string;
+    receipt?: PaymentReceiptData;
+  } | null>(null);
 
   const getPriorUtrs = (index: number) => {
     const set = new Set<string>(KNOWN_BANK_UTRS.map((u) => u.toUpperCase()));
@@ -95,17 +111,51 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       return;
     }
 
+    const savedRef = res.entry?.reference || refCode;
+    const trimmedReceiver = receiverName.trim();
+    const trimmedPhone = receiverPhone.trim();
+    const parsedDue = Number.isFinite(remainingDue) && remainingDue > 0 ? remainingDue : 0;
+    const trimmedUtr = utrNumber.trim() || undefined;
+    const receiptPayload: PaymentReceiptData = {
+      receiptRef: savedRef,
+      utrNumber: trimmedUtr,
+      date: res.entry?.date || new Date().toISOString().slice(0, 10),
+      amount: Number(amount),
+      project: res.entry?.project || ops.siteName,
+      category: accountHead,
+      receiverName: trimmedReceiver || accountHead,
+      receiverPhone: trimmedPhone || undefined,
+      paidTotal: Number(amount),
+      dueBalance: parsedDue,
+      statusLabel: res.level === 'review' ? 'Needs Proof' : 'Verified',
+      note: description.trim(),
+    };
+
+    setReceiptMetaByRef((prev) => ({
+      ...prev,
+      [savedRef]: {
+        receiverName: trimmedReceiver || undefined,
+        receiverPhone: trimmedPhone || undefined,
+        dueBalance: parsedDue,
+        utrNumber: trimmedUtr,
+      },
+    }));
+
     setBannerNotice({
       tone: res.level === 'review' ? 'warn' : 'ok',
       text:
         res.level === 'review'
-          ? `Posted ${res.entry?.reference} — flagged "Needs Proof" in Command Suite Approvals.`
-          : `Posted ${res.entry?.reference} & saved to shared ledger.`,
+          ? `Posted ${savedRef} — flagged "Needs Proof" in Command Suite Approvals.`
+          : `Posted ${savedRef} & saved to shared ledger.`,
+      receipt: receiptPayload,
     });
     setDescription('');
     setAmount(0);
     setVoucherRef('');
     setUtrNumber('');
+    setReceiverName('');
+    setReceiverPhone('');
+    setRemainingDue(0);
     setShowNewEntryModal(false);
   };
 
@@ -148,21 +198,32 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       {bannerNotice && (
         <div
           role="status"
-          className={`px-4 py-2.5 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-2 ${
+          className={`px-4 py-2.5 rounded-2xl border text-xs font-semibold flex flex-wrap items-center justify-between gap-2 ${
             bannerNotice.tone === 'warn'
               ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
               : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
           }`}
         >
           <span>{bannerNotice.text}</span>
-          <button
-            type="button"
-            onClick={() => setBannerNotice(null)}
-            className="text-slate-400 hover:text-white cursor-pointer"
-            aria-label="Dismiss notice"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-2">
+            {bannerNotice.receipt && (
+              <button
+                type="button"
+                onClick={() => setActiveReceipt(bannerNotice.receipt || null)}
+                className="px-3 py-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition cursor-pointer whitespace-nowrap"
+              >
+                View / Send Receipt
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setBannerNotice(null)}
+              className="text-slate-400 hover:text-white cursor-pointer"
+              aria-label="Dismiss notice"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -239,26 +300,35 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="font-mono font-bold text-white">₹{claim.amount.toLocaleString('en-IN')}</div>
-                  <a
-                    href={`https://wa.me/?text=${encodeURIComponent(
-                      [
-                        '*VT Developers — Payment Receipt*',
-                        `Payee: ${claim.vendorOrPayee}`,
-                        `Amount: ₹${claim.amount.toLocaleString('en-IN')}`,
-                        `Status: ${label}`,
-                        claim.utrNumber ? `UTR / Ref: ${claim.utrNumber}` : null,
-                        `Site: ${ops.siteName}`,
-                      ]
-                        .filter(Boolean)
-                        .join('\n'),
-                    )}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 whitespace-nowrap transition-colors"
-                    title="Send formatted payment receipt via WhatsApp"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const matchedPaidTotal = entries
+                        .filter(
+                          (je) =>
+                            (je.debit ?? 0) > 0 &&
+                            je.description.toLowerCase().includes(claim.vendorOrPayee.toLowerCase())
+                        )
+                        .reduce((sum, je) => sum + (je.debit ?? 0), 0);
+                      setActiveReceipt({
+                        receiptRef: claim.utrNumber || claim.id.toUpperCase(),
+                        utrNumber: claim.utrNumber,
+                        date: new Date().toISOString().slice(0, 10),
+                        amount: claim.amount,
+                        project: ops.siteName,
+                        category: 'Guarded Payout Claim',
+                        receiverName: claim.vendorOrPayee,
+                        paidTotal: matchedPaidTotal > 0 ? matchedPaidTotal : claim.amount,
+                        dueBalance: check.level === 'verified' ? 0 : undefined,
+                        statusLabel: label,
+                        note: check.reasons.join(' · '),
+                      });
+                    }}
+                    className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 whitespace-nowrap transition-colors cursor-pointer"
+                    title="Preview, download PDF/PNG, or send payment receipt via WhatsApp"
                   >
                     Send Receipt
-                  </a>
+                  </button>
                 </div>
               </div>
             );
@@ -297,23 +367,62 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   <th className="p-4">Description</th>
                   <th className="p-4 text-right font-mono text-emerald-400">Debit (₹)</th>
                   <th className="p-4 text-right font-mono text-cyan-300">Credit (₹)</th>
+                  <th className="p-4 text-right">Receipt</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5 font-medium">
-                {entries.map((e) => (
-                  <tr key={e.id} className="hover:bg-white/[0.02] transition">
-                    <td className="p-4 font-mono text-slate-400">{e.date}</td>
-                    <td className="p-4 font-mono text-cyan-400 font-bold">{e.reference}</td>
-                    <td className="p-4 text-white font-bold">{e.account}</td>
-                    <td className="p-4 text-slate-300">{e.description}</td>
-                    <td className="p-4 text-right font-mono text-emerald-400 font-semibold">
-                      {e.debit > 0 ? `₹${e.debit.toLocaleString()}` : '—'}
-                    </td>
-                    <td className="p-4 text-right font-mono text-cyan-300 font-semibold">
-                      {e.credit > 0 ? `₹${e.credit.toLocaleString()}` : '—'}
-                    </td>
-                  </tr>
-                ))}
+                {entries.map((e) => {
+                  const refKey = e.reference || e.referenceNo || e.id;
+                  const meta = receiptMetaByRef[refKey];
+                  const rowAmount = (e.debit ?? 0) > 0 ? (e.debit ?? 0) : (e.credit ?? 0);
+                  const categoryLabel = e.account || e.debitAccount || 'Site Expense';
+                  const matchingPaidTotal = entries
+                    .filter((item) => (item.account || item.debitAccount) === categoryLabel)
+                    .reduce((sum, item) => sum + (item.debit ?? 0), 0);
+                  const dueBalance =
+                    meta?.dueBalance !== undefined
+                      ? meta.dueBalance
+                      : extractDueBalanceFromText(e.description);
+
+                  return (
+                    <tr key={e.id} className="hover:bg-white/[0.02] transition">
+                      <td className="p-4 font-mono text-slate-400">{e.date}</td>
+                      <td className="p-4 font-mono text-cyan-400 font-bold">{refKey}</td>
+                      <td className="p-4 text-white font-bold">{categoryLabel}</td>
+                      <td className="p-4 text-slate-300">{e.description}</td>
+                      <td className="p-4 text-right font-mono text-emerald-400 font-semibold">
+                        {(e.debit ?? 0) > 0 ? `₹${(e.debit ?? 0).toLocaleString('en-IN')}` : '—'}
+                      </td>
+                      <td className="p-4 text-right font-mono text-cyan-300 font-semibold">
+                        {(e.credit ?? 0) > 0 ? `₹${(e.credit ?? 0).toLocaleString('en-IN')}` : '—'}
+                      </td>
+                      <td className="p-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveReceipt({
+                              receiptRef: refKey,
+                              utrNumber: meta?.utrNumber,
+                              date: e.date,
+                              amount: rowAmount,
+                              project: e.project || ops.siteName,
+                              category: categoryLabel,
+                              receiverName: meta?.receiverName || categoryLabel,
+                              receiverPhone: meta?.receiverPhone,
+                              paidTotal: matchingPaidTotal > 0 ? matchingPaidTotal : rowAmount,
+                              dueBalance,
+                              statusLabel: 'Recorded',
+                              note: e.description,
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 whitespace-nowrap transition-colors cursor-pointer"
+                        >
+                          Receipt
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -442,6 +551,40 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-slate-400 block mb-1">Receiver Name (optional)</label>
+                  <input
+                    type="text"
+                    value={receiverName}
+                    onChange={(e) => setReceiverName(e.target.value)}
+                    placeholder="e.g. Raju Mason"
+                    className="w-full bg-[#0E1424] border border-white/10 rounded-xl p-2.5 text-white focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">WhatsApp Phone (optional)</label>
+                  <input
+                    type="tel"
+                    value={receiverPhone}
+                    onChange={(e) => setReceiverPhone(e.target.value)}
+                    placeholder="e.g. 9876543210"
+                    className="w-full bg-[#0E1424] border border-white/10 rounded-xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Due Balance (₹)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={remainingDue === 0 ? '' : remainingDue}
+                    placeholder="0"
+                    onChange={(e) => setRemainingDue(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
+                    className="w-full bg-[#0E1424] border border-white/10 rounded-xl p-2.5 text-white font-mono focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+              </div>
+
               {entryType === 'debit' && (
                 <div className="flex flex-wrap gap-4 pt-1 text-slate-300">
                   <label className="flex items-center gap-2 cursor-pointer">
@@ -481,6 +624,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         </div>,
         document.body
       )}
+
+      <PaymentReceiptModal receipt={activeReceipt} onClose={() => setActiveReceipt(null)} />
     </div>
   );
 };
